@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 """Generate publication-quality v2.1 4-Way Dev vs Unseen Private Test comparison chart."""
+import argparse
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.font_manager as fm
 import numpy as np
 from pathlib import Path
 
-for fname in ["Noto Sans CJK JP", "Noto Sans JP", "IPAGothic", "DejaVu Sans"]:
+parser = argparse.ArgumentParser(description="Generate v2.1 4-way Dev vs Test comparison chart.")
+parser.add_argument("--output-dir", default=str(Path(__file__).resolve().parents[1] / "assets"))
+_args, _ = parser.parse_known_args()
+
+for fname in ["Noto Sans CJK JP", "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "IPAGothic", "DejaVu Sans"]:
     if any(fname in f.name for f in fm.fontManager.ttflist):
         plt.rcParams["font.family"] = fname
         break
@@ -66,8 +73,9 @@ ax.annotate(
 )
 
 plt.tight_layout()
-out1 = Path("/working_dir/c_092b4b89cf14f645/artifacts/file_generation/ttl=63d/intermediate/enterprise2sql-bench/assets/e2s_v2_1_4way_dev_vs_test.png")
-out2 = Path("/working_dir/c_092b4b89cf14f645/artifacts/file_generation/ttl=63d/output/e2s_v2_1_4way_dev_vs_test.png")
-fig.savefig(out1, dpi=180, bbox_inches="tight")
-fig.savefig(out2, dpi=180, bbox_inches="tight")
-print("Generated v2.1 4-way Dev vs Test chart.")
+out_dir = Path(_args.output_dir)
+out_dir.mkdir(parents=True, exist_ok=True)
+out_path = out_dir / "e2s_v2_1_4way_dev_vs_test.png"
+fig.savefig(out_path, dpi=180, bbox_inches="tight")
+plt.close(fig)
+print(f"Generated {out_path}")

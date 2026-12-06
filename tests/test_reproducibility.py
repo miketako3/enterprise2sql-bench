@@ -1,0 +1,101 @@
+"""Reproducibility tests: deterministic DWH build, live Audits 1-7, checksums, and quick reproduce."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import duckdb
+
+from enterprise2sql.builder import DEFAULT_SEED, ERB_HF_REVISION, build_dwh, erb_parquet_url
+from enterprise2sql.evaluator import load_jsonl
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT / "data"
+
+
+def test_pinned_hf_revision_and_deterministic_dwh_build(tmp_path: Path):
+    assert len(ERB_HF_REVISION) == 40
+    assert ERB_HF_REVISION in erb_parquet_url()
+
+    db1 = tmp_path / "run1.duckdb"
+    db2 = tmp_path / "run2.duckdb"
+    counts1 = build_dwh(db1, seed=DEFAULT_SEED)
+    counts2 = build_dwh(db2, seed=DEFAULT_SEED)
+
+    assert len(counts1) == 15
+    assert counts1 == counts2
+    assert all(v > 0 for v in counts1.values())
+
+    # Verify rebuilt DWH matches Dev SQL gold_answers to 1e-6 across sampled categories
+    dev_sql = [r for r in load_jsonl(DATA_DIR / "dev_questions.jsonl") if r["task_type"] == "sql"]
+    con1 = duckdb.connect(str(db1), read_only=True)
+    con2 = duckdb.connect(str(db2), read_only=True)
+    try:
+        for task in dev_sql[::20]:
+            v1 = float(con1.execute(task["gold_sql"]).fetchone()[0])
+            v2 = float(con2.execute(task["gold_sql"]).fetchone()[0])
+            assert v1 == v2
+            assert abs(v1 - float(task["gold_answer"])) <= 1e-6
+    finally:
+        con1.close()
+        con2.close()
+
+
+def test_reproduce_quick_pipeline_and_figures(tmp_path: Path):
+    work_dir = tmp_path / "repro_out"
+    res = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts/reproduce.py"),
+            "--mode",
+            "quick",
+            "--seed",
+            "42",
+            "--work-dir",
+            str(work_dir),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, f"reproduce.py failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+
+    manifest_path = work_dir / "reproduce_manifest.json"
+    assert manifest_path.exists()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["build"]["table_count"] == 15
+    assert manifest["audits"]["passed"] is True
+    assert manifest["audits"]["dev_gold_exact_match"] == 600
+    assert manifest["audits"]["dev_naive_divergent"] == 600
+    assert (work_dir / "assets/e2s_v3_1_final_ood_results.png").exists()
+    assert (work_dir / "assets/e2s_v2_1_4way_dev_vs_test.png").exists()
+    assert (work_dir / "assets/e2s_v2_3way_comparison.png").exists()
+
+
+def test_verify_checksums_pass_and_tamper_detection(tmp_path: Path):
+    # Canonical SHA256SUMS passes
+    res = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/verify_checksums.py"), "--json"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+    payload = json.loads(res.stdout)
+    assert payload["passed"] is True
+    assert payload["checked"] >= 15
+
+    # Tampered checksum file fails cleanly with non-zero exit
+    fake_sums = tmp_path / "BAD_SHA256SUMS"
+    fake_sums.write_text("0" * 64 + "  LICENSE\n", encoding="utf-8")
+    bad = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/verify_checksums.py"), "--sums-file", str(fake_sums)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bad.returncode == 1
+    assert "MISMATCH" in bad.stdout

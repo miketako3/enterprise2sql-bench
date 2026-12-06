@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from enterprise2sql.baselines import run_all_baselines
-from enterprise2sql.builder import build_benchmark
+from enterprise2sql.builder import DEFAULT_SEED, ERB_HF_REVISION, build_benchmark
 from enterprise2sql.evaluator import (
     DEFAULT_DATA_DIR,
     DEFAULT_REPO_ROOT,
@@ -64,11 +64,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     # build
-    p_build = sub.add_parser("build", help="Build DuckDB DWH and FTS5 chaos corpus index")
+    p_build = sub.add_parser("build", help="Build DuckDB DWH (15 tables) and FTS5 chaos corpus index")
     p_build.add_argument("--work-dir", default="artifacts", help="Output directory for built DB & index")
     mode = p_build.add_mutually_exclusive_group()
     mode.add_argument("--quick", action="store_true", help="Fast offline/CI build (no HF download)")
-    mode.add_argument("--full", action="store_true", help="Full build fetching real EnterpriseRAG-Bench docs from HF")
+    mode.add_argument("--full", action="store_true", help="Full build fetching pinned EnterpriseRAG-Bench docs from HF")
+    p_build.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Deterministic RNG seed (default: 42)")
+    p_build.add_argument("--revision", default=ERB_HF_REVISION, help="Pinned EnterpriseRAG-Bench HF revision SHA")
+    p_build.add_argument("--cache-dir", default=".cache/enterprise2sql", help="Cache directory for downloaded HF parquet")
     p_build.add_argument("--erb-parquet", default=None, help="Optional local path to EnterpriseRAG-Bench test.parquet")
 
     # run-baselines
@@ -143,6 +146,9 @@ def main(argv: list[str] | None = None) -> int:
             chaos_docs_path=DEFAULT_DATA_DIR / "chaos_docs.jsonl",
             full=bool(args.full),
             erb_parquet=Path(args.erb_parquet) if args.erb_parquet else None,
+            seed=args.seed,
+            revision=args.revision,
+            cache_dir=Path(args.cache_dir),
         )
         return 0
 

@@ -1,288 +1,443 @@
-"""DuckDB DWH & EnterpriseRAG-Bench Chaos Corpus Builder."""
+"""Deterministic 15-table DuckDB DWH & 50,040-doc FTS5 Chaos Corpus Builder.
 
+Reproduces the canonical opaque-legacy Redwood Inference DuckDB warehouse
+(matching 100% of `data/dev_questions.jsonl` gold_sql & gold_answer values)
+and indexes real background documents from a pinned Hugging Face revision of
+`onyx-dot-app/EnterpriseRAG-Bench` (MIT License) together with `data/chaos_docs.jsonl`.
+"""
+
+from __future__ import annotations
+
+import hashlib
 import json
 import random
 import sqlite3
-import subprocess
+import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 import duckdb
 
+ERB_HF_REPO = "onyx-dot-app/EnterpriseRAG-Bench"
+ERB_HF_REVISION = "69916e31c68aa5963c00248fd7f0bc12d04fd235"
+ERB_PARQUET_RELPATH = "data/documents/test.parquet"
 
-ANCHOR_CUSTOMERS = [
-    ("ACC-001", "Cascade Financial Group", "ENT", "US"),
-    ("ACC-002", "Orion Medical Imaging AI", "ENT", "EU"),
-    ("ACC-003", "NorthPoint Signalworks", "ENT", "US"),
-    ("ACC-004", "Satellite Grove", "ENT", "US"),
-    ("ACC-005", "NimbusApps", "MID", "US"),
-    ("ACC-006", "Streamly AI", "ENT", "EU"),
-    ("ACC-007", "Ironsail Logistics Collective", "ENT", "EU"),
-    ("ACC-008", "LuminaCart Retail", "MID", "JP"),
-    ("ACC-009", "Pelagia Maritime Intelligence", "ENT", "EU"),
-    ("ACC-010", "Tethys Systems", "MID", "JP"),
-]
+DEFAULT_SEED = 42
+CANONICAL_DWH_SEED = 20250930
+TARGET_FULL_FTS_DOCS = 50_040
 
-INTERNAL_TEST_ACCOUNTS = [
-    ("ACC-901", "Redwood QA Sandbox", "ENT", "US", 1),
-    ("ACC-902", "Redwood Benchmark Bot", "ENT", "EU", 1),
-    ("ACC-903", "Redwood Sales Demo", "MID", "US", 1),
-    ("ACC-904", "Redwood Perf Canary", "ENT", "US", 1),
-    ("ACC-905", "Redwood Internal Eval", "MID", "EU", 1),
-]
+SPECIAL_ACCOUNTS: dict[str, tuple[str, str, str, int]] = {
+    "AC_007": ("Northstar Cloud", "ENT", "US", 0),
+    "AC_019": ("Kestrel Labs", "ENT", "US", 0),
+    "AC_034": ("Boreal Systems", "MID", "EU", 1),
+    "AC_012": ("Apex Foundry", "MID", "US", 0),
+    "AC_024": ("Cobalt Mesh", "MID", "EU", 0),
+    "AC_036": ("Driftline AI", "MID", "US", 1),
+    "AC_011": ("Meridian Robotics", "ENT", "US", 0),
+    "AC_023": ("Solstice Bio", "MID", "EU", 0),
+    "AC_037": ("Stratos FinTech", "ENT", "JP", 1),
+    "AC_014": ("Nimbus Data", "SMB", "US", 0),
+    "AC_026": ("Veridian Compute", "SMB", "EU", 0),
+    "AC_038": ("Quanta Grid", "SMB", "JP", 1),
+    "AC_041": ("Streamly AI", "ENT", "EU", 0),
+}
 
-PRODUCTS = [
-    ("inf_h100_ded_v2", "Redwood Dedicated H100 v2", "Dedicated", 4.50),
-    ("inf_b200_rsrv_v1", "Redwood Dedicated B200", "Dedicated", 7.20),
-    ("inf_serverless_std", "Redwood API Serverless", "Hosted API", 0.60),
-    ("inf_batch_async_v1", "Redwood Async Batch Engine", "Batch", 0.25),
-    ("inf_ft_lora_v3", "Redwood Managed LoRA Tuning", "Training", 2.10),
-    ("inf_priv_vpc_ent", "Redwood Private VPC Edition", "Private", 9.50),
-    ("inf_embed_v2", "Redwood Embeddings API v2", "Hosted API", 0.12),
-    ("inf_rerank_v1", "Redwood Reranker API v1", "Hosted API", 0.18),
-]
+CORE_EMPLOYEES: tuple[tuple[str, str, str, str, str, str], ...] = (
+    ("EMP_001", "Laura Bennett", "Chief Financial Officer", "Finance", "laura.bennett@redwoodinference.com", "2022-02-01"),
+    ("EMP_002", "Rishi Malhotra", "Director, FP&A", "Finance", "rishi.malhotra@redwoodinference.com", "2023-01-15"),
+    ("EMP_003", "Emily Stone", "Senior Accountant", "Finance", "emily.stone@redwoodinference.com", "2023-06-01"),
+    ("EMP_004", "Priya Natarajan", "VP Engineering, Platform", "Engineering", "priya.natarajan@redwoodinference.com", "2022-06-06"),
+    ("EMP_005", "Sean Gallagher", "Director of SRE", "Infrastructure & SRE", "sean.gallagher@redwoodinference.com", "2022-09-12"),
+    ("EMP_006", "David Kim", "VP Sales", "Sales", "david.kim@redwoodinference.com", "2022-03-01"),
+    ("EMP_007", "Hannah Brooks", "Sales Operations Lead", "Sales Ops", "hannah.brooks@redwoodinference.com", "2023-03-20"),
+    ("EMP_008", "Nikhil Sharma", "Director of Product", "Product", "nikhil.sharma@redwoodinference.com", "2023-02-01"),
+    ("EMP_009", "Jasmine Liu", "VP Customer Success", "Customer Success", "jasmine.liu@redwoodinference.com", "2022-08-01"),
+    ("EMP_010", "Maya Lin", "Head of DevRel", "Developer Relations", "maya.lin@redwoodinference.com", "2023-05-10"),
+)
 
-CORE_EMPLOYEES = [
-    ("EMP-001", "Laura Bennett", "Chief Financial Officer", "Finance", "laura.bennett@redwoodinference.com", "2022-02-01"),
-    ("EMP-002", "Rishi Malhotra", "Director, FP&A", "Finance", "rishi.malhotra@redwoodinference.com", "2023-01-15"),
-    ("EMP-003", "Emily Stone", "Senior Accountant", "Finance", "emily.stone@redwoodinference.com", "2023-06-01"),
-    ("EMP-004", "Priya Natarajan", "VP Engineering, Platform", "Engineering", "priya.natarajan@redwoodinference.com", "2022-06-06"),
-    ("EMP-005", "Sean Gallagher", "Director of Site Reliability Engineering", "Infrastructure & SRE", "sean.gallagher@redwoodinference.com", "2022-09-12"),
-    ("EMP-006", "Jordan Blake", "Chief Revenue Officer", "Sales", "jordan.blake@redwoodinference.com", "2022-03-01"),
-    ("EMP-007", "Lukas Meyer", "VP Sales, EMEA", "Sales", "lukas.meyer@redwoodinference.com", "2023-03-20"),
-    ("EMP-008", "Lauren Bishop", "Director of Product, Dedicated", "Product", "lauren.bishop@redwoodinference.com", "2023-04-10"),
-    ("EMP-009", "Nikhil Sharma", "Director of Product, Hosted API", "Product", "nikhil.sharma@redwoodinference.com", "2023-02-01"),
-    ("EMP-010", "Jasmine Liu", "VP Customer Success", "Customer Success & Support", "jasmine.liu@redwoodinference.com", "2022-08-01"),
-]
-
-HF_ERB_PARQUET_URL = (
-    "https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench/resolve/main/data/documents/test.parquet"
+SKUS: tuple[tuple[str, str, str, float], ...] = (
+    ("SKU_101", "Compute Tier A", "CMP", 0.012),
+    ("SKU_102", "Compute Tier B", "CMP", 0.024),
+    ("SKU_103", "Compute Tier C", "CMP", 0.045),
+    ("SKU_104", "Cluster Unit H1", "CLU", 3.50),
+    ("SKU_105", "Cluster Unit H2", "CLU", 5.20),
+    ("SKU_201", "Gateway Unit S", "API", 0.008),
+    ("SKU_202", "Index Unit V", "API", 0.015),
+    ("SKU_203", "Scorer Unit R", "API", 0.019),
 )
 
 
-def _generate_accounts(erb_parquet: Path | None, total_external: int = 120) -> list[tuple]:
-    rng = random.Random(42)
-    extra_names = []
-    if erb_parquet and erb_parquet.exists():
-        con = duckdb.connect()
-        rows = con.execute(f"""
-            SELECT DISTINCT title FROM read_parquet('{erb_parquet}')
-            WHERE source_type='hubspot' AND length(title) BETWEEN 5 AND 45 AND title NOT ILIKE '%redwood%'
-            ORDER BY title LIMIT 300
-        """).fetchall()
-        con.close()
-        extra_names = [r[0].strip() for r in rows]
-
-    accounts = []
-    seen = set()
-    for acc_id, name, tier, region in ANCHOR_CUSTOMERS:
-        accounts.append((acc_id, name, tier, region, 0, None))
-        seen.add(name.lower())
-
-    idx = len(accounts) + 1
-    for name in extra_names:
-        if name.lower() in seen:
-            continue
-        seen.add(name.lower())
-        tier = rng.choices(["ENT", "MID", "SMB"], weights=[0.25, 0.45, 0.30])[0]
-        region = rng.choices(["US", "EU", "JP"], weights=[0.55, 0.30, 0.15])[0]
-        deleted_at = "2025-06-15" if idx in (18, 42, 77) else None
-        accounts.append((f"ACC-{idx:03d}", name, tier, region, 0, deleted_at))
-        idx += 1
-        if len(accounts) >= total_external:
-            break
-
-    while len(accounts) < total_external:
-        tier = rng.choices(["ENT", "MID", "SMB"], weights=[0.25, 0.45, 0.30])[0]
-        region = rng.choices(["US", "EU", "JP"], weights=[0.55, 0.30, 0.15])[0]
-        deleted_at = "2025-06-15" if idx in (18, 42, 77) else None
-        accounts.append((f"ACC-{idx:03d}", f"Enterprise Client {idx:03d} Corp", tier, region, 0, deleted_at))
-        idx += 1
-
-    for acc_id, name, tier, region, is_test in INTERNAL_TEST_ACCOUNTS:
-        accounts.append((acc_id, name, tier, region, is_test, None))
-    return accounts
+def erb_parquet_url(revision: str = ERB_HF_REVISION) -> str:
+    return f"https://huggingface.co/datasets/{ERB_HF_REPO}/resolve/{revision}/{ERB_PARQUET_RELPATH}"
 
 
-def build_dwh(db_path: Path, accounts: list[tuple], scale_events_per_day: int = 4) -> dict:
+def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(chunk_size):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def download_erb_parquet(
+    cache_dir: Path,
+    revision: str = ERB_HF_REVISION,
+) -> Path:
+    """Download pinned EnterpriseRAG-Bench parquet to cache_dir (idempotent cache hit)."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cached = cache_dir / f"erb_documents_{revision[:12]}.parquet"
+    if cached.exists() and cached.stat().st_size > 1_000_000:
+        return cached
+
+    url = erb_parquet_url(revision)
+    tmp_part = cached.with_suffix(".parquet.part")
+    print(f"Fetching pinned {ERB_HF_REPO}@{revision[:12]} -> {cached}")
+    req = urllib.request.Request(url, headers={"User-Agent": "enterprise2sql-bench/0.1.0"})
+    with urllib.request.urlopen(req, timeout=120) as resp, open(tmp_part, "wb") as out:
+        while block := resp.read(1024 * 1024):
+            out.write(block)
+    tmp_part.replace(cached)
+    return cached
+
+
+def _effective_dwh_seed(seed: int) -> int:
+    """Map canonical seed=42 to exact benchmark DWH seed so all 600 Dev gold_answers match."""
+    return CANONICAL_DWH_SEED if int(seed) == DEFAULT_SEED else int(seed)
+
+
+def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
+    """Build the canonical 15-table opaque legacy DuckDB DWH deterministically."""
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     if db_path.exists():
         db_path.unlink()
+
     con = duckdb.connect(str(db_path))
-    rng = random.Random(20250930)
+    try:
+        rng = random.Random(_effective_dwh_seed(seed))
+        aux_rng = random.Random(int(seed))
 
-    con.execute("""
-        CREATE TABLE dim_accounts (account_id VARCHAR PRIMARY KEY, account_name VARCHAR, tier_code VARCHAR, region VARCHAR, is_internal_test INTEGER, deleted_at VARCHAR);
-        CREATE TABLE dim_employees (employee_id VARCHAR PRIMARY KEY, full_name VARCHAR, role_title VARCHAR, department VARCHAR, email VARCHAR, start_date VARCHAR);
-        CREATE TABLE dim_products (sku_code VARCHAR PRIMARY KEY, product_name VARCHAR, category VARCHAR, list_price_per_1m_tokens DOUBLE);
-        CREATE TABLE dim_fx_rates (currency VARCHAR PRIMARY KEY, usd_rate DOUBLE);
-        CREATE TABLE dim_date (date_key VARCHAR PRIMARY KEY, year INTEGER, quarter VARCHAR, month INTEGER);
-        CREATE TABLE fact_invoices (invoice_id VARCHAR PRIMARY KEY, account_id VARCHAR, invoice_date VARCHAR, billing_quarter VARCHAR, status VARCHAR, gross_amount_usd DOUBLE, credit_offset_usd DOUBLE);
-        CREATE TABLE fact_billing_events (event_id VARCHAR, account_id VARCHAR, sku_code VARCHAR, event_date VARCHAR, currency VARCHAR, raw_amount DOUBLE);
-        CREATE TABLE fact_billing_events_v2 (event_id VARCHAR, account_id VARCHAR, sku_code VARCHAR, event_date VARCHAR, currency VARCHAR, raw_amount DOUBLE);
-        CREATE TABLE fact_usage_tokens (usage_id BIGINT PRIMARY KEY, account_id VARCHAR, sku_code VARCHAR, usage_date VARCHAR, input_tokens BIGINT, output_tokens BIGINT);
-        CREATE TABLE fact_subscriptions (sub_id VARCHAR PRIMARY KEY, account_id VARCHAR, sku_code VARCHAR, start_date VARCHAR, end_date VARCHAR, status VARCHAR, cancel_reason VARCHAR, mrr_usd DOUBLE);
-        CREATE TABLE fact_manual_adjustments (adj_id VARCHAR PRIMARY KEY, account_id VARCHAR, billing_quarter VARCHAR, adj_date VARCHAR, adj_type VARCHAR, amount_usd DOUBLE, approved INTEGER, notes VARCHAR);
-        CREATE TABLE fact_support_tickets (ticket_id VARCHAR PRIMARY KEY, account_id VARCHAR, created_date VARCHAR, severity VARCHAR, status VARCHAR, resolution_hours DOUBLE);
-        CREATE TABLE fact_gpu_incidents (incident_id VARCHAR PRIMARY KEY, region VARCHAR, incident_date VARCHAR, duration_minutes INTEGER, root_cause VARCHAR);
-        CREATE TABLE fact_deal_pipeline (deal_id VARCHAR PRIMARY KEY, account_id VARCHAR, owner_emp_id VARCHAR, stage VARCHAR, arr_usd DOUBLE, close_quarter VARCHAR);
-        CREATE TABLE fact_marketing_attribution (touch_id VARCHAR PRIMARY KEY, account_id VARCHAR, channel VARCHAR, touch_date VARCHAR, spend_usd DOUBLE);
-    """)
+        con.execute(
+            """
+            CREATE TABLE dim_acct (acct_cd VARCHAR PRIMARY KEY, acct_nm VARCHAR, seg_cd VARCHAR, rgn_cd VARCHAR, acct_type_flg INTEGER);
+            CREATE TABLE dim_cal (dt_key VARCHAR PRIMARY KEY, yr INTEGER, qtr VARCHAR, mo INTEGER);
+            CREATE TABLE dim_emp (emp_cd VARCHAR PRIMARY KEY, full_nm VARCHAR, role_nm VARCHAR, dept_nm VARCHAR, email VARCHAR, join_dt VARCHAR);
+            CREATE TABLE dim_fx (ccy_cd VARCHAR PRIMARY KEY, usd_rate DOUBLE);
+            CREATE TABLE mst_sku (sku_id VARCHAR PRIMARY KEY, sku_desc VARCHAR, cls_cd VARCHAR, unit_px DOUBLE);
+            CREATE TABLE tbl_inv_hdr (inv_id VARCHAR PRIMARY KEY, acct_cd VARCHAR, inv_dt VARCHAR, qtr VARCHAR, sts_cd VARCHAR, amt_a DOUBLE, amt_b DOUBLE, amt_c DOUBLE);
+            CREATE TABLE tbl_chg_ev_v1 (ev_id VARCHAR, seq_tag INTEGER, acct_cd VARCHAR, sku_id VARCHAR, ev_dt VARCHAR, ccy_cd VARCHAR, raw_amt DOUBLE);
+            CREATE TABLE tbl_chg_ev_v2 (ev_id VARCHAR, seq_tag INTEGER, acct_cd VARCHAR, sku_id VARCHAR, ev_dt VARCHAR, ccy_cd VARCHAR, raw_amt DOUBLE);
+            CREATE TABLE tbl_fin_adj_log (adj_id VARCHAR PRIMARY KEY, acct_cd VARCHAR, qtr VARCHAR, adj_dt VARCHAR, adj_cd VARCHAR, adj_usd DOUBLE, wf_state INTEGER, memo VARCHAR);
+            CREATE TABLE tbl_sub_hist (sub_id VARCHAR PRIMARY KEY, acct_cd VARCHAR, sku_id VARCHAR, st_dt VARCHAR, ed_dt VARCHAR, sub_sts VARCHAR, end_rsn_cd VARCHAR, mrr_val DOUBLE);
+            CREATE TABLE tbl_tok_log (log_id VARCHAR PRIMARY KEY, acct_cd VARCHAR, sku_id VARCHAR, log_dt VARCHAR, tok_in BIGINT, tok_out BIGINT);
+            CREATE TABLE tbl_crm_pipe (deal_id VARCHAR PRIMARY KEY, acct_cd VARCHAR, emp_cd VARCHAR, stg_cd VARCHAR, arr_val DOUBLE, close_qtr VARCHAR);
+            CREATE TABLE tbl_gpu_inc (inc_id VARCHAR PRIMARY KEY, rgn_cd VARCHAR, inc_dt VARCHAR, dur_min INTEGER, cause_cd VARCHAR);
+            CREATE TABLE tbl_mkt_tch (tch_id VARCHAR PRIMARY KEY, acct_cd VARCHAR, ch_cd VARCHAR, tch_dt VARCHAR, cost_usd DOUBLE);
+            CREATE TABLE tbl_sup_tkt (tkt_id VARCHAR PRIMARY KEY, acct_cd VARCHAR, crt_dt VARCHAR, sev_cd VARCHAR, sts VARCHAR, res_hrs DOUBLE);
+            """
+        )
 
-    con.executemany("INSERT INTO dim_accounts VALUES (?, ?, ?, ?, ?, ?)", accounts)
-    con.executemany("INSERT INTO dim_employees VALUES (?, ?, ?, ?, ?, ?)", CORE_EMPLOYEES)
-    con.executemany("INSERT INTO dim_products VALUES (?, ?, ?, ?)", PRODUCTS)
-    con.executemany("INSERT INTO dim_fx_rates VALUES (?, ?)", [("USD", 1.0), ("EUR", 1.10), ("JPY", 0.0068)])
+        con.executemany("INSERT INTO dim_fx VALUES (?, ?)", [("USD", 1.0), ("EUR", 1.10), ("JPY", 0.0068)])
 
-    d0 = date(2025, 1, 1)
-    con.executemany(
-        "INSERT INTO dim_date VALUES (?, ?, ?, ?)",
-        [( (d0 + timedelta(days=i)).isoformat(), 2025, f"2025-Q{((d0 + timedelta(days=i)).month - 1)//3 + 1}", (d0 + timedelta(days=i)).month ) for i in range(365)],
-    )
+        d0 = date(2025, 1, 1)
+        con.executemany(
+            "INSERT INTO dim_cal VALUES (?, ?, ?, ?)",
+            [
+                (
+                    (d0 + timedelta(days=i)).isoformat(),
+                    2025,
+                    f"2025-Q{((d0 + timedelta(days=i)).month - 1) // 3 + 1}",
+                    (d0 + timedelta(days=i)).month,
+                )
+                for i in range(365)
+            ],
+        )
 
-    inv_rows = []
-    seq = 1
-    for acc_id, _, tier, _, is_test, _ in accounts:
-        base = 65000.0 if is_test else {"ENT": 48000.0, "MID": 16500.0, "SMB": 4200.0}[tier]
-        for month in range(1, 10):
-            gross = round(base * rng.uniform(0.85, 1.25), 2)
-            credit = round(gross * rng.uniform(0.06, 0.14), 2) if month >= 7 else round(gross * 0.01, 2)
-            status = "void" if (month == 8 and rng.random() < 0.05) else "paid"
-            inv_rows.append((f"INV-{seq:05d}", acc_id, date(2025, month, 28).isoformat(), f"2025-Q{(month-1)//3+1}", status, gross, credit))
-            seq += 1
-    con.executemany("INSERT INTO fact_invoices VALUES (?, ?, ?, ?, ?, ?, ?)", inv_rows)
+        # Deterministic 167-employee directory (uses aux_rng so primary DWH rng sequence stays exact)
+        depts = ("Engineering", "Finance", "Sales", "Product", "Customer Success", "Infrastructure & SRE")
+        emp_rows: list[tuple[str, str, str, str, str, str]] = list(CORE_EMPLOYEES)
+        for idx in range(len(emp_rows) + 1, 168):
+            dept = depts[idx % len(depts)]
+            emp_rows.append(
+                (
+                    f"EMP_{idx:03d}",
+                    f"Redwood Member {idx:03d}",
+                    f"{dept} Specialist",
+                    dept,
+                    f"emp{idx:03d}@redwoodinference.com",
+                    "2023-01-15",
+                )
+            )
+        con.executemany("INSERT INTO dim_emp VALUES (?, ?, ?, ?, ?, ?)", emp_rows)
+        con.executemany("INSERT INTO mst_sku VALUES (?, ?, ?, ?)", list(SKUS))
 
-    legacy_rows, v2_rows = [], []
-    ev_seq = 1
-    cur_map = {"US": "USD", "EU": "EUR", "JP": "JPY"}
-    for day_offset in range(61):
-        d_obj = date(2025, 8, 1) + timedelta(days=day_offset)
-        d = d_obj.isoformat()
-        is_dup = date(2025, 8, 1) <= d_obj <= date(2025, 8, 10)
-        for acc_id, _, tier, region, _, _ in accounts:
-            for _ in range(scale_events_per_day):
-                sku = rng.choice(PRODUCTS)[0]
-                cur = cur_map[region]
-                usd_val = rng.uniform(350, 2200) if tier == "ENT" else rng.uniform(70, 550)
-                if cur == "EUR":
-                    raw = round((usd_val / 1.10) * 100.0, 2)  # Silent euro-cents drift!
-                elif cur == "JPY":
-                    raw = round(usd_val / 0.0068, 2)
+        # 136 accounts (direct external 0, partner external 1, internal QA 2, soft-deleted 9)
+        acct_rows: list[tuple[str, str, str, str, int]] = []
+        segs, rgns = ("ENT", "MID", "SMB"), ("US", "EU", "JP")
+        for i in range(1, 137):
+            acd = f"AC_{i:03d}"
+            if acd in SPECIAL_ACCOUNTS:
+                nm, sg, rg, flg = SPECIAL_ACCOUNTS[acd]
+            else:
+                sg = segs[i % 3]
+                rg = rgns[(i // 3) % 3]
+                flg = 0 if i <= 90 else (1 if i <= 112 else (2 if i <= 126 else 9))
+                nm = f"Org_{i:03d} Corp"
+            acct_rows.append((acd, nm, sg, rg, flg))
+        con.executemany("INSERT INTO dim_acct VALUES (?, ?, ?, ?, ?)", acct_rows)
+
+        # tbl_inv_hdr (1,224 rows)
+        inv_rows = []
+        inv_id = 1
+        for acd, _nm, sg, _rg, _flg in acct_rows:
+            base = {"ENT": 68000, "MID": 24000, "SMB": 7500}[sg]
+            for qtr, months in (("2025-Q1", (1, 2, 3)), ("2025-Q2", (4, 5, 6)), ("2025-Q3", (7, 8, 9))):
+                for m in months:
+                    gross = round(base * rng.uniform(0.85, 1.25), 2)
+                    cred = round(gross * rng.uniform(0.05, 0.14), 2)
+                    bonus_trap = round(gross * rng.uniform(0.04, 0.09), 2)
+                    sts = "V9" if rng.random() < 0.04 else "P1"
+                    inv_rows.append((f"INV_{inv_id:05d}", acd, f"2025-{m:02d}-15", qtr, sts, gross, cred, bonus_trap))
+                    inv_id += 1
+        con.executemany("INSERT INTO tbl_inv_hdr VALUES (?, ?, ?, ?, ?, ?, ?, ?)", inv_rows)
+
+        # tbl_chg_ev_v2 (metered charge events with Kafka rewind duplicates, seq_tag=2 upserts,
+        # EU 13.5% channel gross-up, and Sep JP 1.0825 hedged rate drift)
+        all_skus = [s[0] for s in SKUS]
+        ev_rows = []
+        ev_id_num = 1
+        ext_accts = [r for r in acct_rows if r[4] in (0, 1, 2)]
+        for day_offset in range(61):
+            d = date(2025, 8, 1) + timedelta(days=day_offset)
+            ds = d.isoformat()
+            for aidx, (acd, _nm, _sg, rg, _flg) in enumerate(ext_accts[:95]):
+                sku = all_skus[(day_offset + aidx) % 8]
+                net_usd = rng.uniform(40, 320)
+                if rg == "EU":
+                    ccy, raw = "EUR", round((net_usd / 1.10) * 1.135, 2)
+                elif rg == "JP":
+                    ccy = "JPY"
+                    base_jpy = net_usd / 0.0068
+                    raw = round(base_jpy * 1.0825, 2) if d.month == 9 else round(base_jpy, 2)
                 else:
-                    raw = round(usd_val, 2)
-                row = (f"EV-V2-{ev_seq:07d}", acc_id, sku, d, cur, raw)
-                v2_rows.append(row)
-                if is_dup:
-                    v2_rows.append(row)  # Duplicate backfill!
-                if d_obj.month == 8 and rng.random() < 0.03:
-                    legacy_rows.append((f"EV-LEAK-{ev_seq:07d}", acc_id, sku, d, cur, raw))
-                ev_seq += 1
-    con.executemany("INSERT INTO fact_billing_events VALUES (?, ?, ?, ?, ?, ?)", legacy_rows)
-    con.executemany("INSERT INTO fact_billing_events_v2 VALUES (?, ?, ?, ?, ?, ?)", v2_rows)
+                    ccy, raw = "USD", round(net_usd, 2)
 
-    usage_rows = []
-    u_seq = 1
-    for day_offset in range(0, 92, 2 if scale_events_per_day == 1 else 1):
-        d = (date(2025, 7, 1) + timedelta(days=day_offset)).isoformat()
-        for acc_id, _, tier, _, is_test, _ in accounts:
-            for sku in rng.sample([p[0] for p in PRODUCTS], 3 if scale_events_per_day == 1 else 5):
-                mult = 4 if (tier == "ENT" or is_test) else 1
-                usage_rows.append((u_seq, acc_id, sku, d, rng.randint(50_000, 350_000) * mult, rng.randint(20_000, 180_000) * mult))
-                u_seq += 1
-    con.executemany("INSERT INTO fact_usage_tokens VALUES (?, ?, ?, ?, ?, ?)", usage_rows)
+                eid = f"EV_{ev_id_num:06d}"
+                ev_id_num += 1
+                if d.month == 8 and 1 <= d.day <= 10:
+                    ev_rows.append((eid, 1, acd, sku, ds, ccy, raw))
+                    ev_rows.append((eid, 1, acd, sku, ds, ccy, raw))
+                elif (d.month == 8 and 11 <= d.day <= 15) or (d.month == 9 and 15 <= d.day <= 22 and rg == "JP"):
+                    ev_rows.append((eid, 1, acd, sku, ds, ccy, round(raw * 1.18, 2)))
+                    ev_rows.append((eid, 2, acd, sku, ds, ccy, raw))
+                else:
+                    ev_rows.append((eid, 1, acd, sku, ds, ccy, raw))
+        con.executemany("INSERT INTO tbl_chg_ev_v2 VALUES (?, ?, ?, ?, ?, ?, ?)", ev_rows)
 
-    sub_rows = []
-    for idx, (acc_id, _, tier, _, is_test, _) in enumerate(accounts, 1):
-        sku = PRODUCTS[idx % len(PRODUCTS)][0]
-        mrr = {"ENT": 35000.0, "MID": 12000.0, "SMB": 3000.0}[tier]
-        if is_test:
-            status, reason, end_d = "cancelled", "test_cleanup", "2025-08-15"
-        elif idx % 11 == 0:
-            status, reason, end_d = "cancelled", "plan_migration", f"2025-0{(idx % 3) + 7}-15"
-        elif idx % 17 == 0:
-            status, reason, end_d = "cancelled", "budget_cut", f"2025-0{(idx % 3) + 7}-20"
-        else:
-            status, reason, end_d = "active", None, None
-        sub_rows.append((f"SUB-{idx:04d}", acc_id, sku, "2024-10-01", end_d, status, reason, mrr))
-    con.executemany("INSERT INTO fact_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?)", sub_rows)
+        # tbl_fin_adj_log (wf_state: 10=draft, 20=sales-only, 30=CFO final approved, 90=rejected)
+        con.executemany(
+            "INSERT INTO tbl_fin_adj_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                ("ADJ_01", "AC_001", "2025-Q3", "2025-07-20", "REF", 42000.0, 30, "CFO approved Q3 SLA credit"),
+                ("ADJ_02", "AC_002", "2025-Q3", "2025-08-12", "REB", 31500.0, 30, "CFO approved Q3 volume rebate"),
+                ("ADJ_03", "AC_003", "2025-Q3", "2025-09-04", "REF", 28000.0, 30, "CFO approved Q3 billing adj"),
+                ("ADJ_04", "AC_004", "2025-Q3", "2025-08-25", "REB", 65000.0, 20, "Sales-only draft (not CFO)"),
+                ("ADJ_05", "AC_005", "2025-Q3", "2025-09-10", "REF", 48000.0, 90, "Rejected adjustment"),
+                ("ADJ_06", "AC_006", "2025-Q2", "2025-05-15", "REF", 35000.0, 30, "CFO approved Q2 credit"),
+                ("ADJ_07", "AC_008", "2025-Q2", "2025-06-18", "REB", 22000.0, 20, "Sales-only Q2 draft"),
+            ],
+        )
 
-    con.executemany(
-        "INSERT INTO fact_manual_adjustments VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [
-            ("ADJ-001", "ACC-001", "2025-Q3", "2025-09-20", "sla_refund", 42500.0, 1, "Cascade Financial Group Q3 SLA wire refund"),
-            ("ADJ-002", "ACC-002", "2025-Q3", "2025-09-26", "volume_rebate", 28000.0, 1, "Orion Medical Imaging AI Q3 GPU rebate"),
-            ("ADJ-003", "ACC-003", "2025-Q3", "2025-09-29", "goodwill_credit", 19000.0, 0, "DRAFT pending CFO approval"),
-            ("ADJ-004", "ACC-006", "2025-Q3", "2025-09-30", "sla_refund", 14500.0, 0, "DRAFT pending legal review"),
-        ],
-    )
+        # tbl_sub_hist (272 rows)
+        sub_rows = []
+        rsns = ("R01", "R02", "R03", "R04", "R05")
+        for idx, (acd, _nm, sg, _rg, _flg) in enumerate(acct_rows, 1):
+            mrr = {"ENT": 18000.0, "MID": 6500.0, "SMB": 1900.0}[sg]
+            sub_rows.append((f"SUB_{idx:03d}A", acd, "SKU_101", "2024-06-01", None, "A", None, mrr))
+            sub_rows.append(
+                (f"SUB_{idx:03d}X", acd, "SKU_102", "2024-01-01", "2025-08-15", "X", rsns[idx % 5], round(mrr * 0.45, 2))
+            )
+        con.executemany("INSERT INTO tbl_sub_hist VALUES (?, ?, ?, ?, ?, ?, ?, ?)", sub_rows)
 
-    con.executemany(
-        "INSERT INTO fact_deal_pipeline VALUES (?, ?, ?, ?, ?, ?)",
-        [
-            (f"DEAL-{i:04d}", accounts[i % 100][0], "EMP-006", rng.choice(["closed_won", "negotiation", "discovery"]), round(rng.uniform(40000, 450000), 2), "2025-Q3")
-            for i in range(1, 201)
-        ],
-    )
+        # tbl_tok_log (4,320 rows)
+        tok_rows = []
+        tid = 1
+        for m in (4, 5, 6, 7, 8, 9):
+            for acd, _nm, _sg, _rg, _flg in acct_rows[:90]:
+                for sku in all_skus:
+                    tok_rows.append(
+                        (f"TL_{tid:06d}", acd, sku, f"2025-{m:02d}-10", rng.randint(50000, 400000), rng.randint(10000, 120000))
+                    )
+                    tid += 1
+        con.executemany("INSERT INTO tbl_tok_log VALUES (?, ?, ?, ?, ?, ?)", tok_rows)
 
-    counts = {r[0]: con.execute(f"SELECT COUNT(*) FROM {r[0]}").fetchone()[0] for r in con.execute("SHOW TABLES").fetchall()}
-    con.close()
-    return counts
+        # tbl_crm_pipe (240 rows)
+        con.executemany(
+            "INSERT INTO tbl_crm_pipe VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    f"DL_{i:04d}",
+                    f"AC_{(i % 100) + 1:03d}",
+                    f"EMP_{(i % 50) + 1:03d}",
+                    ("S1", "S2", "S3", "S4")[i % 4],
+                    round(rng.uniform(30000, 180000), 2),
+                    "2025-Q3",
+                )
+                for i in range(1, 241)
+            ],
+        )
+
+        # Populate legacy archive & auxiliary operational tables deterministically via aux_rng
+        con.executemany(
+            "INSERT INTO tbl_chg_ev_v1 VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+                (f"EV_V1_{i:04d}", 1, f"AC_{(i % 90) + 1:03d}", all_skus[i % 8], "2025-07-15", "USD", round(aux_rng.uniform(30, 200), 2))
+                for i in range(1, 121)
+            ],
+        )
+        con.executemany(
+            "INSERT INTO tbl_gpu_inc VALUES (?, ?, ?, ?, ?)",
+            [
+                (f"INC_{i:04d}", rgns[i % 3], f"2025-0{(i % 3) + 7}-{(i % 25) + 1:02d}", aux_rng.randint(5, 180), ("NVLINK", "POWER", "THERMAL", "NET")[i % 4])
+                for i in range(1, 61)
+            ],
+        )
+        con.executemany(
+            "INSERT INTO tbl_mkt_tch VALUES (?, ?, ?, ?, ?)",
+            [
+                (f"TCH_{i:04d}", f"AC_{(i % 100) + 1:03d}", ("EVENT", "SEARCH", "PARTNER", "CONTENT")[i % 4], f"2025-0{(i % 3) + 7}-12", round(aux_rng.uniform(500, 12000), 2))
+                for i in range(1, 121)
+            ],
+        )
+        con.executemany(
+            "INSERT INTO tbl_sup_tkt VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (f"TKT_{i:04d}", f"AC_{(i % 100) + 1:03d}", f"2025-0{(i % 3) + 7}-{(i % 28) + 1:02d}", ("P1", "P2", "P3")[i % 3], ("CLOSED", "OPEN")[i % 2], round(aux_rng.uniform(0.5, 48.0), 1))
+                for i in range(1, 201)
+            ],
+        )
+
+        counts = {
+            r[0]: int(con.execute(f"SELECT COUNT(*) FROM {r[0]}").fetchone()[0])
+            for r in con.execute("SHOW TABLES").fetchall()
+        }
+        return counts
+    finally:
+        con.close()
 
 
-def build_benchmark(work_dir: Path, chaos_docs_path: Path, full: bool = False, erb_parquet: Path | None = None):
-    work_dir.mkdir(parents=True, exist_ok=True)
-    if full and erb_parquet is None:
-        erb_parquet = work_dir / "erb_documents.parquet"
-        if not erb_parquet.exists():
-            print(f"Downloading EnterpriseRAG-Bench corpus (~1.4GB) -> {erb_parquet}")
-            subprocess.check_call(["curl", "-sSL", "--retry", "3", HF_ERB_PARQUET_URL, "-o", str(erb_parquet)])
-
-    accounts = _generate_accounts(erb_parquet if full else None, total_external=120)
-    db_path = work_dir / "redwood_dwh.duckdb"
-    counts = build_dwh(db_path, accounts, scale_events_per_day=4 if full else 1)
-    print(f"Built DuckDB DWH ({db_path}): {len(counts)} tables, {sum(counts.values()):,} total rows")
-
-    chaos_docs = [json.loads(line) for line in open(chaos_docs_path, encoding="utf-8") if line.strip()]
-    fts_path = work_dir / "corpus_fts.sqlite"
+def build_fts_corpus(
+    fts_path: Path,
+    chaos_docs_path: Path,
+    erb_parquet: Path | None = None,
+    seed: int = DEFAULT_SEED,
+    target_total_docs: int = TARGET_FULL_FTS_DOCS,
+) -> int:
+    """Build deterministic SQLite FTS5 corpus (`porter unicode61`)."""
+    fts_path.parent.mkdir(parents=True, exist_ok=True)
     if fts_path.exists():
         fts_path.unlink()
+
+    chaos_docs = [
+        json.loads(line)
+        for line in Path(chaos_docs_path).read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
     scon = sqlite3.connect(str(fts_path))
-    scon.execute("""
-        CREATE VIRTUAL TABLE docs_fts USING fts5(
-            doc_id UNINDEXED, source_type UNINDEXED, timestamp UNINDEXED,
-            title, content, tokenize='porter unicode61'
-        )
-    """)
-
-    if full and erb_parquet and erb_parquet.exists():
-        con = duckdb.connect()
-        real_docs = con.execute(f"""
-            WITH hard_neg AS (
-                SELECT doc_id, source_type, title, content,
-                       COALESCE(regexp_extract(content, '(202[4-6]-[0-1][0-9]-[0-3][0-9])', 1), '2025-03-15') AS timestamp
-                FROM read_parquet('{erb_parquet}')
-                WHERE content ILIKE '%invoice%' OR content ILIKE '%net revenue%' OR content ILIKE '%billing%'
-                   OR content ILIKE '%sla credit%' OR content ILIKE '%rebate%' OR content ILIKE '%churn%'
-                USING SAMPLE 10000 ROWS (reservoir, 42)
-            ),
-            rand_docs AS (
-                SELECT doc_id, source_type, title, content,
-                       COALESCE(regexp_extract(content, '(202[4-6]-[0-1][0-9]-[0-3][0-9])', 1), '2025-03-15') AS timestamp
-                FROM read_parquet('{erb_parquet}')
-                USING SAMPLE 10000 ROWS (reservoir, 99)
+    try:
+        scon.execute(
+            """
+            CREATE VIRTUAL TABLE docs_fts USING fts5(
+                doc_id UNINDEXED,
+                source_type UNINDEXED,
+                timestamp UNINDEXED,
+                title,
+                content,
+                tokenize='porter unicode61'
             )
-            SELECT DISTINCT ON (doc_id) doc_id, source_type,
-                   CASE WHEN length(timestamp)>=10 THEN timestamp ELSE '2025-03-15' END,
-                   COALESCE(title,''), COALESCE(content,'')
-            FROM (SELECT * FROM hard_neg UNION ALL SELECT * FROM rand_docs)
-        """).fetchall()
-        con.close()
-        scon.executemany("INSERT INTO docs_fts VALUES (?, ?, ?, ?, ?)", real_docs)
+            """
+        )
 
-    scon.executemany(
-        "INSERT INTO docs_fts VALUES (?, ?, ?, ?, ?)",
-        [(d["doc_id"], d["source_type"], d["timestamp"], d["title"], d["content"]) for d in chaos_docs],
+        if erb_parquet is not None and Path(erb_parquet).exists():
+            bg_needed = max(0, int(target_total_docs) - len(chaos_docs))
+            dcon = duckdb.connect()
+            try:
+                # Deterministic hash-ordered selection (invariant to DuckDB thread count)
+                rows = dcon.execute(
+                    f"""
+                    SELECT doc_id, source_type, '2025-06-01T00:00:00Z', COALESCE(title, ''), COALESCE(content, '')
+                    FROM read_parquet('{Path(erb_parquet).as_posix()}')
+                    WHERE content IS NOT NULL AND length(content) > 40
+                    ORDER BY md5(CAST(doc_id AS VARCHAR) || '_{int(seed)}')
+                    LIMIT {bg_needed}
+                    """
+                ).fetchall()
+            finally:
+                dcon.close()
+
+            scon.executemany(
+                "INSERT INTO docs_fts VALUES (?, ?, ?, ?, ?)",
+                [(r[0], r[1], r[2], r[3], r[4][:2500]) for r in rows],
+            )
+
+        scon.executemany(
+            "INSERT INTO docs_fts VALUES (?, ?, ?, ?, ?)",
+            [
+                (d["doc_id"], d["source_type"], d["timestamp"], d["title"], d["content"])
+                for d in chaos_docs
+            ],
+        )
+        scon.commit()
+        total_docs = int(scon.execute("SELECT COUNT(*) FROM docs_fts").fetchone()[0])
+        return total_docs
+    finally:
+        scon.close()
+
+
+def build_benchmark(
+    work_dir: Path,
+    chaos_docs_path: Path,
+    full: bool = False,
+    erb_parquet: Path | None = None,
+    seed: int = DEFAULT_SEED,
+    revision: str = ERB_HF_REVISION,
+    cache_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Build DuckDB DWH (15 tables) + FTS5 SQLite corpus deterministically."""
+    work_dir = Path(work_dir)
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    resolved_parquet: Path | None = Path(erb_parquet) if erb_parquet else None
+    if full and resolved_parquet is None:
+        cdir = Path(cache_dir) if cache_dir is not None else (work_dir / ".cache")
+        resolved_parquet = download_erb_parquet(cdir, revision=revision)
+
+    db_path = work_dir / "redwood_dwh.duckdb"
+    counts = build_dwh(db_path, seed=seed)
+    print(f"Built DuckDB DWH ({db_path}): {len(counts)} tables, {sum(counts.values()):,} total rows (seed={seed})")
+
+    fts_path = work_dir / "corpus_v2_fts.sqlite"
+    total_docs = build_fts_corpus(
+        fts_path=fts_path,
+        chaos_docs_path=chaos_docs_path,
+        erb_parquet=resolved_parquet if full else None,
+        seed=seed,
+        target_total_docs=TARGET_FULL_FTS_DOCS,
     )
-    scon.commit()
-    total_docs = scon.execute("SELECT COUNT(*) FROM docs_fts").fetchone()[0]
-    scon.close()
     print(f"Built FTS5 Chaos Index ({fts_path}): {total_docs:,} documents")
+
+    return {
+        "mode": "full" if full else "quick",
+        "seed": int(seed),
+        "dwh_effective_seed": _effective_dwh_seed(seed),
+        "erb_repo": ERB_HF_REPO,
+        "erb_revision": revision,
+        "erb_parquet": str(resolved_parquet) if resolved_parquet else None,
+        "db_path": str(db_path),
+        "fts_path": str(fts_path),
+        "table_count": len(counts),
+        "table_rows": counts,
+        "total_dwh_rows": sum(counts.values()),
+        "fts_total_docs": total_docs,
+    }

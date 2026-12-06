@@ -6,8 +6,9 @@ dist/
 build/
 .venv/
 venv/
-# Generated large artifacts (reproducible via `e2s-bench build`)
+# Generated large artifacts (reproducible via `e2s-bench build` / `make reproduce`)
 artifacts/
+.cache/
 *.duckdb
 *.duckdb.wal
 *.sqlite
