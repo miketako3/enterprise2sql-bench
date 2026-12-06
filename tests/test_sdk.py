@@ -333,24 +333,24 @@ def test_e2e_dummy_agent_run_and_evaluate(tmp_path: Path):
     assert report["efficiency"]["mean_tool_calls"] >= 1.5
     assert report["efficiency"]["mean_total_tokens"] == 207.5
 
-    # Blind test split must refuse evaluation without private ground truth
+    # Unsupported split must raise ValueError
     real_eval = Evaluator(data_dir=DATA_DIR)
-    with pytest.raises(ValueError, match="private"):
-        real_eval.evaluate([], split="test")
+    with pytest.raises(ValueError, match="Unsupported split"):
+        real_eval.evaluate([], split="nonexistent_split")
 
 
 def test_validate_submission_valid_and_invalid_cases(tmp_path: Path):
-    blind_rows = load_jsonl(DATA_DIR / "test_questions_blind.jsonl")
-    assert len(blind_rows) == 300
+    ood_rows = load_jsonl(DATA_DIR / "test_ood_questions.jsonl")
+    assert len(ood_rows) == 240
 
     valid_path = tmp_path / "valid_submission.jsonl"
     with open(valid_path, "w", encoding="utf-8") as f:
-        for idx, row in enumerate(blind_rows):
+        for idx, row in enumerate(ood_rows):
             if idx % 6 == 0:
                 pred = Prediction(
                     task_id=row["question_id"],
                     action="clarify",
-                    clarify_reason="Unresolved metric definition conflict.",
+                    clarify_reason="Unresolved peer-VP metric definition conflict.",
                 )
             else:
                 pred = Prediction(
@@ -363,7 +363,7 @@ def test_validate_submission_valid_and_invalid_cases(tmp_path: Path):
 
     res = validate_submission(valid_path)
     assert res["valid"] is True
-    assert res["num_rows"] == 300
+    assert res["num_rows"] == 240
     assert res["missing_ids"] == []
     assert res["extra_ids"] == []
     assert res["duplicate_ids"] == []
@@ -372,9 +372,9 @@ def test_validate_submission_valid_and_invalid_cases(tmp_path: Path):
     # Invalid submission: wrong count, duplicate ID, extra ID, non-numeric answer, missing reason, leaked gold_sql
     invalid_path = tmp_path / "invalid_submission.jsonl"
     bad_rows = [
-        {"task_id": "test_0001", "action": "sql", "answer_value": "not_a_number"},
-        {"task_id": "test_0001", "action": "clarify"},  # duplicate + missing clarify_reason
-        {"task_id": "test_9999", "action": "sql", "sql": "SELECT 1", "gold_sql": "LEAK"},
+        {"task_id": "ood_0001", "action": "sql", "answer_value": "not_a_number"},
+        {"task_id": "ood_0001", "action": "clarify"},  # duplicate + missing clarify_reason
+        {"task_id": "ood_9999", "action": "sql", "sql": "SELECT 1", "gold_sql": "LEAK"},
     ]
     with open(invalid_path, "w", encoding="utf-8") as f:
         for obj in bad_rows:
@@ -382,9 +382,9 @@ def test_validate_submission_valid_and_invalid_cases(tmp_path: Path):
 
     bad_res = validate_submission(invalid_path)
     assert bad_res["valid"] is False
-    assert "test_0001" in bad_res["duplicate_ids"]
-    assert "test_9999" in bad_res["extra_ids"]
-    assert len(bad_res["missing_ids"]) == 299
+    assert "ood_0001" in bad_res["duplicate_ids"]
+    assert "ood_9999" in bad_res["extra_ids"]
+    assert len(bad_res["missing_ids"]) == 239
     assert any("forbidden ground-truth" in e for e in bad_res["errors"])
 
 
@@ -397,7 +397,7 @@ def test_cli_subcommands_audit_eval_validate_and_report(tmp_path: Path, capsys: 
     assert run_integrity_audit()["passed"] is True
 
     # 2. eval (subset of real dev_questions.jsonl using answer_value)
-    dev_sample = load_jsonl(DATA_DIR / "dev_questions.jsonl")[:5]
+    dev_sample = load_jsonl(DATA_DIR / "dev_questions.jsonl")[:6]
     preds_path = tmp_path / "dev_preds.jsonl"
     eval_report_path = tmp_path / "eval_report.json"
     with open(preds_path, "w", encoding="utf-8") as f:
@@ -428,25 +428,20 @@ def test_cli_subcommands_audit_eval_validate_and_report(tmp_path: Path, capsys: 
     assert eval_summary["overall_accuracy"] == 1.0
     assert eval_report_path.exists()
 
-    # 3. report (Markdown on both Evaluator output and bundled v3.1 eval JSON)
+    # 3. report (Markdown on Evaluator output)
     md_out = tmp_path / "report.md"
     rc = cli_main(["report", str(eval_report_path), "--format", "markdown", "--output", str(md_out)])
     assert rc == 0
     capsys.readouterr()
     md_text = md_out.read_text(encoding="utf-8")
-    assert "Overall Acc (95% CI)" in md_text
+    assert "Overall Acc (95% Wilson CI)" in md_text
     assert "100.0%" in md_text
 
-    rc = cli_main(["report", str(DATA_DIR / "eval_v3_1_adaptive_axiom2.json"), "--format", "markdown"])
-    assert rc == 0
-    v31_md = capsys.readouterr().out
-    assert "80.0%" in v31_md
-
     # 4. validate-submission (valid -> 0, invalid -> 1)
-    blind_rows = load_jsonl(DATA_DIR / "test_questions_blind.jsonl")
-    valid_sub = tmp_path / "sub_300.jsonl"
+    ood_rows = load_jsonl(DATA_DIR / "test_ood_questions.jsonl")
+    valid_sub = tmp_path / "sub_240.jsonl"
     with open(valid_sub, "w", encoding="utf-8") as f:
-        for r in blind_rows:
+        for r in ood_rows:
             f.write(Prediction(task_id=r["question_id"], action="sql", sql="SELECT 1").to_json() + "\n")
 
     assert cli_main(["validate-submission", str(valid_sub), "--json"]) == 0
@@ -483,9 +478,9 @@ def test_memory_dwh_blocks_ddl_and_tmp_context_graph_works_on_macos(tmp_path: Pa
     with pytest.raises(ValueError, match="forbidden private"):
         BenchmarkEnv.from_paths(context_graph_path=bad_cg)
 
-    # Case-insensitive Private Test token check
+    # Case-insensitive OOD Test token check
     leak_cg = tmp_path / "leaked_graph.json"
-    leak_cg.write_text('{"note": "ac_011 swiftpulse"}', encoding="utf-8")
+    leak_cg.write_text('{"note": "continental labs swiftpulse"}', encoding="utf-8")
     with pytest.raises(ValueError, match="Private Test token"):
         BenchmarkEnv.from_paths(context_graph_path=leak_cg)
 

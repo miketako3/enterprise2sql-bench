@@ -1,4 +1,4 @@
-"""Enterprise2SQL-Bench: Benchmarking Data Analysis Agents under Enterprise Chaos."""
+"""Enterprise2SQL-Bench: Benchmarking Data Analysis Agents under Enterprise Chaos (v4.0)."""
 
 from enterprise2sql.agent import BaseAgent, Prediction, get_task_id
 from enterprise2sql.env import (
@@ -13,6 +13,7 @@ from enterprise2sql.env import (
 )
 from enterprise2sql.evaluator import (
     Evaluator,
+    FORBIDDEN_OOD_LEAK_TOKENS,
     load_jsonl,
     run_integrity_audit,
     sanitize_task,
@@ -22,20 +23,24 @@ from enterprise2sql.evaluator import (
 )
 from enterprise2sql.metrics import (
     AXIOM_METADATA,
-    CATEGORY_TO_AXIOMS,
     STRICT_REL_TOL,
-    TEST_OOD_CLASSES,
     bootstrap_ci,
     bootstrap_diff_ci,
+    clopper_pearson_ci,
+    cluster_bootstrap_ci,
+    cluster_paired_sign_test,
     compare_systems,
     compute_metrics,
+    format_system_name,
+    holm_bonferroni,
     mcnemar_test,
     numeric_match,
-    reconstruct_per_task_from_legacy_eval,
     relative_error_pct,
     render_latex_booktabs,
     render_markdown_report,
+    wilson_ci,
 )
+from enterprise2sql.redteam import run_all_redteam_attacks
 
 __version__ = "0.0.1"
 
@@ -44,8 +49,8 @@ __all__ = [
     "AXIOM_METADATA",
     "BaseAgent",
     "BenchmarkEnv",
-    "CATEGORY_TO_AXIOMS",
     "Evaluator",
+    "FORBIDDEN_OOD_LEAK_TOKENS",
     "Prediction",
     "QueryResult",
     "QueryTimeoutError",
@@ -54,23 +59,28 @@ __all__ = [
     "RestrictedSearchTool",
     "STRICT_REL_TOL",
     "SearchRestrictionError",
-    "TEST_OOD_CLASSES",
     "bootstrap_ci",
     "bootstrap_diff_ci",
+    "clopper_pearson_ci",
+    "cluster_bootstrap_ci",
+    "cluster_paired_sign_test",
     "compare_systems",
     "compute_metrics",
+    "format_system_name",
     "get_task_id",
+    "holm_bonferroni",
     "load_jsonl",
     "mcnemar_test",
     "numeric_match",
-    "reconstruct_per_task_from_legacy_eval",
     "relative_error_pct",
     "render_latex_booktabs",
     "render_markdown_report",
+    "run_all_redteam_attacks",
     "run_integrity_audit",
     "sanitize_task",
     "score_predictions",
     "validate_readonly_sql",
     "validate_submission",
     "values_match",
+    "wilson_ci",
 ]

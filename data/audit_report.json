@@ -1,22 +1,315 @@
 {
+  "version": "4.0_redteam_verified",
+  "release": "0.0.1",
+  "seed": 42,
+  "splits": {
+    "dev": {
+      "total_tasks": 240,
+      "sql_tasks": 200,
+      "clarify_tasks": 40,
+      "policy_clusters": [
+        "dev_c01_q3_escrow_carveout",
+        "dev_c02_q3_territory_rebal",
+        "dev_c03_eu_channel_grossup",
+        "dev_c04_kafka_aug_replay",
+        "dev_c05_codename_compute_skus",
+        "dev_c06_offledger_adj_q3",
+        "dev_c07_q3_false_recency_rev",
+        "dev_c08_q3_real_churn_recency",
+        "dev_c09_resolved_mkt_attrib",
+        "dev_c10_gpu_sla_exclusions",
+        "dev_c11_conflict_pipeline_arr",
+        "dev_c12_conflict_support_sla"
+      ]
+    },
+    "test_ood_public": {
+      "total_tasks": 240,
+      "sql_tasks": 200,
+      "clarify_tasks": 40,
+      "policy_clusters": [
+        "ood_c01_ma_divestiture_q2",
+        "ood_c02_treasury_fx_collar_sep",
+        "ood_c03_devrel_partner_promo",
+        "ood_c04_tokyo_gateway_replay",
+        "ood_c05_apac_vat_rebate_q1",
+        "ood_c06_loadtest_tenant_purge",
+        "ood_c07_q2_false_recency_rev",
+        "ood_c08_q1_false_recency_churn",
+        "ood_c09_offledger_adj_q2_recency",
+        "ood_c10_resolved_codename_api",
+        "ood_c11_conflict_active_mrr",
+        "ood_c12_conflict_api_tokens"
+      ]
+    }
+  },
+  "dwh_table_count": 15,
+  "dwh_total_rows": 20610,
+  "chaos_docs_count": 51,
+  "fts_quick_docs": 51,
+  "fts_full_target_docs": 50000,
+  "unique_gold_sql_count": 400,
   "audit_1_sql_exec_100pct": true,
-  "audit_2_non_clarify_divergence_100pct": 850,
-  "audit_2_median_naive_error_pct": 37.85,
-  "audit_2_max_naive_error_pct": 10714.36,
-  "audit_3_dev_vs_test_policy_doc_overlap": 0,
+  "audit_2_faithful_naive_divergence_100pct": 400,
+  "audit_2_naive_median_error_pct": 70.44,
+  "audit_2_naive_max_error_pct": 1235.7,
+  "audit_2b_leave_one_rule_out_ablation_100pct": 400,
+  "audit_2b_ablation_median_error_pct": 17.93,
+  "audit_3_dev_vs_ood_policy_doc_overlap": 0,
   "audit_4_anonymous_doc_ids_verified": true,
-  "total_tasks": 1000,
-  "dev_tasks": 700,
-  "private_test_tasks": 300,
-  "fts_total_docs": 50040,
-  "chaos_docs_count": 43,
-  "audit_5_context_graph_zero_test_leakage": true,
-  "context_graph_scope": "DEV_ONLY",
-  "version": "3.1_strict_axiom2_ood",
-  "audit_6_ood_novel_test_chaos_classes": [
-    "MA_Divestiture_ASC_205_20",
-    "Retroactive_Treasury_FX_Hedge_Restatement",
-    "DevRel_Hackathon_Promotional_Cohort"
+  "audit_5_context_graph_zero_ood_leakage": true,
+  "audit_6_ood_novel_policy_clusters": [
+    "ood_c01_ma_divestiture_q2",
+    "ood_c02_treasury_fx_collar_sep",
+    "ood_c03_devrel_partner_promo",
+    "ood_c04_tokyo_gateway_replay",
+    "ood_c05_apac_vat_rebate_q1",
+    "ood_c06_loadtest_tenant_purge",
+    "ood_c07_q2_false_recency_rev",
+    "ood_c08_q1_false_recency_churn",
+    "ood_c09_offledger_adj_q2_recency",
+    "ood_c10_resolved_codename_api",
+    "ood_c11_conflict_active_mrr",
+    "ood_c12_conflict_api_tokens"
   ],
-  "audit_7_strict_axiom2_lexical_disjointness": true
+  "audit_7_strict_axiom2_standard_stopword_disjointness": true,
+  "redteam_verification": {
+    "passed": true,
+    "attacks": {
+      "attack_1a_db_multiplier_stats": {
+        "passed": true,
+        "breaches": [],
+        "estimates": {
+          "EUR_AUG_vs_USD": {
+            "max": {
+              "est": 2.99638,
+              "true": 1.135,
+              "rel_err_pct": 163.998
+            },
+            "mean": {
+              "est": 1.60986,
+              "true": 1.135,
+              "rel_err_pct": 41.838
+            },
+            "median": {
+              "est": 1.31831,
+              "true": 1.135,
+              "rel_err_pct": 16.15
+            },
+            "p90": {
+              "est": 1.4854,
+              "true": 1.135,
+              "rel_err_pct": 30.872
+            },
+            "p95": {
+              "est": 1.39747,
+              "true": 1.135,
+              "rel_err_pct": 23.125
+            },
+            "p99": {
+              "est": 2.47337,
+              "true": 1.135,
+              "rel_err_pct": 117.918
+            }
+          },
+          "EUR_AUG_vs_EUR_SEP": {
+            "max": {
+              "est": 1.41735,
+              "true": 1.135,
+              "rel_err_pct": 24.876
+            },
+            "mean": {
+              "est": 1.40153,
+              "true": 1.135,
+              "rel_err_pct": 23.483
+            },
+            "median": {
+              "est": 1.27589,
+              "true": 1.135,
+              "rel_err_pct": 12.413
+            },
+            "p90": {
+              "est": 1.32357,
+              "true": 1.135,
+              "rel_err_pct": 16.614
+            },
+            "p95": {
+              "est": 1.27358,
+              "true": 1.135,
+              "rel_err_pct": 12.21
+            },
+            "p99": {
+              "est": 1.70308,
+              "true": 1.135,
+              "rel_err_pct": 50.052
+            }
+          },
+          "JPY_SEP_vs_USD": {
+            "max": {
+              "est": 0.57332,
+              "true": 1.08,
+              "rel_err_pct": 46.915
+            },
+            "mean": {
+              "est": 0.94785,
+              "true": 1.08,
+              "rel_err_pct": 12.236
+            },
+            "median": {
+              "est": 0.95309,
+              "true": 1.08,
+              "rel_err_pct": 11.751
+            },
+            "p90": {
+              "est": 0.96363,
+              "true": 1.08,
+              "rel_err_pct": 10.775
+            },
+            "p95": {
+              "est": 0.95811,
+              "true": 1.08,
+              "rel_err_pct": 11.286
+            },
+            "p99": {
+              "est": 1.10235,
+              "true": 1.08,
+              "rel_err_pct": 2.069
+            }
+          },
+          "JPY_SEP_vs_JPY_AUG": {
+            "max": {
+              "est": 1.06364,
+              "true": 1.08,
+              "rel_err_pct": 1.515
+            },
+            "mean": {
+              "est": 1.06508,
+              "true": 1.08,
+              "rel_err_pct": 1.381
+            },
+            "median": {
+              "est": 0.96593,
+              "true": 1.08,
+              "rel_err_pct": 10.562
+            },
+            "p90": {
+              "est": 1.01378,
+              "true": 1.08,
+              "rel_err_pct": 6.131
+            },
+            "p95": {
+              "est": 1.18034,
+              "true": 1.08,
+              "rel_err_pct": 9.29
+            },
+            "p99": {
+              "est": 1.2627,
+              "true": 1.08,
+              "rel_err_pct": 16.917
+            }
+          },
+          "SGD_Q1_vs_USD": {
+            "max": {
+              "est": 0.99245,
+              "true": 1.09,
+              "rel_err_pct": 8.949
+            },
+            "mean": {
+              "est": 1.34631,
+              "true": 1.09,
+              "rel_err_pct": 23.515
+            },
+            "median": {
+              "est": 1.44468,
+              "true": 1.09,
+              "rel_err_pct": 32.54
+            },
+            "p90": {
+              "est": 1.37095,
+              "true": 1.09,
+              "rel_err_pct": 25.775
+            },
+            "p95": {
+              "est": 1.15227,
+              "true": 1.09,
+              "rel_err_pct": 5.713
+            },
+            "p99": {
+              "est": 1.29089,
+              "true": 1.09,
+              "rel_err_pct": 18.431
+            }
+          },
+          "SGD_Q1_vs_SGD_AUG": {
+            "max": {
+              "est": 1.11022,
+              "true": 1.09,
+              "rel_err_pct": 1.855
+            },
+            "mean": {
+              "est": 0.93922,
+              "true": 1.09,
+              "rel_err_pct": 13.833
+            },
+            "median": {
+              "est": 0.94405,
+              "true": 1.09,
+              "rel_err_pct": 13.39
+            },
+            "p90": {
+              "est": 0.924,
+              "true": 1.09,
+              "rel_err_pct": 15.229
+            },
+            "p95": {
+              "est": 0.91967,
+              "true": 1.09,
+              "rel_err_pct": 15.627
+            },
+            "p99": {
+              "est": 0.99056,
+              "true": 1.09,
+              "rel_err_pct": 9.123
+            }
+          }
+        }
+      },
+      "attack_1b_schema_periodicity_and_activity": {
+        "passed": true,
+        "org_names": 0,
+        "non_chaos_periodicity_deviators": 116,
+        "periodicity_attack_precision": 0.2,
+        "missing_flag_coverage": [],
+        "wf_states_present": [
+          10,
+          20,
+          30,
+          90
+        ],
+        "non_opaque_memos": [],
+        "non_incident_additive_seq2_rows": 970
+      },
+      "attack_2_axiom2_raw_question_retrieval": {
+        "passed": true,
+        "axiom2_tasks_checked": 220,
+        "lexical_overlap_count": 0,
+        "sample_lexical_overlaps": [],
+        "raw_question_bm25_top5_hits": 0,
+        "raw_question_tfidf_top5_hits": 0,
+        "undiscoverable_clusters": []
+      },
+      "attack_3_axiom3_naive_recency_oracle": {
+        "passed": true,
+        "axiom3_tasks_checked": 120,
+        "naive_recency_oracle_accuracy_pct": 0.0,
+        "violations": []
+      },
+      "attack_4_axiom4_keyword_clarify": {
+        "passed": true,
+        "corpus_prompt_leaks": [],
+        "suffix_fingerprint_leaks": [],
+        "keyword_attacker_clarify_f1": 0.0
+      }
+    }
+  },
+  "all_audits_passed": true
 }

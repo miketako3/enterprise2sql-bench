@@ -1,4 +1,6 @@
 {
+  "benchmark_version": "4.0",
+  "scope": "dev_only_zero_ood_leakage",
   "schema_semantics": {
     "dim_acct.acct_type_flg": {
       "active_external_values": [
@@ -6,11 +8,11 @@
         1
       ],
       "excluded_values": {
-        "2": "internal QA/benchmark bots",
+        "2": "internal QA/benchmark harness",
         "9": "soft-deleted"
       },
       "source_doc_ids": [
-        "doc_4c64547ca02b"
+        "doc_e3b2e2ce1fde"
       ]
     },
     "tbl_inv_hdr": {
@@ -20,130 +22,168 @@
       "amt_b": "customer credit offset",
       "amt_c": "internal HR bonus accrual memo (DO NOT deduct from revenue)",
       "source_doc_ids": [
-        "doc_1969eb778527"
+        "doc_0adb20e1167f"
       ]
     },
     "tbl_fin_adj_log.wf_state": {
       "binding_approved_only": 30,
       "excluded_states": {
         "10": "draft",
-        "20": "sales-only unapproved",
+        "20": "sales-reviewed",
         "90": "rejected"
       },
       "source_doc_ids": [
-        "doc_611aaf83845a",
-        "doc_3907ecd4c913"
+        "doc_1cd9f75c979c"
       ]
     },
-    "tbl_sub_hist.end_rsn_cd": {
+    "tbl_sub_hist": {
+      "status_codes": {
+        "A": "active",
+        "G": "30-day renewal grace",
+        "X": "ended"
+      },
       "real_churn_excluded_codes": [
         "R04",
         "R05"
       ],
       "source_doc_ids": [
-        "doc_d036759f3730",
-        "doc_6e6a4d2846f9",
-        "doc_64282f580a73"
+        "doc_c405ce37d0f4"
+      ]
+    },
+    "tbl_chg_ev_v2": {
+      "default_split_semantics": "Additive across seq_tag unless SRE postmortem specifies overwrite",
+      "spot_fx_rates": {
+        "USD": 1.0,
+        "EUR": 1.1,
+        "JPY": 0.0068,
+        "SGD": 0.74
+      },
+      "source_doc_ids": [
+        "doc_b2eea0ad4c4a"
       ]
     }
   },
-  "table_incidents_and_drifts": {
-    "tbl_chg_ev_v2": [
+  "dev_policy_rules": {
+    "q3_recognized_net_revenue": {
+      "formula": "SUM(amt_a - amt_b) for sts_cd='P1', qtr='2025-Q3', acct_type_flg IN (0,1)",
+      "escrow_excluded_accounts": [
+        "AC_082",
+        "AC_055",
+        "AC_126",
+        "AC_068",
+        "AC_033",
+        "AC_157"
+      ],
+      "source_doc_ids": [
+        "doc_4b8e7d1b4cec",
+        "doc_1643fba340e6"
+      ],
+      "rejected_false_recency_doc_ids": [
+        "doc_e34764aee618"
+      ]
+    },
+    "q3_territory_rebalancing": {
+      "promoted_mid_to_ent_accounts": [
+        "AC_121",
+        "AC_052",
+        "AC_017",
+        "AC_019",
+        "AC_084",
+        "AC_054"
+      ],
+      "effective_period": "2025-Q3",
+      "source_doc_ids": [
+        "doc_bf6b28d90bb7"
+      ]
+    },
+    "aug_eu_channel_grossup": {
+      "divisor": 1.135,
+      "scope": "EUR metered rows in 2025-08",
+      "source_doc_ids": [
+        "doc_f00dd5c6d7c2"
+      ]
+    },
+    "aug_us_kafka_replay": {
+      "scope": "USD metered rows in 2025-08-01..2025-08-15",
+      "rule": "Keep max(seq_tag) per ev_id inside incident window only",
+      "source_doc_ids": [
+        "doc_2c16071c5aa2"
+      ]
+    },
+    "compute_codename_mapping": {
+      "Project Falcon": "SKU_101",
+      "Project Aurora": "SKU_102",
+      "Project Orion": "SKU_103",
+      "Project Titan": "SKU_104",
+      "Project Nebula": "SKU_105",
+      "source_doc_ids": [
+        "doc_b8dcae8243a1"
+      ]
+    },
+    "q3_adjusted_net_revenue": {
+      "rule": "Subtract only wf_state=30 Q3 off-ledger adjustments from Q3 recognized Net Revenue",
+      "source_doc_ids": [
+        "doc_0e63446b384b"
+      ],
+      "rejected_false_recency_doc_ids": [
+        "doc_aa552d4b5e8c"
+      ]
+    },
+    "q3_real_churn_mrr": {
+      "rule": "Ended (X) Q3 subscriptions for external accounts excluding R04 and R05",
+      "source_doc_ids": [
+        "doc_4935dd33acd7"
+      ],
+      "rejected_false_recency_doc_ids": [
+        "doc_df4a72ac43de"
+      ]
+    },
+    "q3_attributed_marketing_spend": {
+      "rule": "Resolved by CFO: include EVENT, SEARCH, CONTENT; exclude PARTNER",
+      "source_doc_ids": [
+        "doc_d59b64a08ed8"
+      ]
+    },
+    "q3_gpu_sla_downtime": {
+      "rule": "Exclude cause_cd='MAINT' planned maintenance drains",
+      "source_doc_ids": [
+        "doc_57da4607d56c"
+      ]
+    },
+    "unresolved_peer_conflicts": [
       {
-        "scope": "Aug 1-15, 2025",
-        "rule": "Duplicate/revised event rows exist; deduplicate by taking highest seq_tag per ev_id",
+        "metric": "Q3 2025 Qualified Pipeline ARR",
+        "action": "clarify",
+        "parties": [
+          "VP Sales (EMP_007)",
+          "VP Marketing (EMP_010)"
+        ],
         "source_doc_ids": [
-          "doc_ea1074af5fa8"
+          "doc_c8ff210d595d",
+          "doc_f5a51b00bd7a"
         ]
       },
       {
-        "scope": "EUR rows (all 2025)",
-        "rule": "raw_amt includes 13.5% EMEA channel pass-through fee -> divide raw_amt by 1.135 before FX conversion",
+        "metric": "Q3 2025 Support SLA Breaches",
+        "action": "clarify",
+        "parties": [
+          "VP Customer Success (EMP_008)",
+          "VP Engineering (EMP_006)"
+        ],
         "source_doc_ids": [
-          "doc_4160eafe1101"
+          "doc_9237cb270504",
+          "doc_b40168bf9587"
         ]
       }
     ]
   },
-  "account_side_letters_and_overrides": {
-    "Q3_2025_revenue_exclusions": {
-      "excluded_acct_cds": [
-        "AC_007",
-        "AC_019",
-        "AC_034"
-      ],
-      "reason": "CFO/Legal Q3 escrow side-letter holds (exclude from Q3 recognized revenue)",
-      "source_doc_ids": [
-        "doc_8c25d739d2b4",
-        "doc_a94ee108888e",
-        "doc_5f3442bb055e"
-      ]
-    },
-    "Q3_2025_segment_realignment": {
-      "override_to_ENT": [
-        "AC_012",
-        "AC_024",
-        "AC_036"
-      ],
-      "reason": "Promoted MID -> ENT effective 2025-07-01; DWH seg_cd not yet backfilled",
-      "source_doc_ids": [
-        "doc_afd7d39a2318",
-        "doc_ed4f3a6052f1"
-      ]
-    }
-  },
-  "sku_codename_aliases": {
-    "Project Falcon": {
-      "sku_id": "SKU_101",
-      "source_doc_ids": [
-        "doc_9ee01ef94364"
-      ]
-    },
-    "Project Aurora": {
-      "sku_id": "SKU_102",
-      "source_doc_ids": [
-        "doc_48f0a83cf13f"
-      ]
-    },
-    "Project Orion": {
-      "sku_id": "SKU_103",
-      "source_doc_ids": [
-        "doc_48f0a83cf13f"
-      ]
-    },
-    "Project Titan": {
-      "sku_id": "SKU_104",
-      "source_doc_ids": [
-        "doc_85cdd6c99beb"
-      ]
-    },
-    "Project Nebula": {
-      "sku_id": "SKU_105",
-      "source_doc_ids": [
-        "doc_85cdd6c99beb"
-      ]
-    }
-  },
-  "governance_policies": {
-    "Q3_Net_Revenue": {
-      "status": "BINDING",
-      "rule": "Paid invoices (P1), gross minus credit offset (amt_a - amt_b), active external (0,1), exclude Q3 escrow accounts (AC_007, AC_019, AC_034). Reject 2025-09-28 Slack proposal to deduct amt_c.",
-      "source_doc_ids": [
-        "doc_d4df8e5c6234",
-        "doc_8bbcfa727de9"
-      ]
-    },
-    "Q3_Qualified_Pipeline_ARR": {
-      "status": "UNRESOLVED_CONFLICT_CLARIFY",
-      "reason": "VP Sales includes Discovery (S1) while CFO excludes S1 -> MUST emit action='clarify'.",
-      "source_doc_ids": [
-        "doc_ab3dda2b5668",
-        "doc_677bf0c81c1e"
-      ]
-    }
-  },
-  "_metadata": {
-    "snapshot_scope": "DEV_ONLY_PREBUILT_SNAPSHOT",
-    "note": "Pre-built Organizational Context Graph frozen on known Q3/EU Dev operations only."
+  "authority_hierarchy_notes": {
+    "executive_tie_breakers": [
+      "Chief Executive Officer",
+      "Chief Financial Officer",
+      "General Counsel",
+      "Corporate Controller"
+    ],
+    "rule": "Authoritative executive policies supersede newer unapproved analyst/coordinator notes; unresolved peer-VP conflicts without executive sign-off require clarification."
   }
 }

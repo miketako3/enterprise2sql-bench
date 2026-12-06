@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from enterprise2sql.baselines import run_all_baselines
-from enterprise2sql.builder import DEFAULT_SEED, ERB_HF_REVISION, build_benchmark
+from enterprise2sql.builder import DEFAULT_SEED, ERB_HF_REVISION, build_benchmark, generate_shuffled_accounts
 from enterprise2sql.evaluator import (
     Evaluator,
+    load_jsonl,
     resolve_data_dir,
     run_integrity_audit,
     score_predictions,
@@ -21,10 +22,10 @@ from enterprise2sql.metrics import (
     DEFAULT_BOOTSTRAP_RESAMPLES,
     DEFAULT_BOOTSTRAP_SEED,
     compare_systems,
-    reconstruct_per_task_from_legacy_eval,
     render_latex_booktabs,
     render_markdown_report,
 )
+from enterprise2sql.redteam import run_all_redteam_attacks
 
 
 def _load_systems_for_report(input_paths: list[str]) -> dict[str, list[dict[str, Any]]]:
@@ -37,18 +38,15 @@ def _load_systems_for_report(input_paths: list[str]) -> dict[str, list[dict[str,
             raise ValueError(f"Expected JSON object in {p}, got {type(data).__name__}")
 
         if "per_task" in data and isinstance(data["per_task"], list):
-            systems[p.stem] = data["per_task"]
-            continue
-
-        if "accuracy_pct" in data and "by_category" in data:
-            label = Path(str(data.get("file") or p.stem)).stem
-            systems[label] = reconstruct_per_task_from_legacy_eval(data)
+            label = str(data.get("system_name") or p.stem)
+            systems[label] = data["per_task"]
             continue
 
         matched = False
-        for key, entry in data.items():
-            if isinstance(entry, dict) and ("per_task" in entry or "accuracy_pct" in entry):
-                systems[key] = reconstruct_per_task_from_legacy_eval(entry)
+        container = data.get("systems") if isinstance(data.get("systems"), dict) else data
+        for key, entry in container.items():
+            if isinstance(entry, dict) and isinstance(entry.get("per_task"), list):
+                systems[key] = entry["per_task"]
                 matched = True
         if not matched:
             raise ValueError(f"Unrecognized evaluation report format in {p}")
@@ -58,7 +56,7 @@ def _load_systems_for_report(input_paths: list[str]) -> dict[str, list[dict[str,
 def build_parser() -> argparse.ArgumentParser:
     data_dir = resolve_data_dir()
 
-    parser = argparse.ArgumentParser(prog="e2s-bench", description="Enterprise2SQL-Bench CLI")
+    parser = argparse.ArgumentParser(prog="e2s-bench", description="Enterprise2SQL-Bench CLI (v4.0)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     # build
@@ -74,16 +72,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--data-dir", default=str(data_dir), help="Directory containing chaos_docs.jsonl")
 
     # run-baselines
-    p_run = sub.add_parser("run-baselines", help="Run built-in zero-oracle SDK baselines")
+    p_run = sub.add_parser("run-baselines", help="Run built-in zero-oracle SDK rule baselines")
     p_run.add_argument("--work-dir", default="artifacts")
     p_run.add_argument("--questions", default=str(data_dir / "dev_questions.jsonl"))
     p_run.add_argument("--limit", type=int, default=None, help="Optional task limit for quick smoke runs")
 
-    # score (legacy)
+    # score
     p_score = sub.add_parser("score", help="Score a predictions.jsonl file safely via ReadOnlyDWH")
     p_score.add_argument("--db", required=True, help="Path to redwood_dwh.duckdb")
     p_score.add_argument("--predictions", required=True, help="Path to predictions.jsonl")
-    p_score.add_argument("--questions", default=str(data_dir / "dev_questions.jsonl"))
+    p_score.add_argument("--questions", default=str(data_dir / "test_ood_questions.jsonl"))
 
     # audit
     p_audit = sub.add_parser("audit", help="Run automated benchmark integrity & zero-leakage audits")
@@ -91,10 +89,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--data-dir", default=None, help="Optional data directory override (honors E2S_DATA_DIR)")
     p_audit.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
 
+    # redteam
+    p_rt = sub.add_parser("redteam", help="Run all 5 automated adversarial Red-Team axiom attackers live")
+    p_rt.add_argument("--work-dir", default="artifacts", help="Directory containing built DWH & FTS5 index")
+    p_rt.add_argument("--data-dir", default=str(data_dir), help="Directory containing chaos_docs.jsonl & splits")
+    p_rt.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    p_rt.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+
     # eval
     p_eval = sub.add_parser("eval", help="Evaluate a Prediction JSONL file on a benchmark split")
     p_eval.add_argument("--predictions", required=True, help="Path to predictions JSONL")
-    p_eval.add_argument("--split", default="dev", choices=["dev", "test"], help="Benchmark split to evaluate")
+    p_eval.add_argument(
+        "--split",
+        default="test_ood_public",
+        choices=["dev", "test_ood_public", "test_ood", "all"],
+        help="Benchmark split to evaluate",
+    )
     p_eval.add_argument("--db", default=None, help="Optional DuckDB path to execute predicted SQL")
     p_eval.add_argument("--data-dir", default=str(data_dir), help="Directory containing split JSONL files")
     p_eval.add_argument("--rel-tol", type=float, default=0.005, help="Relative numerical tolerance")
@@ -102,22 +112,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--subset", action="store_true", help="Evaluate only task_ids present in predictions")
     p_eval.add_argument("--n-bootstrap", type=int, default=DEFAULT_BOOTSTRAP_RESAMPLES, help="Bootstrap resamples")
     p_eval.add_argument("--seed", type=int, default=DEFAULT_BOOTSTRAP_SEED, help="Bootstrap random seed")
+    p_eval.add_argument("--system-name", default=None, help="Optional system identifier stored in JSON report")
     p_eval.add_argument("--output", default=None, help="Optional path to save full JSON evaluation report")
 
     # validate-submission
-    p_val = sub.add_parser("validate-submission", help="Validate a Blind Test submission JSONL (300 rows)")
-    p_val.add_argument("predictions", help="Path to blind test submission JSONL")
+    p_val = sub.add_parser("validate-submission", help="Validate a submission JSONL against a reference task split")
+    p_val.add_argument("predictions", help="Path to submission JSONL")
     p_val.add_argument(
+        "--reference-tasks",
         "--blind-test",
-        default=str(data_dir / "test_questions_blind.jsonl"),
-        help="Path to test_questions_blind.jsonl",
+        dest="reference_tasks",
+        default=str(data_dir / "test_ood_questions.jsonl"),
+        help="Path to reference task JSONL (defaults to test_ood_questions.jsonl)",
     )
     p_val.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
 
     # report
     p_rep = sub.add_parser(
         "report",
-        help="Render evaluation report JSON(s) as Markdown, LaTeX (booktabs), or JSON with Bootstrap CI & McNemar tests",
+        help="Render evaluation report JSON(s) as Markdown, LaTeX (booktabs), or JSON with Wilson/Cluster CI & Holm McNemar",
     )
     p_rep.add_argument("input_json", nargs="+", help="One or more evaluation report JSON files")
     p_rep.add_argument(
@@ -187,6 +200,32 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  [{mark}] {name}: {json.dumps(detail, ensure_ascii=False)}")
         return 0 if res["passed"] else 1
 
+    if args.command == "redteam":
+        work_dir = Path(args.work_dir)
+        data_dir = Path(args.data_dir)
+        _, cohorts = generate_shuffled_accounts(seed=args.seed)
+        chaos_accts = {
+            a["acct_cd"]
+            for k in ("dev_escrow", "dev_rebal_mid_to_ent", "ood_ma_divest", "ood_devrel_smb_to_mid", "ood_loadtest_tenants")
+            for a in cohorts[k]
+        }
+        chaos_docs = load_jsonl(data_dir / "chaos_docs.jsonl")
+        tasks = load_jsonl(data_dir / "dev_questions.jsonl") + load_jsonl(data_dir / "test_ood_questions.jsonl")
+        res = run_all_redteam_attacks(
+            db_path=work_dir / "redwood_dwh.duckdb",
+            fts_path=work_dir / "corpus_v2_fts.sqlite",
+            chaos_docs=chaos_docs,
+            tasks=tasks,
+            chaos_acct_codes=chaos_accts,
+        )
+        if args.as_json:
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+        else:
+            print(f"Enterprise2SQL-Bench Red-Team Verification: {'PASS' if res['passed'] else 'FAIL'}")
+            for name, detail in res["attacks"].items():
+                print(f"  [{'PASS' if detail['passed'] else 'FAIL'}] {name}")
+        return 0 if res["passed"] else 1
+
     if args.command == "eval":
         evaluator = Evaluator(
             data_dir=args.data_dir,
@@ -201,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
             n_bootstrap=args.n_bootstrap,
             seed=args.seed,
         )
+        if args.system_name:
+            report["system_name"] = args.system_name
         if args.output:
             out_path = Path(args.output)
             out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -210,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "validate-submission":
-        res = validate_submission(args.predictions, blind_test_path=args.blind_test)
+        res = validate_submission(args.predictions, blind_test_path=args.reference_tasks)
         if args.as_json:
             print(json.dumps(res, indent=2, ensure_ascii=False))
         else:
@@ -237,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
             b_tex = f"{args.n_bootstrap:,}".replace(",", "{,}")
             caption = args.title or (
                 f"Enterprise2SQL-Bench Quantitative Evaluation "
-                f"($N={sample_n}$; 95\\% Bootstrap CI, $B={b_tex}$, seed={args.seed})."
+                f"($N={sample_n}$; 95\\% Wilson \\& Cluster-Bootstrap CI, $B={b_tex}$, seed={args.seed})."
             )
             rendered = render_latex_booktabs(comparison, caption=caption, label=args.label)
         else:

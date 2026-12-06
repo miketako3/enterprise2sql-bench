@@ -1,156 +1,107 @@
-"""Publication-grade quantitative metrics, stratified diagnostics, and statistical tests.
+r"""Quantitative Evaluation Metrics & Statistical Rigor Suite for Enterprise2SQL-Bench v4.0.
 
-Implements:
-- Core accuracy metrics: EX_sql (with explicit numerical tolerances), Clarify Precision/Recall/F1,
-  Overall Accuracy, and OOD Generalization Gap (Delta_OOD = Acc_Dev - Acc_Test).
-- Error severity on incorrect SQL predictions: Median and P90 Relative Error (%).
-- Stratified diagnostics by Axioms 1-4 and by the 3 novel Private Test OOD chaos classes.
-- Efficiency metrics: mean search tool calls, mean tokens, mean/P90 latency.
-- Statistical rigor: deterministic non-parametric Bootstrap 95% CI (n=10000, seed=42) and
-  exact + continuity-corrected McNemar's test across paired baselines.
-- Markdown and LaTeX (`booktabs`) report renderers.
+Implements publication-grade accuracy, error severity, stratification, efficiency,
+and cluster-aware statistical testing:
+  1. Primary Accuracy:
+     - `EX_sql` (standard tolerance `rel_tol=5e-3`, `abs_tol=1e-2`) & strict `EX_sql` (`<= 1e-4`)
+     - `Clarify_F1`, `Clarify_Precision`, `Clarify_Recall`
+     - `Overall_Acc` & OOD Generalization Gap (`Delta_OOD = Acc_Dev - Acc_OOD`)
+  2. Error Severity:
+     - Median Relative Error % and P90 Relative Error % on incorrect numeric SQL predictions
+       (explicitly reporting non-numeric / execution-error exclusions alongside numeric counts)
+  3. Stratification:
+     - By Axiom (`axiom_1`, `axiom_2`, `axiom_3`, `axiom_4`, `resolved_conflict`) directly from
+       per-task annotations (never blindly imputing labels across incompatible versions!)
+     - By Policy Cluster (`policy_cluster_id`: 12 Dev clusters & 12 disjoint OOD Test clusters)
+  4. Efficiency:
+     - Mean search calls, DWH SQL calls, total tool calls, token usage, and latency (s)
+  5. Statistical Rigor:
+     - Wilson Score 95% CI (non-degenerate at 0% and 100% boundaries!)
+     - Clopper-Pearson Exact Binomial 95% CI
+     - Non-parametric Task-Level Bootstrap 95% CI (`B=10,000`, `seed=42`)
+     - Policy-Cluster Block Bootstrap 95% CI (`B=10,000`, `seed=42`, accounting for intra-cluster correlation!)
+     - Exact Binomial McNemar test + Continuity-Corrected Chi-Square + Holm-Bonferroni correction
+     - Policy-Cluster-Level Exact Paired Sign Test across independent policy clusters
+  6. Publication Renderers:
+     - Clean Markdown tables and `booktabs` LaTeX tables with human-readable display names,
+       `$B=10{,}000$` typography, and `\resizebox{\linewidth}{!}` overflow protection.
 """
 
 from __future__ import annotations
 
 import math
-import re
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
 
-STRICT_REL_TOL: float = 1e-4
-STANDARD_REL_TOL: float = 5e-3
-DEFAULT_ABS_TOL: float = 1e-2
+STANDARD_REL_TOL: float = 0.005  # 0.5%
+STRICT_REL_TOL: float = 1e-4     # 0.01% (1e-4)
+DEFAULT_ABS_TOL: float = 0.01
 DEFAULT_BOOTSTRAP_RESAMPLES: int = 10_000
 DEFAULT_BOOTSTRAP_SEED: int = 42
 
-AXIOM_METADATA: dict[str, dict[str, Any]] = {
-    "axiom_1_schema_non_identifiability": {
-        "label": "Axiom 1: Schema Non-Identifiability",
-        "short_label": "Ax.1 (Schema)",
-        "categories": (
-            "1_unknown_side_letter",
-            "2_unsynced_reorg_multihop",
-            "3_false_recency_diff_chain",
-            "5_silent_infra_drift",
-            "6_compound_unknown_unknowns",
-        ),
+AXIOM_METADATA: dict[str, dict[str, str]] = {
+    "axiom_1": {
+        "short": "Ax.1",
+        "name": "Axiom 1: Schema Non-Identifiability",
     },
-    "axiom_2_lexical_disjointness": {
-        "label": "Axiom 2: Lexical Disjointness (Unknown-Unknowns)",
-        "short_label": "Ax.2 (Lexical)",
-        "categories": (
-            "1_unknown_side_letter",
-            "2_unsynced_reorg_multihop",
-            "5_silent_infra_drift",
-            "6_compound_unknown_unknowns",
-        ),
+    "axiom_2": {
+        "short": "Ax.2",
+        "name": "Axiom 2: Lexical Disjointness (Unknown-Unknowns)",
     },
-    "axiom_3_temporal_authority_non_monotonicity": {
-        "label": "Axiom 3: Temporal-Authority Non-Monotonicity",
-        "short_label": "Ax.3 (Authority)",
-        "categories": (
-            "3_false_recency_diff_chain",
-            "6_compound_unknown_unknowns",
-        ),
+    "axiom_3": {
+        "short": "Ax.3",
+        "name": "Axiom 3: Temporal-Authority Non-Monotonicity",
     },
-    "axiom_4_organizational_undecidability": {
-        "label": "Axiom 4: Organizational Undecidability (Clarify)",
-        "short_label": "Ax.4 (Clarify)",
-        "categories": ("4_hidden_exec_conflict",),
+    "axiom_4": {
+        "short": "Ax.4",
+        "name": "Axiom 4: Organizational Undecidability",
+    },
+    "resolved_conflict": {
+        "short": "Res.Conf.",
+        "name": "Resolved Executive Conflict (Precision Control)",
     },
 }
 
-CATEGORY_TO_AXIOMS: dict[str, tuple[str, ...]] = {
-    "1_unknown_side_letter": (
-        "axiom_1_schema_non_identifiability",
-        "axiom_2_lexical_disjointness",
-    ),
-    "2_unsynced_reorg_multihop": (
-        "axiom_1_schema_non_identifiability",
-        "axiom_2_lexical_disjointness",
-    ),
-    "3_false_recency_diff_chain": (
-        "axiom_1_schema_non_identifiability",
-        "axiom_3_temporal_authority_non_monotonicity",
-    ),
-    "4_hidden_exec_conflict": ("axiom_4_organizational_undecidability",),
-    "5_silent_infra_drift": (
-        "axiom_1_schema_non_identifiability",
-        "axiom_2_lexical_disjointness",
-    ),
-    "6_compound_unknown_unknowns": (
-        "axiom_1_schema_non_identifiability",
-        "axiom_2_lexical_disjointness",
-        "axiom_3_temporal_authority_non_monotonicity",
-    ),
+# Human-readable system labels for publication Markdown & LaTeX tables
+SYSTEM_DISPLAY_NAMES: dict[str, str] = {
+    "pure_nl2sql": "Pure Schema NL2SQL (Rule Stub)",
+    "flat_bm25_rag": "Flat BM25 RAG (Rule Stub)",
+    "llm_pure_nl2sql": "Pure Schema NL2SQL",
+    "llm_bm25_rag": "Naive BM25 RAG + SQL",
+    "llm_hybrid_rag": "Hybrid TF-IDF/BM25 RAG + SQL",
+    "llm_react_agent": "ReAct Multi-Hop Tool Agent",
+    "llm_static_dev_graph": "Static Dev Context Graph",
+    "llm_adaptive_graph": "Adaptive Context Graph + Discovery",
+    "gemini_pure_nl2sql": "Gemini: Pure Schema NL2SQL",
+    "gemini_bm25_rag": "Gemini: Naive BM25 RAG + SQL",
+    "gemini_hybrid_rag": "Gemini: Hybrid RAG + SQL",
+    "gemini_react_agent": "Gemini: ReAct Multi-Hop Agent",
+    "gemini_static_dev_graph": "Gemini: Static Dev Graph",
+    "gemini_adaptive_graph": "Gemini: Adaptive Graph + Discovery",
 }
 
-TEST_OOD_CLASSES: tuple[str, ...] = (
-    "MA_Divestiture_ASC_205_20",
-    "Retroactive_Treasury_FX_Hedge_Restatement",
-    "DevRel_Hackathon_Promotional_Cohort",
-)
 
-TEST_CATEGORY_TO_OOD_CLASS: dict[str, str] = {
-    "1_unknown_side_letter": "MA_Divestiture_ASC_205_20",
-    "3_false_recency_diff_chain": "MA_Divestiture_ASC_205_20",
-    "2_unsynced_reorg_multihop": "DevRel_Hackathon_Promotional_Cohort",
-    "5_silent_infra_drift": "Retroactive_Treasury_FX_Hedge_Restatement",
-    "6_compound_unknown_unknowns": "Retroactive_Treasury_FX_Hedge_Restatement",
-}
-
-# Canonical 30-task stratified sample (18 Dev + 12 anonymized Test sample IDs) used in bundled eval reports.
-SAMPLE30_TASKS: tuple[tuple[str, str, str, str], ...] = (
-    ("dev_0001", "dev", "1_unknown_side_letter", "sql"),
-    ("dev_0051", "dev", "1_unknown_side_letter", "sql"),
-    ("dev_0100", "dev", "1_unknown_side_letter", "sql"),
-    ("s30_test_01", "test", "1_unknown_side_letter", "sql"),
-    ("s30_test_02", "test", "1_unknown_side_letter", "sql"),
-    ("dev_0101", "dev", "2_unsynced_reorg_multihop", "sql"),
-    ("dev_0151", "dev", "2_unsynced_reorg_multihop", "sql"),
-    ("dev_0200", "dev", "2_unsynced_reorg_multihop", "sql"),
-    ("s30_test_03", "test", "2_unsynced_reorg_multihop", "sql"),
-    ("s30_test_04", "test", "2_unsynced_reorg_multihop", "sql"),
-    ("dev_0201", "dev", "3_false_recency_diff_chain", "sql"),
-    ("dev_0251", "dev", "3_false_recency_diff_chain", "sql"),
-    ("dev_0300", "dev", "3_false_recency_diff_chain", "sql"),
-    ("s30_test_05", "test", "3_false_recency_diff_chain", "sql"),
-    ("s30_test_06", "test", "3_false_recency_diff_chain", "sql"),
-    ("dev_0301", "dev", "4_hidden_exec_conflict", "clarify"),
-    ("dev_0351", "dev", "4_hidden_exec_conflict", "clarify"),
-    ("dev_0400", "dev", "4_hidden_exec_conflict", "clarify"),
-    ("s30_test_07", "test", "4_hidden_exec_conflict", "clarify"),
-    ("s30_test_08", "test", "4_hidden_exec_conflict", "clarify"),
-    ("dev_0401", "dev", "5_silent_infra_drift", "sql"),
-    ("dev_0451", "dev", "5_silent_infra_drift", "sql"),
-    ("dev_0500", "dev", "5_silent_infra_drift", "sql"),
-    ("s30_test_09", "test", "5_silent_infra_drift", "sql"),
-    ("s30_test_10", "test", "5_silent_infra_drift", "sql"),
-    ("dev_0501", "dev", "6_compound_unknown_unknowns", "sql"),
-    ("dev_0601", "dev", "6_compound_unknown_unknowns", "sql"),
-    ("dev_0700", "dev", "6_compound_unknown_unknowns", "sql"),
-    ("s30_test_11", "test", "6_compound_unknown_unknowns", "sql"),
-    ("s30_test_12", "test", "6_compound_unknown_unknowns", "sql"),
-)
-
-_MISMATCH_RE = re.compile(
-    r"mismatch\(pred=([-+0-9.eE]+),gold=([-+0-9.eE]+),err=([-+0-9.eE]+)%\)"
-)
-_REDACTED_ERR_RE = re.compile(r"mismatch\(err=([-+0-9.eE]+)%\)")
+def format_system_name(key: str) -> str:
+    """Convert raw system keys into publication-ready human-readable names."""
+    if key in SYSTEM_DISPLAY_NAMES:
+        return SYSTEM_DISPLAY_NAMES[key]
+    cleaned = key.replace("_", " ").strip()
+    return cleaned.title() if cleaned.islower() else cleaned
 
 
 def numeric_match(
     pred_val: Any,
     gold_val: Any,
-    rel_tol: float = STRICT_REL_TOL,
+    rel_tol: float = STANDARD_REL_TOL,
     abs_tol: float = DEFAULT_ABS_TOL,
 ) -> bool:
-    """Return True iff `|pred - gold| <= max(abs_tol, |gold| * rel_tol)` for finite non-bool numbers."""
-    if pred_val is None or gold_val is None or isinstance(pred_val, bool) or isinstance(gold_val, bool):
+    """Compare two numeric scalar values safely (rejecting booleans, None, and NaN/Inf)."""
+    if pred_val is None or gold_val is None:
+        return False
+    if isinstance(pred_val, bool) or isinstance(gold_val, bool):
         return False
     try:
         p = float(pred_val)
@@ -159,12 +110,16 @@ def numeric_match(
         return False
     if not (math.isfinite(p) and math.isfinite(g)):
         return False
+    if abs(g) < 1e-9:
+        return abs(p - g) <= abs_tol
     return abs(p - g) <= max(abs_tol, abs(g) * rel_tol)
 
 
 def relative_error_pct(pred_val: Any, gold_val: Any) -> float | None:
-    """Return relative percentage error `|pred - gold| / max(|gold|, 1e-9) * 100`."""
-    if pred_val is None or gold_val is None or isinstance(pred_val, bool) or isinstance(gold_val, bool):
+    """Compute unsigned relative error in percent: |pred - gold| / max(|gold|, 1e-9) * 100."""
+    if pred_val is None or gold_val is None:
+        return None
+    if isinstance(pred_val, bool) or isinstance(gold_val, bool):
         return None
     try:
         p = float(pred_val)
@@ -173,73 +128,234 @@ def relative_error_pct(pred_val: Any, gold_val: Any) -> float | None:
         return None
     if not (math.isfinite(p) and math.isfinite(g)):
         return None
-    return abs(p - g) / max(1e-9, abs(g)) * 100.0
+    denom = max(abs(g), 1e-9)
+    return abs(p - g) / denom * 100.0
+
+
+def wilson_ci(
+    successes: int,
+    n: int,
+    z: float = 1.959963984540054,
+    scale: float = 100.0,
+) -> dict[str, float | int]:
+    """Wilson score 95% confidence interval for a binomial proportion (non-degenerate at 0% / 100%)."""
+    if n <= 0:
+        return {"estimate": 0.0, "ci_low": 0.0, "ci_high": 0.0, "n": 0, "k": 0}
+    p = float(successes) / float(n)
+    z2 = z * z
+    denom = 1.0 + z2 / n
+    center = (p + z2 / (2.0 * n)) / denom
+    margin = (z / denom) * math.sqrt((p * (1.0 - p) / n) + (z2 / (4.0 * n * n)))
+    lo = max(0.0, center - margin) * scale
+    hi = min(1.0, center + margin) * scale
+    return {
+        "estimate": round(p * scale, 4),
+        "ci_low": round(lo, 4),
+        "ci_high": round(hi, 4),
+        "n": int(n),
+        "k": int(successes),
+    }
+
+
+def _binom_cdf_upper_tail(k: int, n: int, p: float) -> float:
+    """Exact P(Bin(n, p) >= k) computed in log-space for numerical stability."""
+    if k <= 0:
+        return 1.0
+    if k > n:
+        return 0.0
+    if p <= 0.0:
+        return 0.0
+    if p >= 1.0:
+        return 1.0
+    log_p = math.log(p)
+    log_q = math.log(1.0 - p)
+    total = 0.0
+    for i in range(k, n + 1):
+        log_c = math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1)
+        total += math.exp(log_c + i * log_p + (n - i) * log_q)
+    return min(1.0, total)
+
+
+def _binom_cdf_lower_tail(k: int, n: int, p: float) -> float:
+    """Exact P(Bin(n, p) <= k) computed in log-space."""
+    if k < 0:
+        return 0.0
+    if k >= n:
+        return 1.0
+    if p <= 0.0:
+        return 1.0
+    if p >= 1.0:
+        return 0.0
+    log_p = math.log(p)
+    log_q = math.log(1.0 - p)
+    total = 0.0
+    for i in range(0, k + 1):
+        log_c = math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1)
+        total += math.exp(log_c + i * log_p + (n - i) * log_q)
+    return min(1.0, total)
+
+
+def clopper_pearson_ci(
+    successes: int,
+    n: int,
+    alpha: float = 0.05,
+    scale: float = 100.0,
+) -> dict[str, float | int]:
+    """Exact Clopper-Pearson binomial confidence interval via bisection (no scipy required)."""
+    if n <= 0:
+        return {"estimate": 0.0, "ci_low": 0.0, "ci_high": 0.0, "n": 0, "k": 0}
+    k = int(successes)
+    half_alpha = alpha / 2.0
+
+    if k <= 0:
+        lo = 0.0
+    else:
+        a, b = 0.0, 1.0
+        for _ in range(60):
+            mid = 0.5 * (a + b)
+            if _binom_cdf_upper_tail(k, n, mid) < half_alpha:
+                a = mid
+            else:
+                b = mid
+        lo = 0.5 * (a + b)
+
+    if k >= n:
+        hi = 1.0
+    else:
+        a, b = 0.0, 1.0
+        for _ in range(60):
+            mid = 0.5 * (a + b)
+            if _binom_cdf_lower_tail(k, n, mid) < half_alpha:
+                b = mid
+            else:
+                a = mid
+        hi = 0.5 * (a + b)
+
+    return {
+        "estimate": round((k / n) * scale, 4),
+        "ci_low": round(lo * scale, 4),
+        "ci_high": round(hi * scale, 4),
+        "n": int(n),
+        "k": k,
+    }
 
 
 def bootstrap_ci(
     values: Sequence[float | int | bool],
     n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
-    ci: float = 0.95,
+    alpha: float = 0.05,
     seed: int = DEFAULT_BOOTSTRAP_SEED,
-    stat: str = "mean",
-) -> dict[str, Any]:
-    """Compute a deterministic non-parametric percentile bootstrap confidence interval."""
-    if int(n_resamples) <= 0:
-        raise ValueError(f"n_resamples must be > 0, got {n_resamples!r}.")
-    if not (0.0 < float(ci) < 1.0):
-        raise ValueError(f"ci must be strictly between 0 and 1, got {ci!r}.")
-    arr = np.asarray(values, dtype=np.float64)
+    scale: float = 100.0,
+) -> dict[str, float | int]:
+    """Non-parametric percentile bootstrap CI for the sample mean (`n_resamples=10000`, `seed=42`)."""
+    arr = np.asarray([float(v) for v in values], dtype=np.float64)
     n = int(arr.size)
     if n == 0:
         return {
-            "estimate": None,
-            "ci_low": None,
-            "ci_high": None,
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0,
             "n": 0,
             "n_resamples": int(n_resamples),
             "seed": int(seed),
-            "confidence_level": float(ci),
         }
 
-    if stat not in {"mean", "median"}:
-        raise ValueError(f"Unsupported bootstrap statistic: {stat!r}")
-
-    estimate = float(np.mean(arr) if stat == "mean" else np.median(arr))
-    if n == 1 or float(np.min(arr)) == float(np.max(arr)):
+    point = float(arr.mean()) * scale
+    if n == 1:
         return {
-            "estimate": round(estimate, 6),
-            "ci_low": round(estimate, 6),
-            "ci_high": round(estimate, 6),
-            "n": n,
+            "estimate": round(point, 4),
+            "ci_low": round(point, 4),
+            "ci_high": round(point, 4),
+            "n": 1,
             "n_resamples": int(n_resamples),
             "seed": int(seed),
-            "confidence_level": float(ci),
         }
 
     rng = np.random.default_rng(int(seed))
-    alpha = (1.0 - float(ci)) / 2.0
-    boot_stats = np.empty(int(n_resamples), dtype=np.float64)
-
-    # Chunked vectorized resampling keeps memory bounded even for N=1000, n_resamples=10000.
     chunk = 2000
-    for start in range(0, int(n_resamples), chunk):
-        end = min(start + chunk, int(n_resamples))
-        idx = rng.integers(0, n, size=(end - start, n))
-        samples = arr[idx]
-        if stat == "mean":
-            boot_stats[start:end] = samples.mean(axis=1)
-        else:
-            boot_stats[start:end] = np.median(samples, axis=1)
+    means = np.empty(int(n_resamples), dtype=np.float64)
+    done = 0
+    while done < n_resamples:
+        b = min(chunk, n_resamples - done)
+        idx = rng.integers(0, n, size=(b, n))
+        means[done : done + b] = arr[idx].mean(axis=1)
+        done += b
 
-    lo, hi = np.quantile(boot_stats, [alpha, 1.0 - alpha])
+    lo = float(np.quantile(means, alpha / 2.0)) * scale
+    hi = float(np.quantile(means, 1.0 - alpha / 2.0)) * scale
     return {
-        "estimate": round(estimate, 6),
-        "ci_low": round(float(lo), 6),
-        "ci_high": round(float(hi), 6),
+        "estimate": round(point, 4),
+        "ci_low": round(lo, 4),
+        "ci_high": round(hi, 4),
         "n": n,
         "n_resamples": int(n_resamples),
         "seed": int(seed),
-        "confidence_level": float(ci),
+    }
+
+
+def cluster_bootstrap_ci(
+    cluster_to_outcomes: Mapping[str, Sequence[int | bool]],
+    n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
+    alpha: float = 0.05,
+    seed: int = DEFAULT_BOOTSTRAP_SEED,
+    scale: float = 100.0,
+) -> dict[str, float | int]:
+    """Policy-cluster block bootstrap 95% CI resampling independent policy clusters with replacement.
+
+    Properly captures intra-cluster correlation when multiple tasks share an underlying business policy.
+    """
+    clusters = [
+        (cid, np.asarray([float(x) for x in vals], dtype=np.float64))
+        for cid, vals in sorted(cluster_to_outcomes.items())
+        if len(vals) > 0
+    ]
+    k_clusters = len(clusters)
+    if k_clusters == 0:
+        return {
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0,
+            "n_clusters": 0,
+            "n_tasks": 0,
+            "n_resamples": int(n_resamples),
+            "seed": int(seed),
+        }
+
+    sums = np.array([c[1].sum() for c in clusters], dtype=np.float64)
+    counts = np.array([c[1].size for c in clusters], dtype=np.float64)
+    point = float(sums.sum() / counts.sum()) * scale
+
+    if k_clusters == 1:
+        return {
+            "estimate": round(point, 4),
+            "ci_low": round(point, 4),
+            "ci_high": round(point, 4),
+            "n_clusters": 1,
+            "n_tasks": int(counts.sum()),
+            "n_resamples": int(n_resamples),
+            "seed": int(seed),
+        }
+
+    rng = np.random.default_rng(int(seed))
+    chunk = 2000
+    boots = np.empty(int(n_resamples), dtype=np.float64)
+    done = 0
+    while done < n_resamples:
+        b = min(chunk, n_resamples - done)
+        idx = rng.integers(0, k_clusters, size=(b, k_clusters))
+        boots[done : done + b] = sums[idx].sum(axis=1) / counts[idx].sum(axis=1)
+        done += b
+
+    lo = float(np.quantile(boots, alpha / 2.0)) * scale
+    hi = float(np.quantile(boots, 1.0 - alpha / 2.0)) * scale
+    return {
+        "estimate": round(point, 4),
+        "ci_low": round(lo, 4),
+        "ci_high": round(hi, 4),
+        "n_clusters": k_clusters,
+        "n_tasks": int(counts.sum()),
+        "n_resamples": int(n_resamples),
+        "seed": int(seed),
     }
 
 
@@ -247,65 +363,59 @@ def bootstrap_diff_ci(
     values_a: Sequence[float | int | bool],
     values_b: Sequence[float | int | bool],
     n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
-    ci: float = 0.95,
+    alpha: float = 0.05,
     seed: int = DEFAULT_BOOTSTRAP_SEED,
-) -> dict[str, Any]:
-    """Compute non-parametric bootstrap 95% CI for `mean(values_a) - mean(values_b)` (e.g. Delta_OOD)."""
-    if int(n_resamples) <= 0:
-        raise ValueError(f"n_resamples must be > 0, got {n_resamples!r}.")
-    if not (0.0 < float(ci) < 1.0):
-        raise ValueError(f"ci must be strictly between 0 and 1, got {ci!r}.")
-    a = np.asarray(values_a, dtype=np.float64)
-    b = np.asarray(values_b, dtype=np.float64)
+    scale: float = 100.0,
+) -> dict[str, float | int]:
+    """Bootstrap CI for independent difference `mean(values_a) - mean(values_b)` (e.g., Delta_OOD)."""
+    a = np.asarray([float(v) for v in values_a], dtype=np.float64)
+    b = np.asarray([float(v) for v in values_b], dtype=np.float64)
     if a.size == 0 or b.size == 0:
         return {
-            "estimate": None,
-            "ci_low": None,
-            "ci_high": None,
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0,
             "n_a": int(a.size),
             "n_b": int(b.size),
             "n_resamples": int(n_resamples),
             "seed": int(seed),
-            "confidence_level": float(ci),
         }
 
-    estimate = float(a.mean() - b.mean())
+    point = (float(a.mean()) - float(b.mean())) * scale
     rng = np.random.default_rng(int(seed))
-    alpha = (1.0 - float(ci)) / 2.0
-    diffs = np.empty(int(n_resamples), dtype=np.float64)
-
     chunk = 2000
-    for start in range(0, int(n_resamples), chunk):
-        end = min(start + chunk, int(n_resamples))
-        m = end - start
-        ia = rng.integers(0, a.size, size=(m, a.size))
-        ib = rng.integers(0, b.size, size=(m, b.size))
-        diffs[start:end] = a[ia].mean(axis=1) - b[ib].mean(axis=1)
+    diffs = np.empty(int(n_resamples), dtype=np.float64)
+    done = 0
+    while done < n_resamples:
+        bsz = min(chunk, n_resamples - done)
+        ia = rng.integers(0, a.size, size=(bsz, a.size))
+        ib = rng.integers(0, b.size, size=(bsz, b.size))
+        diffs[done : done + bsz] = a[ia].mean(axis=1) - b[ib].mean(axis=1)
+        done += bsz
 
-    lo, hi = np.quantile(diffs, [alpha, 1.0 - alpha])
+    lo = float(np.quantile(diffs, alpha / 2.0)) * scale
+    hi = float(np.quantile(diffs, 1.0 - alpha / 2.0)) * scale
     return {
-        "estimate": round(estimate, 6),
-        "ci_low": round(float(lo), 6),
-        "ci_high": round(float(hi), 6),
+        "estimate": round(point, 4),
+        "ci_low": round(lo, 4),
+        "ci_high": round(hi, 4),
         "n_a": int(a.size),
         "n_b": int(b.size),
         "n_resamples": int(n_resamples),
         "seed": int(seed),
-        "confidence_level": float(ci),
     }
 
 
-def _exact_binomial_two_sided_p(k: int, n: int) -> float:
-    """Exact two-sided binomial p-value under H0: p=0.5, overflow-safe for any n."""
+def _exact_two_sided_sign_p(k: int, n: int) -> float:
+    """Exact two-sided binomial sign-test p-value for `k` successes out of `n` under p=0.5."""
     if n <= 0:
         return 1.0
-    lo = min(k, n - k)
-    log_half_n = -n * math.log(2.0)
+    m = min(k, n - k)
     tail = 0.0
-    lg_n1 = math.lgamma(n + 1)
-    for i in range(lo + 1):
-        log_prob = lg_n1 - math.lgamma(i + 1) - math.lgamma(n - i + 1) + log_half_n
-        tail += math.exp(log_prob)
+    log2n = n * math.log(2.0)
+    for i in range(0, m + 1):
+        log_comb = math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1)
+        tail += math.exp(log_comb - log2n)
     return min(1.0, 2.0 * tail)
 
 
@@ -313,153 +423,192 @@ def mcnemar_test(
     outcomes_a: Sequence[bool | int],
     outcomes_b: Sequence[bool | int],
 ) -> dict[str, Any]:
-    """Run paired McNemar's test (exact binomial + Edwards continuity-corrected chi2).
-
-    Args:
-        outcomes_a: Binary correctness outcomes for system A on paired tasks.
-        outcomes_b: Binary correctness outcomes for system B on the same paired tasks.
-    """
+    """Paired McNemar test between two binary correctness vectors on identical task ordering."""
     if len(outcomes_a) != len(outcomes_b):
         raise ValueError(
-            f"Paired outcome lists must have equal length, got {len(outcomes_a)} vs {len(outcomes_b)}."
+            f"McNemar test requires equal-length paired outcome lists ({len(outcomes_a)} vs {len(outcomes_b)})."
         )
-    n_pairs = len(outcomes_a)
-    n_11 = n_10 = n_01 = n_00 = 0
-    for a, b in zip(outcomes_a, outcomes_b):
-        ba, bb = bool(a), bool(b)
-        if ba and bb:
-            n_11 += 1
-        elif ba and not bb:
-            n_10 += 1
-        elif not ba and bb:
-            n_01 += 1
-        else:
-            n_00 += 1
+    a = [1 if bool(x) else 0 for x in outcomes_a]
+    b = [1 if bool(x) else 0 for x in outcomes_b]
+    n = len(a)
 
-    discordant = n_10 + n_01
-    p_exact = _exact_binomial_two_sided_p(min(n_10, n_01), discordant)
+    n11 = sum(1 for x, y in zip(a, b) if x == 1 and y == 1)
+    n10 = sum(1 for x, y in zip(a, b) if x == 1 and y == 0)
+    n01 = sum(1 for x, y in zip(a, b) if x == 0 and y == 1)
+    n00 = sum(1 for x, y in zip(a, b) if x == 0 and y == 0)
+    discordant = n10 + n01
+
+    p_exact = _exact_two_sided_sign_p(n10, discordant)
 
     if discordant == 0:
         chi2_cc = 0.0
         p_chi2_cc = 1.0
     else:
-        diff = max(0.0, abs(n_10 - n_01) - 1.0)
+        diff = max(0.0, abs(n10 - n01) - 1.0)
         chi2_cc = (diff * diff) / discordant
-        # For df=1, P(Chi2_1 >= x) = erfc(sqrt(x / 2)).
         p_chi2_cc = math.erfc(math.sqrt(chi2_cc / 2.0))
 
+    acc_a = (sum(a) / n * 100.0) if n else 0.0
+    acc_b = (sum(b) / n * 100.0) if n else 0.0
     return {
-        "n_pairs": n_pairs,
-        "n_11": n_11,
-        "n_10": n_10,
-        "n_01": n_01,
-        "n_00": n_00,
+        "n_paired": n,
+        "n11_both_correct": n11,
+        "n10_a_only": n10,
+        "n01_b_only": n01,
+        "n00_both_wrong": n00,
         "discordant": discordant,
-        "chi2_cc": round(chi2_cc, 6),
-        "p_exact": float(f"{p_exact:.6g}"),
-        "p_chi2_cc": float(f"{p_chi2_cc:.6g}"),
-        "p_value": float(f"{p_exact:.6g}"),
-        "method": "exact_binomial_mcnemar",
-        "significant_005": p_exact < 0.05,
+        "acc_a_pct": round(acc_a, 2),
+        "acc_b_pct": round(acc_b, 2),
+        "delta_b_minus_a_pp": round(acc_b - acc_a, 2),
+        "p_value_exact": round(p_exact, 6),
+        "chi2_cc": round(chi2_cc, 4),
+        "p_value_chi2_cc": round(p_chi2_cc, 6),
+        "significant_0_05": p_exact < 0.05,
     }
 
 
-def infer_ood_class(task: Mapping[str, Any]) -> str | None:
-    """Resolve the Test OOD chaos class for a task record."""
-    explicit = task.get("ood_class")
-    if explicit:
-        return str(explicit)
-    split = str(task.get("split") or "").lower()
-    if split != "test":
-        return None
-    cat = str(task.get("category") or "")
-    return TEST_CATEGORY_TO_OOD_CLASS.get(cat)
+def holm_bonferroni(p_values: Sequence[float]) -> list[float]:
+    """Apply step-down Holm-Bonferroni family-wise error rate correction to a sequence of p-values."""
+    m = len(p_values)
+    if m == 0:
+        return []
+    indexed = sorted(enumerate(p_values), key=lambda x: x[1])
+    adjusted = [0.0] * m
+    running_max = 0.0
+    for rank, (orig_idx, pval) in enumerate(indexed):
+        val = min(1.0, float(pval) * (m - rank))
+        running_max = max(running_max, val)
+        adjusted[orig_idx] = round(running_max, 6)
+    return adjusted
 
 
-def _group_accuracy_block(
+def cluster_paired_sign_test(
+    records_a: Sequence[Mapping[str, Any]],
+    records_b: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Policy-cluster-level paired exact sign test across independent policy clusters."""
+    by_cl_a: dict[str, list[int]] = defaultdict(list)
+    by_cl_b: dict[str, list[int]] = defaultdict(list)
+    for r in records_a:
+        cid = str(r.get("policy_cluster_id") or r.get("category") or "unknown")
+        by_cl_a[cid].append(1 if r.get("correct") else 0)
+    for r in records_b:
+        cid = str(r.get("policy_cluster_id") or r.get("category") or "unknown")
+        by_cl_b[cid].append(1 if r.get("correct") else 0)
+
+    common = sorted(set(by_cl_a.keys()) & set(by_cl_b.keys()))
+    a_better = 0
+    b_better = 0
+    ties = 0
+    for cid in common:
+        ma = sum(by_cl_a[cid]) / len(by_cl_a[cid])
+        mb = sum(by_cl_b[cid]) / len(by_cl_b[cid])
+        if abs(ma - mb) < 1e-9:
+            ties += 1
+        elif ma > mb:
+            a_better += 1
+        else:
+            b_better += 1
+    non_ties = a_better + b_better
+    p_exact = _exact_two_sided_sign_p(a_better, non_ties)
+    return {
+        "n_clusters": len(common),
+        "a_better_clusters": a_better,
+        "b_better_clusters": b_better,
+        "tied_clusters": ties,
+        "p_value_cluster_sign": round(p_exact, 6),
+    }
+
+
+def _safe_mean(values: Sequence[float]) -> float | None:
+    return round(float(np.mean(values)), 4) if values else None
+
+
+def _safe_percentile(values: Sequence[float], q: float) -> float | None:
+    return round(float(np.percentile(values, q)), 4) if values else None
+
+
+def _proportion_summary(
     outcomes: Sequence[int],
     n_resamples: int,
     seed: int,
-    extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    total = len(outcomes)
-    correct = int(sum(outcomes))
-    ci_res = bootstrap_ci(outcomes, n_resamples=n_resamples, seed=seed)
-    acc = (correct / total) if total > 0 else 0.0
-    block: dict[str, Any] = {
-        "total": total,
-        "correct": correct,
-        "accuracy": round(acc, 6),
-        "accuracy_pct": round(100.0 * acc, 2),
-        "ci_95": (
-            [round(100.0 * ci_res["ci_low"], 2), round(100.0 * ci_res["ci_high"], 2)]
-            if ci_res["ci_low"] is not None
-            else None
-        ),
-        "ci_95_fraction": (
-            [ci_res["ci_low"], ci_res["ci_high"]] if ci_res["ci_low"] is not None else None
-        ),
+    n = len(outcomes)
+    k = int(sum(outcomes))
+    boot = bootstrap_ci(outcomes, n_resamples=n_resamples, seed=seed, scale=100.0)
+    wilson = wilson_ci(k, n, scale=100.0)
+    cp = clopper_pearson_ci(k, n, scale=100.0)
+    return {
+        "n": n,
+        "correct": k,
+        "accuracy_pct": round((k / n * 100.0) if n else 0.0, 2),
+        "ci_95_wilson": [round(wilson["ci_low"], 2), round(wilson["ci_high"], 2)],
+        "ci_95_clopper_pearson": [round(cp["ci_low"], 2), round(cp["ci_high"], 2)],
+        "ci_95_bootstrap": [round(boot["ci_low"], 2), round(boot["ci_high"], 2)],
+        # Canonical 95% CI uses Wilson score so boundary points (0% / 100%) never show degenerate [0,0]/[100,100]
+        "ci_95": [round(wilson["ci_low"], 2), round(wilson["ci_high"], 2)],
     }
-    if extra:
-        block.update(extra)
-    return block
 
 
 def compute_metrics(
     per_task: Sequence[Mapping[str, Any]],
-    n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
-    seed: int = DEFAULT_BOOTSTRAP_SEED,
-    rel_tol: float = STANDARD_REL_TOL,
+    *,
     strict_rel_tol: float = STRICT_REL_TOL,
     abs_tol: float = DEFAULT_ABS_TOL,
+    n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
+    seed: int = DEFAULT_BOOTSTRAP_SEED,
 ) -> dict[str, Any]:
-    """Compute the full Phase-2 quantitative evaluation suite from per-task records."""
+    """Compute the full quantitative & cluster-aware evaluation metric suite from per-task records."""
     records = list(per_task)
-    n = len(records)
-
     overall_outcomes: list[int] = []
+    dev_outcomes: list[int] = []
+    ood_outcomes: list[int] = []
     sql_outcomes: list[int] = []
     sql_strict_outcomes: list[int] = []
     sql_exec_flags: list[int] = []
 
-    clarify_tp = clarify_fp = clarify_fn = clarify_total = 0
+    clarify_total = 0
+    clarify_tp = 0
+    clarify_fp = 0
+    clarify_fn = 0
 
     incorrect_sql_rel_errors: list[float] = []
     incorrect_sql_total = 0
     incorrect_sql_non_numeric = 0
 
-    split_outcomes: dict[str, list[int]] = defaultdict(list)
-    cat_outcomes: dict[str, list[int]] = defaultdict(list)
     axiom_outcomes: dict[str, list[int]] = {ax: [] for ax in AXIOM_METADATA}
-    ood_outcomes: dict[str, list[int]] = {cls_name: [] for cls_name in TEST_OOD_CLASSES}
-    ood_errors: dict[str, list[float]] = {cls_name: [] for cls_name in TEST_OOD_CLASSES}
+    cluster_outcomes: dict[str, list[int]] = defaultdict(list)
+    cluster_errors: dict[str, list[float]] = defaultdict(list)
+    dev_cluster_outcomes: dict[str, list[int]] = defaultdict(list)
+    ood_cluster_outcomes: dict[str, list[int]] = defaultdict(list)
 
     search_calls_list: list[float] = []
     dwh_calls_list: list[float] = []
     tool_calls_list: list[float] = []
-    total_tokens_list: list[float] = []
+    tokens_list: list[float] = []
     prompt_tokens_list: list[float] = []
     completion_tokens_list: list[float] = []
-    latencies_list: list[float] = []
+    latency_list: list[float] = []
 
     for r in records:
         correct = 1 if bool(r.get("correct")) else 0
         overall_outcomes.append(correct)
 
         split = str(r.get("split") or "dev").lower()
-        split_outcomes[split].append(correct)
+        cid = str(r.get("policy_cluster_id") or r.get("category") or "unknown")
+        cluster_outcomes[cid].append(correct)
+        if split in ("test", "test_ood", "test_ood_public"):
+            ood_outcomes.append(correct)
+            ood_cluster_outcomes[cid].append(correct)
+        else:
+            dev_outcomes.append(correct)
+            dev_cluster_outcomes[cid].append(correct)
 
-        cat = str(r.get("category") or "unknown")
-        cat_outcomes[cat].append(correct)
+        for ax in (r.get("axioms") or []):
+            if ax in axiom_outcomes:
+                axiom_outcomes[ax].append(correct)
 
-        for ax in CATEGORY_TO_AXIOMS.get(cat, ()):
-            axiom_outcomes[ax].append(correct)
-
-        ood_cls = infer_ood_class(r)
-        if ood_cls in ood_outcomes:
-            ood_outcomes[ood_cls].append(correct)
-
-        task_type = str(r.get("task_type") or ("clarify" if cat == "4_hidden_exec_conflict" else "sql"))
+        task_type = str(r.get("task_type") or "sql")
         action = str(r.get("action") or ("clarify" if (task_type == "clarify" and correct) else "sql")).lower()
 
         if task_type == "clarify":
@@ -488,15 +637,12 @@ def compute_metrics(
             }
             sql_exec_flags.append(1 if (correct or ran_ok) else 0)
 
-            # Strict EX_sql (<= 1e-4 relative tolerance) — only computed when exact numeric error is observed
             if pred_val is not None and gold_val is not None:
                 strict_ok = 1 if numeric_match(pred_val, gold_val, rel_tol=strict_rel_tol, abs_tol=abs_tol) else 0
                 sql_strict_outcomes.append(strict_ok)
             elif r.get("relative_error_pct") is not None:
                 strict_ok = 1 if float(r["relative_error_pct"]) <= strict_rel_tol * 100.0 else 0
                 sql_strict_outcomes.append(strict_ok)
-            elif not correct:
-                sql_strict_outcomes.append(0)
 
             if not correct:
                 incorrect_sql_total += 1
@@ -505,12 +651,10 @@ def compute_metrics(
                     err_pct = relative_error_pct(pred_val, gold_val)
                 if err_pct is not None and math.isfinite(float(err_pct)):
                     incorrect_sql_rel_errors.append(float(err_pct))
-                    if ood_cls in ood_errors:
-                        ood_errors[ood_cls].append(float(err_pct))
+                    cluster_errors[cid].append(float(err_pct))
                 else:
                     incorrect_sql_non_numeric += 1
 
-        # Efficiency extraction
         if r.get("search_calls") is not None:
             search_calls_list.append(float(r["search_calls"]))
         if r.get("dwh_calls") is not None:
@@ -520,328 +664,218 @@ def compute_metrics(
             if isinstance(tc, list):
                 tool_calls_list.append(float(len(tc)))
                 if r.get("search_calls") is None:
-                    search_calls_list.append(
-                        float(sum(1 for e in tc if isinstance(e, Mapping) and e.get("tool") == "search_docs"))
-                    )
+                    search_calls_list.append(float(sum(1 for e in tc if isinstance(e, Mapping) and e.get("tool") == "search_docs")))
                 if r.get("dwh_calls") is None:
-                    dwh_calls_list.append(
-                        float(sum(1 for e in tc if isinstance(e, Mapping) and e.get("tool") == "dwh_sql"))
-                    )
+                    dwh_calls_list.append(float(sum(1 for e in tc if isinstance(e, Mapping) and e.get("tool") == "dwh_sql")))
             else:
                 tool_calls_list.append(float(tc))
 
-        if r.get("total_tokens") is not None:
-            total_tokens_list.append(float(r["total_tokens"]))
-            if r.get("prompt_tokens") is not None:
-                prompt_tokens_list.append(float(r["prompt_tokens"]))
-            if r.get("completion_tokens") is not None:
-                completion_tokens_list.append(float(r["completion_tokens"]))
-        elif isinstance(r.get("token_usage"), Mapping) and r["token_usage"]:
+        tok_total = r.get("total_tokens")
+        if tok_total is None and isinstance(r.get("token_usage"), Mapping):
             tu = r["token_usage"]
-            tot = tu.get("total_tokens", sum(int(v) for v in tu.values()))
-            total_tokens_list.append(float(tot))
-            if "prompt_tokens" in tu:
+            tok_total = tu.get("total_tokens") or (
+                (tu.get("prompt_tokens", 0) or 0) + (tu.get("completion_tokens", 0) or 0)
+            )
+            if tu.get("prompt_tokens") is not None:
                 prompt_tokens_list.append(float(tu["prompt_tokens"]))
-            if "completion_tokens" in tu:
+            if tu.get("completion_tokens") is not None:
                 completion_tokens_list.append(float(tu["completion_tokens"]))
-        else:
-            if r.get("prompt_tokens") is not None:
-                prompt_tokens_list.append(float(r["prompt_tokens"]))
-            if r.get("completion_tokens") is not None:
-                completion_tokens_list.append(float(r["completion_tokens"]))
+        if tok_total is not None:
+            tokens_list.append(float(tok_total))
+        if r.get("prompt_tokens") is not None:
+            prompt_tokens_list.append(float(r["prompt_tokens"]))
+        if r.get("completion_tokens") is not None:
+            completion_tokens_list.append(float(r["completion_tokens"]))
         if r.get("latency_sec") is not None:
-            latencies_list.append(float(r["latency_sec"]))
+            latency_list.append(float(r["latency_sec"]))
 
-    # Core accuracy + Bootstrap 95% CIs
-    overall_block = _group_accuracy_block(overall_outcomes, n_resamples=n_resamples, seed=seed)
-    ex_sql_block = _group_accuracy_block(sql_outcomes, n_resamples=n_resamples, seed=seed)
-    ex_sql_strict_block = (
-        _group_accuracy_block(sql_strict_outcomes, n_resamples=n_resamples, seed=seed)
-        if len(sql_strict_outcomes) == len(sql_outcomes) and len(sql_outcomes) > 0
-        else None
-    )
-
-    clarify_prec = clarify_tp / (clarify_tp + clarify_fp) if (clarify_tp + clarify_fp) > 0 else 0.0
-    clarify_rec = clarify_tp / (clarify_tp + clarify_fn) if (clarify_tp + clarify_fn) > 0 else 0.0
+    clarify_prec = (clarify_tp / (clarify_tp + clarify_fp)) if (clarify_tp + clarify_fp) > 0 else 0.0
+    clarify_rec = (clarify_tp / (clarify_tp + clarify_fn)) if (clarify_tp + clarify_fn) > 0 else 0.0
     clarify_f1 = (
         2.0 * clarify_prec * clarify_rec / (clarify_prec + clarify_rec)
         if (clarify_prec + clarify_rec) > 0
         else 0.0
     )
 
-    by_split = {
-        sp: _group_accuracy_block(vals, n_resamples=n_resamples, seed=seed)
-        for sp, vals in sorted(split_outcomes.items())
-    }
+    overall_summary = _proportion_summary(overall_outcomes, n_resamples=n_resamples, seed=seed)
+    overall_cluster_boot = cluster_bootstrap_ci(cluster_outcomes, n_resamples=n_resamples, seed=seed)
+    overall_summary["ci_95_cluster_bootstrap"] = [
+        round(overall_cluster_boot["ci_low"], 2),
+        round(overall_cluster_boot["ci_high"], 2),
+    ]
+    overall_summary["n_clusters"] = overall_cluster_boot["n_clusters"]
+
+    ex_sql_summary = _proportion_summary(sql_outcomes, n_resamples=n_resamples, seed=seed + 1)
+    ex_sql_strict_summary = (
+        _proportion_summary(sql_strict_outcomes, n_resamples=n_resamples, seed=seed + 2)
+        if sql_strict_outcomes
+        else None
+    )
+
+    dev_summary = _proportion_summary(dev_outcomes, n_resamples=n_resamples, seed=seed + 3) if dev_outcomes else None
+    if dev_summary is not None:
+        dcb = cluster_bootstrap_ci(dev_cluster_outcomes, n_resamples=n_resamples, seed=seed + 30)
+        dev_summary["ci_95_cluster_bootstrap"] = [round(dcb["ci_low"], 2), round(dcb["ci_high"], 2)]
+        dev_summary["n_clusters"] = dcb["n_clusters"]
+
+    ood_summary = _proportion_summary(ood_outcomes, n_resamples=n_resamples, seed=seed + 4) if ood_outcomes else None
+    if ood_summary is not None:
+        ocb = cluster_bootstrap_ci(ood_cluster_outcomes, n_resamples=n_resamples, seed=seed + 40)
+        ood_summary["ci_95_cluster_bootstrap"] = [round(ocb["ci_low"], 2), round(ocb["ci_high"], 2)]
+        ood_summary["n_clusters"] = ocb["n_clusters"]
 
     ood_gap: dict[str, Any] | None = None
-    if "dev" in split_outcomes and "test" in split_outcomes:
-        diff_ci = bootstrap_diff_ci(
-            split_outcomes["dev"],
-            split_outcomes["test"],
-            n_resamples=n_resamples,
-            seed=seed,
-        )
+    if dev_outcomes and ood_outcomes:
+        diff_ci = bootstrap_diff_ci(dev_outcomes, ood_outcomes, n_resamples=n_resamples, seed=seed + 5, scale=100.0)
         ood_gap = {
-            "delta_ood": diff_ci["estimate"],
-            "delta_ood_pt": round(100.0 * diff_ci["estimate"], 2) if diff_ci["estimate"] is not None else None,
-            "ci_95_pt": (
-                [round(100.0 * diff_ci["ci_low"], 2), round(100.0 * diff_ci["ci_high"], 2)]
-                if diff_ci["ci_low"] is not None
-                else None
-            ),
-            "dev_acc_pct": by_split["dev"]["accuracy_pct"],
-            "test_acc_pct": by_split["test"]["accuracy_pct"],
+            "delta_ood_pp": round(diff_ci["estimate"], 2),
+            "ci_95_bootstrap": [round(diff_ci["ci_low"], 2), round(diff_ci["ci_high"], 2)],
+            "dev_acc_pct": dev_summary["accuracy_pct"] if dev_summary else None,
+            "ood_acc_pct": ood_summary["accuracy_pct"] if ood_summary else None,
         }
 
-    # Error severity on incorrect SQL predictions
-    if incorrect_sql_rel_errors:
-        err_arr = np.asarray(incorrect_sql_rel_errors, dtype=np.float64)
-        median_err = round(float(np.median(err_arr)), 2)
-        p90_err = round(float(np.percentile(err_arr, 90)), 2)
-        max_err = round(float(np.max(err_arr)), 2)
-    else:
-        median_err = p90_err = max_err = None
+    by_axiom: dict[str, Any] = {}
+    for idx, (ax, meta) in enumerate(AXIOM_METADATA.items()):
+        outs = axiom_outcomes[ax]
+        if not outs:
+            continue
+        stat = _proportion_summary(outs, n_resamples=n_resamples, seed=seed + 10 + idx)
+        stat["name"] = meta["name"]
+        stat["short"] = meta["short"]
+        by_axiom[ax] = stat
 
-    error_severity = {
-        "incorrect_sql_total": incorrect_sql_total,
-        "incorrect_sql_numeric": len(incorrect_sql_rel_errors),
-        "incorrect_sql_non_numeric": incorrect_sql_non_numeric,
-        "median_rel_error_pct": median_err,
-        "p90_rel_error_pct": p90_err,
-        "max_rel_error_pct": max_err,
-    }
-
-    by_category = {
-        cat: _group_accuracy_block(vals, n_resamples=n_resamples, seed=seed)
-        for cat, vals in sorted(cat_outcomes.items())
-    }
-
-    by_axiom = {
-        ax: _group_accuracy_block(
-            axiom_outcomes[ax],
-            n_resamples=n_resamples,
-            seed=seed,
-            extra={
-                "label": meta["label"],
-                "short_label": meta["short_label"],
-            },
-        )
-        for ax, meta in AXIOM_METADATA.items()
-    }
-
-    by_ood_class = {
-        cls_name: _group_accuracy_block(
-            ood_outcomes[cls_name],
-            n_resamples=n_resamples,
-            seed=seed,
-            extra={
-                "median_rel_error_pct": (
-                    round(float(np.median(ood_errors[cls_name])), 2)
-                    if ood_errors[cls_name]
-                    else None
-                ),
-            },
-        )
-        for cls_name in TEST_OOD_CLASSES
-    }
-
-    efficiency = {
-        "mean_search_calls": round(float(np.mean(search_calls_list)), 3) if search_calls_list else None,
-        "mean_dwh_calls": round(float(np.mean(dwh_calls_list)), 3) if dwh_calls_list else None,
-        "mean_tool_calls": round(float(np.mean(tool_calls_list)), 3) if tool_calls_list else None,
-        "mean_total_tokens": round(float(np.mean(total_tokens_list)), 2) if total_tokens_list else None,
-        "mean_prompt_tokens": round(float(np.mean(prompt_tokens_list)), 2) if prompt_tokens_list else None,
-        "mean_completion_tokens": round(float(np.mean(completion_tokens_list)), 2) if completion_tokens_list else None,
-        "mean_latency_sec": round(float(np.mean(latencies_list)), 6) if latencies_list else None,
-        "p90_latency_sec": round(float(np.percentile(latencies_list, 90)), 6) if latencies_list else None,
-    }
+    by_cluster: dict[str, Any] = {}
+    for idx, cid in enumerate(sorted(cluster_outcomes.keys())):
+        outs = cluster_outcomes[cid]
+        stat = _proportion_summary(outs, n_resamples=n_resamples, seed=seed + 50 + idx)
+        errs = cluster_errors.get(cid, [])
+        stat["median_rel_error_pct"] = _safe_percentile(errs, 50)
+        stat["p90_rel_error_pct"] = _safe_percentile(errs, 90)
+        by_cluster[cid] = stat
 
     return {
-        "n_tasks": n,
-        "bootstrap_config": {
-            "n_resamples": int(n_resamples),
-            "seed": int(seed),
-            "confidence_level": 0.95,
+        "n_tasks": len(records),
+        "n_clusters": len(cluster_outcomes),
+        "n_resamples": int(n_resamples),
+        "seed": int(seed),
+        "tolerances": {
+            "standard_rel_tol": STANDARD_REL_TOL,
+            "strict_rel_tol": strict_rel_tol,
+            "abs_tol": abs_tol,
         },
-        "tolerance": {
-            "rel_tol": float(rel_tol),
-            "strict_rel_tol": float(strict_rel_tol),
-            "abs_tol": float(abs_tol),
-        },
-        "overall": overall_block,
-        "ex_sql": ex_sql_block,
-        "ex_sql_strict_1e4": ex_sql_strict_block,
-        "sql_exec_rate_pct": round(100.0 * float(np.mean(sql_exec_flags)), 2) if sql_exec_flags else 0.0,
+        "overall_acc": overall_summary,
+        "ex_sql": ex_sql_summary,
+        "ex_sql_strict_1e4": ex_sql_strict_summary,
+        "sql_exec_rate_pct": round((sum(sql_exec_flags) / len(sql_exec_flags) * 100.0) if sql_exec_flags else 0.0, 2),
         "clarify": {
             "total": clarify_total,
             "tp": clarify_tp,
             "fp": clarify_fp,
             "fn": clarify_fn,
-            "precision": round(clarify_prec, 6),
-            "recall": round(clarify_rec, 6),
-            "f1": round(clarify_f1, 6),
+            "precision": round(clarify_prec, 4),
+            "recall": round(clarify_rec, 4),
+            "f1": round(clarify_f1, 4),
         },
-        "by_split": by_split,
+        "dev_acc": dev_summary,
+        "ood_acc": ood_summary,
         "ood_generalization_gap": ood_gap,
-        "error_severity": error_severity,
-        "by_category": by_category,
+        "error_severity": {
+            "incorrect_sql_count": incorrect_sql_total,
+            "numeric_error_count": len(incorrect_sql_rel_errors),
+            "non_numeric_or_exec_error_count": incorrect_sql_non_numeric,
+            "median_rel_error_pct": _safe_percentile(incorrect_sql_rel_errors, 50),
+            "p90_rel_error_pct": _safe_percentile(incorrect_sql_rel_errors, 90),
+            "max_rel_error_pct": round(max(incorrect_sql_rel_errors), 4) if incorrect_sql_rel_errors else None,
+        },
         "by_axiom": by_axiom,
-        "by_ood_class": by_ood_class,
-        "efficiency": efficiency,
+        "by_policy_cluster": by_cluster,
+        "efficiency": {
+            "mean_search_calls": _safe_mean(search_calls_list),
+            "mean_dwh_calls": _safe_mean(dwh_calls_list),
+            "mean_tool_calls": _safe_mean(tool_calls_list),
+            "mean_total_tokens": _safe_mean(tokens_list),
+            "mean_prompt_tokens": _safe_mean(prompt_tokens_list),
+            "mean_completion_tokens": _safe_mean(completion_tokens_list),
+            "mean_latency_sec": _safe_mean(latency_list),
+            "p90_latency_sec": _safe_percentile(latency_list, 90),
+        },
     }
-
-
-def reconstruct_per_task_from_legacy_eval(eval_entry: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Reconstruct canonical per-task records from bundled sample-30 evaluation JSON files."""
-    if "per_task" in eval_entry and isinstance(eval_entry["per_task"], list):
-        return [dict(r) for r in eval_entry["per_task"]]
-
-    if eval_entry.get("total") != len(SAMPLE30_TASKS):
-        raise ValueError(
-            f"Legacy sample-30 adapter expects total={len(SAMPLE30_TASKS)}, got {eval_entry.get('total')!r}."
-        )
-
-    valid_ids = {t[0] for t in SAMPLE30_TASKS}
-    failures_by_id: dict[str, Mapping[str, Any]] = {}
-    for f in eval_entry.get("failures", []):
-        fid = str(f.get("sample_id") or f.get("task_id") or f.get("question_id"))
-        if fid not in valid_ids:
-            raise ValueError(f"Unrecognized sample-30 failure ID: {fid!r}")
-        failures_by_id[fid] = f
-
-    records: list[dict[str, Any]] = []
-    for tid, split, cat, ttype in SAMPLE30_TASKS:
-        fail = failures_by_id.get(tid)
-        if fail is None:
-            records.append(
-                {
-                    "task_id": tid,
-                    "split": split,
-                    "category": cat,
-                    "task_type": ttype,
-                    "action": "clarify" if ttype == "clarify" else "sql",
-                    "correct": True,
-                    "reason": "ok_clarified" if ttype == "clarify" else "ok",
-                    "gold_value": None,
-                    "predicted_value": None,
-                    "relative_error_pct": None,
-                    "ood_class": TEST_CATEGORY_TO_OOD_CLASS.get(cat) if split == "test" else None,
-                }
-            )
-            continue
-
-        reason = str(fail.get("reason") or "mismatch")
-        action = "clarify" if "got_clarify" in reason else "sql"
-        if ttype == "clarify" and "got_answer" in reason:
-            action = "sql"
-
-        pred_val = gold_val = rel_err = None
-        if fail.get("err_pct") is not None:
-            rel_err = float(fail["err_pct"])
-        else:
-            m = _MISMATCH_RE.search(reason)
-            if m:
-                pred_val = float(m.group(1))
-                gold_val = float(m.group(2))
-                rel_err = float(m.group(3))
-            else:
-                m2 = _REDACTED_ERR_RE.search(reason)
-                if m2:
-                    rel_err = float(m2.group(1))
-
-        records.append(
-            {
-                "task_id": tid,
-                "split": split,
-                "category": cat,
-                "task_type": ttype,
-                "action": action,
-                "correct": False,
-                "reason": reason,
-                "gold_value": gold_val,
-                "predicted_value": pred_val,
-                "relative_error_pct": rel_err,
-                "ood_class": TEST_CATEGORY_TO_OOD_CLASS.get(cat) if split == "test" else None,
-            }
-        )
-    return records
 
 
 def compare_systems(
-    system_per_task: Mapping[str, Sequence[Mapping[str, Any]]],
+    systems: Mapping[str, Sequence[Mapping[str, Any]]],
+    *,
     n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
     seed: int = DEFAULT_BOOTSTRAP_SEED,
 ) -> dict[str, Any]:
-    """Evaluate multiple systems and run pairwise McNemar tests on paired task IDs."""
-    systems_metrics: dict[str, dict[str, Any]] = {}
-    outcomes_by_sys: dict[str, dict[str, int]] = {}
+    """Evaluate multiple systems and run pairwise McNemar + Holm-Bonferroni + cluster sign tests."""
+    sys_metrics: dict[str, Any] = {}
+    aligned_maps: dict[str, dict[str, int]] = {}
+    records_by_sys: dict[str, list[Mapping[str, Any]]] = {}
 
-    for sys_name, rows in system_per_task.items():
-        systems_metrics[sys_name] = compute_metrics(rows, n_resamples=n_resamples, seed=seed)
-        outcomes_by_sys[sys_name] = {
-            str(r.get("task_id") or r.get("question_id")): (1 if bool(r.get("correct")) else 0)
-            for r in rows
+    for name, records in systems.items():
+        rec_list = list(records)
+        records_by_sys[name] = rec_list
+        sys_metrics[name] = compute_metrics(rec_list, n_resamples=n_resamples, seed=seed)
+        aligned_maps[name] = {
+            str(r.get("task_id") or r.get("question_id") or idx): (1 if bool(r.get("correct")) else 0)
+            for idx, r in enumerate(rec_list)
         }
 
-    names = list(system_per_task.keys())
-    pairwise_mcnemar: list[dict[str, Any]] = []
+    names = list(systems.keys())
+    pairwise: list[dict[str, Any]] = []
     for i in range(len(names)):
         for j in range(i + 1, len(names)):
-            sa, sb = names[i], names[j]
-            common_ids = sorted(set(outcomes_by_sys[sa]) & set(outcomes_by_sys[sb]))
+            a_name, b_name = names[i], names[j]
+            common_ids = sorted(set(aligned_maps[a_name].keys()) & set(aligned_maps[b_name].keys()))
             if not common_ids:
                 continue
-            oa = [outcomes_by_sys[sa][tid] for tid in common_ids]
-            ob = [outcomes_by_sys[sb][tid] for tid in common_ids]
-            res = mcnemar_test(oa, ob)
-            pairwise_mcnemar.append(
-                {
-                    "system_a": sa,
-                    "system_b": sb,
-                    "acc_a_pct": systems_metrics[sa]["overall"]["accuracy_pct"],
-                    "acc_b_pct": systems_metrics[sb]["overall"]["accuracy_pct"],
-                    **res,
-                }
+            mc = mcnemar_test(
+                [aligned_maps[a_name][tid] for tid in common_ids],
+                [aligned_maps[b_name][tid] for tid in common_ids],
             )
+            cl_test = cluster_paired_sign_test(records_by_sys[a_name], records_by_sys[b_name])
+            pairwise.append({"system_a": a_name, "system_b": b_name, **mc, **cl_test})
+
+    # Apply Holm-Bonferroni correction across all pairwise exact McNemar p-values
+    if pairwise:
+        adj_ps = holm_bonferroni([p["p_value_exact"] for p in pairwise])
+        adj_cl_ps = holm_bonferroni([p["p_value_cluster_sign"] for p in pairwise])
+        for entry, p_adj, p_cl_adj in zip(pairwise, adj_ps, adj_cl_ps):
+            entry["p_value_holm"] = p_adj
+            entry["significant_holm_0_05"] = p_adj < 0.05
+            entry["p_value_cluster_holm"] = p_cl_adj
 
     return {
-        "systems": systems_metrics,
-        "pairwise_mcnemar": pairwise_mcnemar,
+        "n_resamples": int(n_resamples),
+        "seed": int(seed),
+        "systems": sys_metrics,
+        "pairwise_mcnemar": pairwise,
     }
 
 
-def _fmt_pct_ci(block: Mapping[str, Any] | None, latex: bool = False) -> str:
-    if not block or block.get("total", 0) == 0:
-        return "--" if latex else "-"
-    pct = f"{block['accuracy_pct']:.1f}"
-    ci = block.get("ci_95")
-    if ci is None:
-        return f"{pct}\\%" if latex else f"{pct}%"
-    if latex:
-        return f"{pct}\\% [{ci[0]:.1f}, {ci[1]:.1f}]"
-    return f"{pct}% [{ci[0]:.1f}, {ci[1]:.1f}]"
+def _fmt_pct_ci(stat: Mapping[str, Any] | None, use_cluster: bool = False) -> str:
+    if not stat or stat.get("n", 0) == 0:
+        return "—"
+    ci = stat.get("ci_95_cluster_bootstrap") if (use_cluster and stat.get("ci_95_cluster_bootstrap")) else stat["ci_95"]
+    return f"{stat['accuracy_pct']:.1f}% [{ci[0]:.1f}, {ci[1]:.1f}]"
 
 
-def _fmt_num(val: float | None, suffix: str = "", digits: int = 1, latex: bool = False) -> str:
-    if val is None:
-        return "--" if latex else "-"
-    s = f"{val:.{digits}f}{suffix}"
-    return s.replace("%", "\\%") if latex else s
+def _fmt_opt_pct(val: float | None) -> str:
+    return f"{val:.1f}%" if val is not None else "—"
+
+
+def _fmt_opt_float(val: float | None, digits: int = 2) -> str:
+    return f"{val:.{digits}f}" if val is not None else "—"
 
 
 def _latex_escape(text: str) -> str:
     return (
-        text.replace("\\", "\\textbackslash{}")
-        .replace("{", "\\{")
-        .replace("}", "\\}")
-        .replace("$", "\\$")
-        .replace("_", "\\_")
-        .replace("%", "\\%")
-        .replace("&", "\\&")
-        .replace("#", "\\#")
-        .replace("^", "\\textasciicircum{}")
-        .replace("~", "\\textasciitilde{}")
+        text.replace("\\", r"\textbackslash{}")
+        .replace("_", r"\_")
+        .replace("%", r"\%")
+        .replace("&", r"\&")
+        .replace("#", r"\#")
     )
 
 
@@ -849,194 +883,192 @@ def render_markdown_report(
     comparison: Mapping[str, Any],
     title: str = "Enterprise2SQL-Bench Quantitative Evaluation Report",
 ) -> str:
-    """Render single-system or multi-system metrics & statistical tests as Markdown tables."""
-    systems: Mapping[str, Mapping[str, Any]] = (
-        comparison["systems"] if "systems" in comparison else {"system": comparison}
-    )
-    pairwise = comparison.get("pairwise_mcnemar") or []
+    """Render comparison output as publication-ready Markdown tables."""
+    systems: Mapping[str, Any] = comparison["systems"]
+    pairwise: Sequence[Mapping[str, Any]] = comparison.get("pairwise_mcnemar", [])
+    n_res = comparison.get("n_resamples", DEFAULT_BOOTSTRAP_RESAMPLES)
+    seed = comparison.get("seed", DEFAULT_BOOTSTRAP_SEED)
 
-    lines: list[str] = [f"# {title}", ""]
-    sec = 1
-
-    # 1. Core Accuracy + OOD Gap + Error Severity
-    lines.append(f"## {sec}. Core Accuracy, OOD Generalization Gap & Error Severity")
-    sec += 1
-    lines.append("")
-    lines.append(
-        "| System | Overall Acc (95% CI) | Dev Acc | Test Acc | $\\Delta_{\\text{OOD}}$ (pt) | EX_sql | Clarify F1 | Med Err % | P90 Err % |"
-    )
-    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+    lines: list[str] = [
+        f"# {title}",
+        "",
+        f"_95% Wilson CI & Cluster Block Bootstrap ($B={n_res:,}$, seed={seed}); Exact McNemar with Holm-Bonferroni correction._",
+        "",
+        "## 1. Main Accuracy, OOD Generalization & Error Severity",
+        "",
+        "| System | Overall Acc (95% Wilson CI) | Cluster-Boot 95% CI | EX_sql | Clarify F1 (P / R) | Med Err % (n_num) | P90 Err % |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
     for name, m in systems.items():
-        ov = _fmt_pct_ci(m.get("overall"))
-        by_sp = m.get("by_split") or {}
-        dev_s = _fmt_pct_ci(by_sp.get("dev"))
-        test_s = _fmt_pct_ci(by_sp.get("test"))
-        gap = m.get("ood_generalization_gap")
-        if gap and gap.get("delta_ood_pt") is not None:
-            ci_g = gap.get("ci_95_pt")
-            gap_s = (
-                f"{gap['delta_ood_pt']:+.1f} [{ci_g[0]:+.1f}, {ci_g[1]:+.1f}]"
-                if ci_g
-                else f"{gap['delta_ood_pt']:+.1f}"
-            )
-        else:
-            gap_s = "-"
-        ex_sql = _fmt_num((m.get("ex_sql") or {}).get("accuracy_pct"), "%")
-        cf1 = _fmt_num((m.get("clarify") or {}).get("f1"), "", digits=3)
-        sev = m.get("error_severity") or {}
-        med_e = _fmt_num(sev.get("median_rel_error_pct"), "%")
-        p90_e = _fmt_num(sev.get("p90_rel_error_pct"), "%")
+        disp = format_system_name(name)
+        cl = m["clarify"]
+        sev = m["error_severity"]
+        cb = m["overall_acc"].get("ci_95_cluster_bootstrap", m["overall_acc"]["ci_95"])
+        med_str = f"{sev['median_rel_error_pct']:.1f}% ({sev['numeric_error_count']})" if sev["median_rel_error_pct"] is not None else "—"
         lines.append(
-            f"| `{name}` | {ov} | {dev_s} | {test_s} | {gap_s} | {ex_sql} | {cf1} | {med_e} | {p90_e} |"
+            f"| {disp} "
+            f"| {_fmt_pct_ci(m['overall_acc'])} "
+            f"| [{cb[0]:.1f}, {cb[1]:.1f}] "
+            f"| {m['ex_sql']['accuracy_pct']:.1f}% "
+            f"| {cl['f1']:.3f} ({cl['precision']:.2f} / {cl['recall']:.2f}) "
+            f"| {med_str} "
+            f"| {_fmt_opt_pct(sev['p90_rel_error_pct'])} |"
         )
 
-    # 2. Axiom 1-4 Stratified Diagnostics
-    lines.extend(["", f"## {sec}. Stratified Diagnostics by Axiom (1-4)", ""])
-    sec += 1
-    lines.append("| System | Ax.1 (Schema) | Ax.2 (Lexical) | Ax.3 (Authority) | Ax.4 (Clarify) |")
-    lines.append("|---|---:|---:|---:|---:|")
+    lines.extend(
+        [
+            "",
+            "## 2. Stratified Accuracy by Axiom",
+            "",
+            "| System | Ax.1 (Schema) | Ax.2 (Unknown-Unknowns) | Ax.3 (False Recency) | Ax.4 (Undecidable) | Resolved Conflict |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+    )
     for name, m in systems.items():
-        ax = m.get("by_axiom") or {}
-        cells = [_fmt_pct_ci(ax.get(k)) for k in AXIOM_METADATA]
-        lines.append(f"| `{name}` | " + " | ".join(cells) + " |")
-
-    # 3. Novel Test OOD Chaos 3 Classes (only if any system has Test OOD tasks)
-    has_ood = any(
-        any((m.get("by_ood_class") or {}).get(c, {}).get("total", 0) > 0 for c in TEST_OOD_CLASSES)
-        for m in systems.values()
-    )
-    if has_ood:
-        lines.extend(["", f"## {sec}. Private Test Novel OOD Chaos Classes", ""])
-        sec += 1
+        disp = format_system_name(name)
+        ax = m["by_axiom"]
+        def _ax_cell(k: str) -> str:
+            return f"{ax[k]['accuracy_pct']:.1f}%" if k in ax else "—"
         lines.append(
-            "| System | M&A Divestiture (ASC 205-20) | Retroactive FX Hedge | DevRel Hackathon Cohort |"
+            f"| {disp} | {_ax_cell('axiom_1')} | {_ax_cell('axiom_2')} | {_ax_cell('axiom_3')} "
+            f"| {_ax_cell('axiom_4')} | {_ax_cell('resolved_conflict')} |"
         )
-        lines.append("|---|---:|---:|---:|")
-        for name, m in systems.items():
-            oc = m.get("by_ood_class") or {}
-            cells = [_fmt_pct_ci(oc.get(c)) for c in TEST_OOD_CLASSES]
-            lines.append(f"| `{name}` | " + " | ".join(cells) + " |")
 
-    # 4. Efficiency Metrics (if populated)
-    has_eff = any(
-        any(v is not None for v in (m.get("efficiency") or {}).values()) for m in systems.values()
-    )
-    if has_eff:
-        lines.extend(["", f"## {sec}. Agent Efficiency", ""])
-        sec += 1
-        lines.append("| System | Mean Search Calls | Mean Tool Calls | Mean Tokens | Mean Latency (s) |")
-        lines.append("|---|---:|---:|---:|---:|")
-        for name, m in systems.items():
-            eff = m.get("efficiency") or {}
-            lines.append(
-                f"| `{name}` | {_fmt_num(eff.get('mean_search_calls'), '', 2)} | "
-                f"{_fmt_num(eff.get('mean_tool_calls'), '', 2)} | "
-                f"{_fmt_num(eff.get('mean_total_tokens'), '', 1)} | "
-                f"{_fmt_num(eff.get('mean_latency_sec'), '', 4)} |"
-            )
-
-    # 5. Pairwise McNemar Tests
     if pairwise:
-        lines.extend(["", f"## {sec}. Statistical Significance (Exact McNemar's Test)", ""])
-        lines.append("| System A | System B | $n_{10}$ (A only) | $n_{01}$ (B only) | Exact $p$-value | $\\chi^2_{\\text{cc}}$ | Significant ($p < 0.05$) |")
-        lines.append("|---|---|---:|---:|---:|---:|:---:|")
-        for row in pairwise:
-            sig = "Yes" if row["significant_005"] else "No"
+        lines.extend(
+            [
+                "",
+                "## 3. Pairwise Significance Tests (Task McNemar + Holm-Bonferroni & Cluster Sign Test)",
+                "",
+                "| System A | System B | n_paired | Δ (B - A) | Task p (exact) | Task p (Holm) | Cluster p (sign) | Sig (Holm α=0.05) |",
+                "|---|---|---:|---:|---:|---:|---:|:---:|",
+            ]
+        )
+        for p in pairwise:
+            sig = "Yes" if p.get("significant_holm_0_05") else "No"
             lines.append(
-                f"| `{row['system_a']}` | `{row['system_b']}` | {row['n_10']} | {row['n_01']} | "
-                f"{row['p_exact']:.4g} | {row['chi2_cc']:.3f} | {sig} |"
+                f"| {format_system_name(p['system_a'])} | {format_system_name(p['system_b'])} "
+                f"| {p['n_paired']} | {p['delta_b_minus_a_pp']:+.1f} pp "
+                f"| {p['p_value_exact']:.4g} | {p.get('p_value_holm', p['p_value_exact']):.4g} "
+                f"| {p.get('p_value_cluster_sign', 1.0):.4g} | {sig} |"
             )
+
+    lines.extend(
+        [
+            "",
+            "## 4. Efficiency Diagnostics",
+            "",
+            "| System | Mean Search Calls | Mean DWH Calls | Mean Tool Calls | Mean Tokens | Mean Latency (s) |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for name, m in systems.items():
+        eff = m["efficiency"]
+        lines.append(
+            f"| {format_system_name(name)} "
+            f"| {_fmt_opt_float(eff['mean_search_calls'])} "
+            f"| {_fmt_opt_float(eff['mean_dwh_calls'])} "
+            f"| {_fmt_opt_float(eff['mean_tool_calls'])} "
+            f"| {_fmt_opt_float(eff['mean_total_tokens'], 1)} "
+            f"| {_fmt_opt_float(eff['mean_latency_sec'])} |"
+        )
 
     return "\n".join(lines) + "\n"
 
 
 def render_latex_booktabs(
     comparison: Mapping[str, Any],
-    caption: str = "Enterprise2SQL-Bench Quantitative Evaluation (95\\% Bootstrap CI, $B=10{,}000$, seed=42).",
+    caption: str = "Enterprise2SQL-Bench Quantitative Evaluation (95\\% Wilson & Cluster-Bootstrap CI).",
     label: str = "tab:e2s_results",
 ) -> str:
-    """Render single-system or multi-system metrics as publication-ready LaTeX `booktabs` tables."""
-    systems: Mapping[str, Mapping[str, Any]] = (
-        comparison["systems"] if "systems" in comparison else {"system": comparison}
-    )
-    pairwise = comparison.get("pairwise_mcnemar") or []
+    """Render comparison output as publication-ready LaTeX (`booktabs` + `\\resizebox`)."""
+    systems: Mapping[str, Any] = comparison["systems"]
+    pairwise: Sequence[Mapping[str, Any]] = comparison.get("pairwise_mcnemar", [])
 
-    blocks: list[str] = []
-
-    # Table 1: Main Results
-    t1 = [
-        "% Requires \\usepackage{booktabs}",
-        "\\begin{table}[t]",
-        "\\centering",
-        "\\small",
+    lines: list[str] = [
+        r"\begin{table}[t]",
+        r"\centering",
+        r"\small",
         f"\\caption{{{caption}}}",
         f"\\label{{{label}}}",
-        "\\begin{tabular}{lrrrrrrr}",
-        "\\toprule",
-        "System & Overall (95\\% CI) & Dev & Test & $\\Delta_{\\text{OOD}}$ & $\\text{EX}_{\\text{sql}}$ & Clarify F1 & Med/P90 Err \\\\",
-        "\\midrule",
+        r"\resizebox{\linewidth}{!}{%",
+        r"\begin{tabular}{lccccccc}",
+        r"\toprule",
+        r"System & Overall Acc (95\% Wilson CI) & Cluster CI & $\mathrm{EX}_{\mathrm{sql}}$ & Clarify F1 & Med Err \% & P90 Err \% & Mean Calls \\",
+        r"\midrule",
     ]
     for name, m in systems.items():
-        ov = _fmt_pct_ci(m.get("overall"), latex=True)
-        by_sp = m.get("by_split") or {}
-        dev_s = _fmt_num((by_sp.get("dev") or {}).get("accuracy_pct"), "%", latex=True)
-        test_s = _fmt_num((by_sp.get("test") or {}).get("accuracy_pct"), "%", latex=True)
-        gap = m.get("ood_generalization_gap")
-        gap_s = f"{gap['delta_ood_pt']:+.1f}" if (gap and gap.get("delta_ood_pt") is not None) else "--"
-        ex_sql = _fmt_num((m.get("ex_sql") or {}).get("accuracy_pct"), "%", latex=True)
-        cf1 = _fmt_num((m.get("clarify") or {}).get("f1"), "", digits=3, latex=True)
-        sev = m.get("error_severity") or {}
-        if sev.get("median_rel_error_pct") is not None:
-            err_s = f"{sev['median_rel_error_pct']:.1f}\\% / {sev['p90_rel_error_pct']:.1f}\\%"
-        else:
-            err_s = "--"
-        t1.append(
-            f"{_latex_escape(name)} & {ov} & {dev_s} & {test_s} & {gap_s} & {ex_sql} & {cf1} & {err_s} \\\\"
+        disp = _latex_escape(format_system_name(name))
+        ov = m["overall_acc"]
+        cb = ov.get("ci_95_cluster_bootstrap", ov["ci_95"])
+        cl = m["clarify"]
+        sev = m["error_severity"]
+        eff = m["efficiency"]
+        med_str = f"{sev['median_rel_error_pct']:.1f}\\%" if sev["median_rel_error_pct"] is not None else "--"
+        p90_str = f"{sev['p90_rel_error_pct']:.1f}\\%" if sev["p90_rel_error_pct"] is not None else "--"
+        calls_str = f"{eff['mean_tool_calls']:.1f}" if eff["mean_tool_calls"] is not None else "--"
+        lines.append(
+            f"{disp} & "
+            f"{ov['accuracy_pct']:.1f}\\% [{ov['ci_95'][0]:.1f}, {ov['ci_95'][1]:.1f}] & "
+            f"[{cb[0]:.1f}, {cb[1]:.1f}] & "
+            f"{m['ex_sql']['accuracy_pct']:.1f}\\% & "
+            f"{cl['f1']:.3f} & {med_str} & {p90_str} & {calls_str} \\\\"
         )
-    t1.extend(["\\bottomrule", "\\end{tabular}", "\\end{table}"])
-    blocks.append("\n".join(t1))
 
-    # Table 2: Axiom 1-4 + Test OOD 3 Classes
-    t2 = [
-        "\\begin{table}[t]",
-        "\\centering",
-        "\\small",
-        "\\caption{Stratified Accuracy by Organizational Context Chaos Axiom (1--4) and Novel Test OOD Classes.}",
-        f"\\label{{{label}_stratified}}",
-        "\\begin{tabular}{lrrrrrrr}",
-        "\\toprule",
-        "System & Ax.1 & Ax.2 & Ax.3 & Ax.4 & M\\&A Divest. & FX Hedge & DevRel Hack. \\\\",
-        "\\midrule",
-    ]
-    for name, m in systems.items():
-        ax = m.get("by_axiom") or {}
-        oc = m.get("by_ood_class") or {}
-        ax_cells = [_fmt_num((ax.get(k) or {}).get("accuracy_pct") if (ax.get(k) or {}).get("total", 0) else None, "%", latex=True) for k in AXIOM_METADATA]
-        oc_cells = [_fmt_num((oc.get(c) or {}).get("accuracy_pct") if (oc.get(c) or {}).get("total", 0) else None, "%", latex=True) for c in TEST_OOD_CLASSES]
-        t2.append(f"{_latex_escape(name)} & " + " & ".join(ax_cells + oc_cells) + " \\\\")
-    t2.extend(["\\bottomrule", "\\end{tabular}", "\\end{table}"])
-    blocks.append("\n".join(t2))
+    lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table}"])
 
-    # Table 3: Pairwise McNemar Tests (if present)
-    if pairwise:
-        t3 = [
-            "\\begin{table}[t]",
-            "\\centering",
-            "\\small",
-            "\\caption{Pairwise Exact McNemar's Tests Across Evaluated Architectures.}",
-            f"\\label{{{label}_mcnemar}}",
-            "\\begin{tabular}{llrrrr}",
-            "\\toprule",
-            "System A & System B & $n_{10}$ & $n_{01}$ & Exact $p$ & $\\chi^2_{\\text{cc}}$ \\\\",
-            "\\midrule",
+    # Table 2: Axiom-Stratified Diagnostics
+    lines.extend(
+        [
+            "",
+            r"\begin{table}[t]",
+            r"\centering",
+            r"\small",
+            f"\\caption{{{caption} Stratified by Axiom and Resolved-Conflict Control.}}",
+            f"\\label{{{label}_stratified}}",
+            r"\resizebox{\linewidth}{!}{%",
+            r"\begin{tabular}{lccccc}",
+            r"\toprule",
+            r"System & Ax.1 (Schema) & Ax.2 (Unknown-Unknowns) & Ax.3 (False Recency) & Ax.4 (Undecidable) & Res. Conflict \\",
+            r"\midrule",
         ]
-        for row in pairwise:
-            star = "$^{*}$" if row["significant_005"] else ""
-            t3.append(
-                f"{_latex_escape(row['system_a'])} & {_latex_escape(row['system_b'])} & "
-                f"{row['n_10']} & {row['n_01']} & {row['p_exact']:.4g}{star} & {row['chi2_cc']:.3f} \\\\"
-            )
-        t3.extend(["\\bottomrule", "\\end{tabular}", "\\end{table}"])
-        blocks.append("\n".join(t3))
+    )
+    for name, m in systems.items():
+        disp = _latex_escape(format_system_name(name))
+        ax = m["by_axiom"]
+        def _ax(k: str) -> str:
+            return f"{ax[k]['accuracy_pct']:.1f}\\%" if k in ax else "--"
+        lines.append(
+            f"{disp} & {_ax('axiom_1')} & {_ax('axiom_2')} & {_ax('axiom_3')} & {_ax('axiom_4')} & {_ax('resolved_conflict')} \\\\"
+        )
+    lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table}"])
 
-    return "\n\n".join(blocks) + "\n"
+    # Table 3: Pairwise Exact McNemar + Holm-Bonferroni + Cluster Sign Tests
+    if pairwise:
+        lines.extend(
+            [
+                "",
+                r"\begin{table}[t]",
+                r"\centering",
+                r"\small",
+                f"\\caption{{Pairwise Exact McNemar (Holm--Bonferroni corrected) and Policy-Cluster Sign Tests ({label}). * denotes Holm-corrected $p < 0.05$.}}",
+                f"\\label{{{label}_mcnemar}}",
+                r"\resizebox{\linewidth}{!}{%",
+                r"\begin{tabular}{llccccc}",
+                r"\toprule",
+                r"System A & System B & $n$ & $\Delta$ (B$-$A) & Task $p$ (exact) & Task $p$ (Holm) & Cluster $p$ (sign) \\",
+                r"\midrule",
+            ]
+        )
+        for p in pairwise:
+            sa = _latex_escape(format_system_name(p["system_a"]))
+            sb = _latex_escape(format_system_name(p["system_b"]))
+            star = "$^{*}$" if p.get("significant_holm_0_05") else ""
+            lines.append(
+                f"{sa} & {sb} & {p['n_paired']} & {p['delta_b_minus_a_pp']:+.1f} pp & "
+                f"{p['p_value_exact']:.4g} & {p.get('p_value_holm', p['p_value_exact']):.4g}{star} & "
+                f"{p.get('p_value_cluster_sign', 1.0):.4g} \\\\"
+            )
+        lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table}"])
+
+    return "\n".join(lines) + "\n"

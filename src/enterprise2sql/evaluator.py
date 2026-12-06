@@ -1,4 +1,4 @@
-"""Official Evaluator, Blind Test Submission Validator, and Integrity Audit for Enterprise2SQL-Bench."""
+"""Official Evaluator, Submission Validator, and Integrity Audit for Enterprise2SQL-Bench v4.0."""
 
 from __future__ import annotations
 
@@ -13,15 +13,16 @@ from pathlib import Path
 from typing import Any
 
 from enterprise2sql.agent import BaseAgent, Prediction, VALID_ACTIONS, get_task_id
+from enterprise2sql.corpus_gen import generate_chaos_corpus_and_graph
 from enterprise2sql.env import BenchmarkEnv, ReadOnlyDWH
 from enterprise2sql.metrics import (
     DEFAULT_BOOTSTRAP_RESAMPLES,
     DEFAULT_BOOTSTRAP_SEED,
     compute_metrics,
-    infer_ood_class,
     numeric_match,
     relative_error_pct,
 )
+from enterprise2sql.redteam import FORBIDDEN_CLARIFY_LEAK_PHRASES, FORBIDDEN_SUFFIX_RE
 
 
 def resolve_repo_root() -> Path:
@@ -55,6 +56,8 @@ ALLOWED_AGENT_TASK_KEYS: frozenset[str] = frozenset({"task_id", "question_id", "
 FORBIDDEN_BLIND_KEYS: frozenset[str] = frozenset(
     {
         "category",
+        "policy_cluster_id",
+        "axioms",
         "task_type",
         "split",
         "gold_sql",
@@ -62,47 +65,26 @@ FORBIDDEN_BLIND_KEYS: frozenset[str] = frozenset(
         "naive_sql",
         "naive_answer",
         "naive_abs_error_pct",
+        "ablation_abs_error_pct",
         "required_doc_ids",
+        "hidden_axiom2_doc_ids",
         "poison_doc_ids",
         "ground_truth",
         "expected_answer",
     }
 )
 
-# Tokens prohibited in `data/context_graph.json` (Dev-only graph zero-leakage guardrail)
-FORBIDDEN_PRIVATE_TEST_TOKENS: tuple[str, ...] = (
-    "AC_011",
-    "AC_023",
-    "AC_037",
-    "AC_014",
-    "AC_026",
-    "AC_038",
-    "SKU_201",
-    "SKU_202",
-    "SKU_203",
-    "SwiftPulse",
-    "VectorCore",
-    "RankForge",
-    "1.0825",
-    "0.006281755",
-    "payjp",
-    "Tokyo",
-    "Q2_2025",
-    "Active_Subscription_MRR",
-    "Redwood EU Labs",
-    "Redwood Continental Labs",
-    "ASC 205-20",
-    "Spring Builder Jam",
-    "Meridian Robotics",
-    "Solstice Bio",
-    "Stratos FinTech",
-    "Nimbus Data",
-    "Veridian Compute",
-    "Quanta Grid",
-    "doc_87bf839dbbb5",
-    "doc_6bc898f669d4",
-    "doc_2b2ff6906d2f",
-)
+
+def _load_ood_forbidden_tokens() -> tuple[str, ...]:
+    """Derive canonical Test-OOD forbidden tokens directly from corpus_gen (zero manual drift)."""
+    _docs, _cg, meta = generate_chaos_corpus_and_graph()
+    return tuple(meta["ood_forbidden_tokens"])
+
+
+# Tokens prohibited in Dev-only `data/context_graph.json` (zero OOD leakage guardrail)
+FORBIDDEN_OOD_LEAK_TOKENS: tuple[str, ...] = _load_ood_forbidden_tokens()
+# Backward-compatible alias used by env.py & external callers
+FORBIDDEN_PRIVATE_TEST_TOKENS: tuple[str, ...] = FORBIDDEN_OOD_LEAK_TOKENS
 
 _FORBIDDEN_FILE_PATTERNS = ("private", "ground_truth", "sample30_truth", "parent_only", "secret", "credential")
 _SQL_CLAUSE_RE = re.compile(r"\b(?:SELECT\s+.+\s+FROM|GROUP\s+BY|ORDER\s+BY|ROW_NUMBER\s*\(|PARTITION\s+BY)\b", re.IGNORECASE)
@@ -139,7 +121,7 @@ def run_integrity_audit(
     root_dir: Path | str | None = None,
     data_dir: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Run automated integrity & zero-leakage audits over the benchmark repository or E2S_DATA_DIR."""
+    """Run automated integrity, anti-shortcut, and zero-leakage audits over the v4.0 benchmark."""
     if data_dir is not None:
         data = Path(data_dir)
     elif root_dir is not None:
@@ -161,22 +143,39 @@ def run_integrity_audit(
 
     checks: dict[str, dict[str, Any]] = {}
 
-    # 1. Public dataset counts & strict blind test schema check
+    # 1. Public v4.0 splits (240 Dev + 240 Public OOD Test, 12 disjoint clusters each, 100% unique SQL, 0 suffixes)
     dev_path = data / "dev_questions.jsonl"
-    test_path = data / "test_questions_blind.jsonl"
+    ood_path = data / "test_ood_questions.jsonl"
     dev_rows = load_jsonl(dev_path) if dev_path.exists() else []
-    test_rows = load_jsonl(test_path) if test_path.exists() else []
-    leaked_blind_keys: list[str] = []
-    for row in test_rows:
-        unexpected = set(row.keys()) - ALLOWED_AGENT_TASK_KEYS
-        if unexpected:
-            leaked_blind_keys.append(f"{row.get('question_id')}:{sorted(unexpected)}")
-    checks["public_dataset_and_sanitization"] = {
-        "passed": len(dev_rows) == 700 and len(test_rows) == 300 and not leaked_blind_keys,
+    ood_rows = load_jsonl(ood_path) if ood_path.exists() else []
+    all_rows = dev_rows + ood_rows
+
+    dev_clusters = {r.get("policy_cluster_id") for r in dev_rows}
+    ood_clusters = {r.get("policy_cluster_id") for r in ood_rows}
+    cluster_overlap = sorted(c for c in (dev_clusters & ood_clusters) if c)
+
+    sql_rows = [r for r in all_rows if r.get("task_type") == "sql"]
+    unique_sqls = {r.get("gold_sql") for r in sql_rows if r.get("gold_sql")}
+    suffix_leaks = [r.get("question_id") for r in all_rows if FORBIDDEN_SUFFIX_RE.search(str(r.get("question_en", "")))]
+
+    checks["public_splits_and_uniqueness"] = {
+        "passed": (
+            len(dev_rows) == 240
+            and len(ood_rows) == 240
+            and len(dev_clusters) == 12
+            and len(ood_clusters) == 12
+            and len(cluster_overlap) == 0
+            and len(unique_sqls) == len(sql_rows) == 400
+            and len(suffix_leaks) == 0
+        ),
         "dev_count": len(dev_rows),
-        "test_count": len(test_rows),
+        "test_ood_count": len(ood_rows),
+        "dev_clusters": len(dev_clusters),
+        "ood_clusters": len(ood_clusters),
+        "cluster_overlap": cluster_overlap,
+        "unique_gold_sql": len(unique_sqls),
+        "suffix_leaks": suffix_leaks[:10],
         "data_dir": str(data),
-        "leaked_keys": leaked_blind_keys[:10],
     }
 
     # 2. Zero private / ground_truth / credential files across repository tree (or data_dir in wheel-only mode)
@@ -200,51 +199,40 @@ def run_integrity_audit(
         "matched_files": forbidden_files,
     }
 
-    # 3. Context graph zero private test leakage (case-insensitive)
+    # 3. Dev-only context graph contains ZERO OOD Test leakage tokens (case-insensitive)
     cg_path = data / "context_graph.json"
     cg_leaks: list[str] = []
     if cg_path.exists():
         cg_lower = cg_path.read_text(encoding="utf-8").lower()
-        cg_leaks = [tok for tok in FORBIDDEN_PRIVATE_TEST_TOKENS if tok.lower() in cg_lower]
-    checks["context_graph_zero_leakage"] = {
+        cg_leaks = [tok for tok in FORBIDDEN_OOD_LEAK_TOKENS if tok.lower() in cg_lower]
+    checks["context_graph_zero_ood_leakage"] = {
         "passed": cg_path.exists() and len(cg_leaks) == 0,
         "leaked_tokens": cg_leaks,
     }
 
-    # 4. Eval JSON files contain ZERO gold= answers or raw test_XXXX IDs
-    eval_leaks: list[str] = []
-    eval_files = sorted(data.glob("eval_*.json")) if data.exists() else []
-    for ep in eval_files:
-        txt = ep.read_text(encoding="utf-8")
-        if "gold=" in txt:
-            eval_leaks.append(f"{ep.name}:gold=")
-        if re.search(r"test_\d{4}", txt):
-            eval_leaks.append(f"{ep.name}:raw_test_id")
-    checks["eval_artifacts_redacted"] = {
-        "passed": data.exists() and len(eval_leaks) == 0,
-        "checked_files": len(eval_files),
-        "leaks": eval_leaks,
-    }
-
-    # 5. Chaos docs prose check (zero executable SQL clauses, zero physical DWH table names, anonymous IDs)
+    # 4. Chaos docs clean prose (anonymous IDs, zero SQL clauses, zero physical tables, zero clarify prompt leaks)
     chaos_path = data / "chaos_docs.jsonl"
     prose_issues: list[str] = []
     if chaos_path.exists():
         for d in load_jsonl(chaos_path):
             did = str(d.get("doc_id", ""))
             body = f"{d.get('title', '')} {d.get('content', '')}"
+            body_low = body.lower()
             if not re.fullmatch(r"doc_[0-9a-f]{12}", did):
                 prose_issues.append(f"non_anon_id:{did}")
             if _SQL_CLAUSE_RE.search(body):
                 prose_issues.append(f"sql_clause:{did}")
             if _PHYSICAL_TABLE_RE.search(body):
                 prose_issues.append(f"physical_table:{did}")
+            for cue in FORBIDDEN_CLARIFY_LEAK_PHRASES:
+                if cue in body_low:
+                    prose_issues.append(f"clarify_prompt_leak:{did}:{cue}")
     checks["chaos_docs_clean_prose"] = {
         "passed": chaos_path.exists() and len(prose_issues) == 0,
         "issues": prose_issues,
     }
 
-    # 6. Zero hardcoded authoring sandbox paths in scripts/ & src/
+    # 5. Zero hardcoded authoring sandbox paths in scripts/ & src/
     hardcoded_paths: list[str] = []
     checked_py = 0
     author_sandbox_marker = "/working_" + "dir/"
@@ -266,25 +254,28 @@ def run_integrity_audit(
         "matched_files": hardcoded_paths,
     }
 
-    # 7. Audit report (Audits 1-7)
+    # 6. Audit report (v4.0 Audits 1-7 + all 5 Red-Team attacks)
     audit_path = data / "audit_report.json"
     audit_data = json.loads(audit_path.read_text(encoding="utf-8")) if audit_path.exists() else {}
+    rt = audit_data.get("redteam_verification") or {}
     audit_ok = bool(
-        audit_data.get("audit_1_sql_exec_100pct") is True
-        and audit_data.get("audit_2_non_clarify_divergence_100pct") == 850
-        and audit_data.get("audit_3_dev_vs_test_policy_doc_overlap") == 0
-        and audit_data.get("audit_4_anonymous_doc_ids_verified") is True
-        and audit_data.get("audit_5_context_graph_zero_test_leakage") is True
-        and int(audit_data.get("fts_total_docs", 0)) >= 50000
-        and len(audit_data.get("audit_6_ood_novel_test_chaos_classes", [])) == 3
-        and audit_data.get("audit_7_strict_axiom2_lexical_disjointness") is True
+        audit_data.get("version") == "4.0_redteam_verified"
+        and audit_data.get("all_audits_passed") is True
+        and audit_data.get("audit_1_sql_exec_100pct") is True
+        and audit_data.get("audit_2_faithful_naive_divergence_100pct") == 400
+        and audit_data.get("audit_2b_leave_one_rule_out_ablation_100pct") == 400
+        and audit_data.get("audit_3_dev_vs_ood_policy_doc_overlap") == 0
+        and audit_data.get("audit_5_context_graph_zero_ood_leakage") is True
+        and len(audit_data.get("audit_6_ood_novel_policy_clusters", [])) == 12
+        and audit_data.get("audit_7_strict_axiom2_standard_stopword_disjointness") is True
+        and rt.get("passed") is True
     )
-    checks["audit_report_1_to_7"] = {
+    checks["audit_report_v4_and_redteam"] = {
         "passed": audit_ok,
         "version": audit_data.get("version"),
-        "fts_total_docs": audit_data.get("fts_total_docs"),
         "chaos_docs_count": audit_data.get("chaos_docs_count"),
-        "ood_classes": audit_data.get("audit_6_ood_novel_test_chaos_classes", []),
+        "unique_gold_sql_count": audit_data.get("unique_gold_sql_count"),
+        "redteam_passed": rt.get("passed"),
     }
 
     all_passed = all(c["passed"] for c in checks.values())
@@ -295,20 +286,22 @@ def validate_submission(
     jsonl_path: Path | str,
     blind_test_path: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Validate a Blind Test submission JSONL file (300 rows, exact ID match, required fields)."""
+    """Validate a benchmark submission JSONL against a reference task split (defaults to test_ood_questions.jsonl)."""
     pred_path = Path(jsonl_path)
-    blind_path = (
+    ref_path = (
         Path(blind_test_path)
         if blind_test_path is not None
-        else (resolve_data_dir() / "test_questions_blind.jsonl")
+        else (resolve_data_dir() / "test_ood_questions.jsonl")
     )
 
     errors: list[str] = []
     warnings: list[str] = []
 
-    if not blind_path.exists():
-        raise FileNotFoundError(f"Blind test reference file not found: {blind_path}")
-    expected_rows = load_jsonl(blind_path)
+    if not ref_path.exists():
+        raise FileNotFoundError(
+            f"Reference task file not found: {ref_path}. Pass --reference-tasks or set E2S_DATA_DIR."
+        )
+    expected_rows = load_jsonl(ref_path)
     expected_ids = [get_task_id(r) for r in expected_rows]
     expected_id_set = set(expected_ids)
 
@@ -438,7 +431,7 @@ def validate_submission(
 
 
 class Evaluator:
-    """SDK Evaluator for running and scoring agents on Enterprise2SQL-Bench."""
+    """SDK Evaluator for running and scoring agents on Enterprise2SQL-Bench v4.0."""
 
     def __init__(
         self,
@@ -457,12 +450,18 @@ class Evaluator:
     def load_split(self, split: str = "dev") -> list[dict[str, Any]]:
         if split == "dev":
             path = self.data_dir / "dev_questions.jsonl"
-        elif split == "test":
-            path = self.data_dir / "test_questions_blind.jsonl"
+        elif split in ("test_ood", "test_ood_public"):
+            path = self.data_dir / "test_ood_questions.jsonl"
+        elif split == "all":
+            return self.load_split("dev") + self.load_split("test_ood_public")
         else:
-            raise ValueError(f"Unsupported split {split!r}; expected 'dev' or 'test'.")
+            raise ValueError(
+                f"Unsupported split {split!r}; expected 'dev', 'test_ood_public' (or 'test_ood'), or 'all'."
+            )
         if not path.exists():
-            raise FileNotFoundError(f"Split file not found: {path}")
+            raise FileNotFoundError(
+                f"Split file not found: {path}. Pass --data-dir or set E2S_DATA_DIR."
+            )
         return load_jsonl(path)
 
     def run_agent(
@@ -474,7 +473,7 @@ class Evaluator:
         output_path: Path | str | None = None,
         questions: Sequence[Mapping[str, Any]] | None = None,
     ) -> list[Prediction]:
-        """Run a `BaseAgent` over strictly sanitized tasks from `split` (or custom `questions`), recording trace & latency."""
+        """Run a `BaseAgent` over strictly sanitized tasks from `split` (or custom `questions`)."""
         tasks = [dict(q) for q in questions] if questions is not None else self.load_split(split)
         if limit is not None:
             tasks = tasks[: int(limit)]
@@ -514,7 +513,7 @@ class Evaluator:
         n_bootstrap: int = DEFAULT_BOOTSTRAP_RESAMPLES,
         seed: int = DEFAULT_BOOTSTRAP_SEED,
     ) -> dict[str, Any]:
-        """Score predictions against ground truth on `dev` (or a custom questions sequence)."""
+        """Score predictions against ground truth on `dev`, `test_ood_public`, `all`, or custom `questions`."""
         if isinstance(predictions, (Path, str)):
             raw_preds = load_jsonl(predictions)
         else:
@@ -529,11 +528,6 @@ class Evaluator:
             pred_map[p.task_id] = p
 
         if questions is None:
-            if split == "test":
-                raise ValueError(
-                    "Blind test ground truth is private and not bundled in this repository. "
-                    "Use `validate_submission(jsonl_path)` to verify blind test submissions."
-                )
             task_list = self.load_split(split)
         else:
             task_list = [dict(q) for q in questions]
@@ -561,19 +555,20 @@ class Evaluator:
         missing_count = 0
         recall_values: list[float] = []
         fail_reasons: Counter[str] = Counter()
-        by_cat: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "correct": 0})
+        by_cluster: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "correct": 0})
         per_task: list[dict[str, Any]] = []
 
         try:
             for q in task_list:
                 tid = get_task_id(q)
                 task_split = str(q.get("split") or split)
-                category = str(q.get("category") or "unknown")
+                cluster_id = str(q.get("policy_cluster_id") or q.get("category") or "unknown")
+                axioms = list(q.get("axioms") or [])
                 task_type = str(
                     q.get("task_type")
                     or ("clarify" if q.get("gold_sql") is None and q.get("gold_answer") is None else "sql")
                 )
-                by_cat[category]["total"] += 1
+                by_cluster[cluster_id]["total"] += 1
 
                 pred = pred_map.get(tid)
                 if pred is None:
@@ -588,9 +583,9 @@ class Evaluator:
                         {
                             "task_id": tid,
                             "split": task_split,
-                            "category": category,
+                            "policy_cluster_id": cluster_id,
+                            "axioms": axioms,
                             "task_type": task_type,
-                            "ood_class": infer_ood_class({"split": task_split, "category": category, **q}),
                             "correct": False,
                             "reason": "missing_prediction",
                         }
@@ -703,7 +698,7 @@ class Evaluator:
 
                 if correct:
                     overall_correct += 1
-                    by_cat[category]["correct"] += 1
+                    by_cluster[cluster_id]["correct"] += 1
                 else:
                     fail_reasons[reason] += 1
 
@@ -711,9 +706,9 @@ class Evaluator:
                     {
                         "task_id": tid,
                         "split": task_split,
-                        "category": category,
+                        "policy_cluster_id": cluster_id,
+                        "axioms": axioms,
                         "task_type": task_type,
-                        "ood_class": infer_ood_class({"split": task_split, "category": category, **q}),
                         "action": pred.action,
                         "correct": correct,
                         "reason": reason,
@@ -733,73 +728,60 @@ class Evaluator:
             if dwh is not None:
                 dwh.close()
 
-        n = len(task_list)
-        clarify_prec = clarify_tp / (clarify_tp + clarify_fp) if (clarify_tp + clarify_fp) > 0 else 0.0
-        clarify_rec = clarify_tp / (clarify_tp + clarify_fn) if (clarify_tp + clarify_fn) > 0 else 0.0
-        clarify_f1 = (
-            2 * clarify_prec * clarify_rec / (clarify_prec + clarify_rec)
-            if (clarify_prec + clarify_rec) > 0
-            else 0.0
-        )
+        total_tasks = len(task_list)
+        prec = clarify_tp / (clarify_tp + clarify_fp) if (clarify_tp + clarify_fp) else 0.0
+        rec = clarify_tp / (clarify_tp + clarify_fn) if (clarify_tp + clarify_fn) else 0.0
+        f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) else 0.0
 
         metrics_suite = compute_metrics(
             per_task,
             n_resamples=n_bootstrap,
             seed=seed,
-            rel_tol=self.rel_tol,
-            abs_tol=self.abs_tol,
         )
 
         return {
             "split": split,
-            "total_tasks": n,
-            "evaluated_tasks": n - missing_count,
-            "missing_tasks": missing_count,
-            "duplicate_prediction_ids": sorted(set(duplicate_pred_ids)),
-            "tolerance": {"rel_tol": self.rel_tol, "abs_tol": self.abs_tol},
-            "overall_correct": overall_correct,
-            "overall_accuracy": round(overall_correct / n, 6),
-            "overall_accuracy_pct": round(100.0 * overall_correct / n, 2),
-            "sql_tasks": sql_total,
-            "sql_exec_rate": round(sql_exec_ok / sql_total, 6) if sql_total else 0.0,
-            "ex_sql": round(sql_correct / sql_total, 6) if sql_total else 0.0,
-            "ex_sql_pct": round(100.0 * sql_correct / sql_total, 2) if sql_total else 0.0,
-            "clarify_tasks": clarify_total,
-            "clarify_precision": round(clarify_prec, 6),
-            "clarify_recall": round(clarify_rec, 6),
-            "clarify_f1": round(clarify_f1, 6),
-            "doc_recall": round(sum(recall_values) / len(recall_values), 6) if recall_values else None,
+            "total_tasks": total_tasks,
+            "missing_predictions": missing_count,
+            "duplicate_prediction_ids": duplicate_pred_ids,
+            "overall_accuracy": round(overall_correct / total_tasks, 4) if total_tasks else 0.0,
+            "overall_accuracy_pct": round(overall_correct / total_tasks * 100, 2) if total_tasks else 0.0,
+            "ex_sql": round(sql_correct / sql_total, 4) if sql_total else 0.0,
+            "ex_sql_pct": round(sql_correct / sql_total * 100, 2) if sql_total else 0.0,
+            "sql_exec_rate": round(sql_exec_ok / sql_total, 4) if sql_total else 0.0,
+            "clarify_precision": round(prec, 4),
+            "clarify_recall": round(rec, 4),
+            "clarify_f1": round(f1, 4),
+            "doc_recall": round(sum(recall_values) / len(recall_values), 4) if recall_values else None,
+            "by_policy_cluster": {
+                k: {
+                    "correct": v["correct"],
+                    "total": v["total"],
+                    "accuracy_pct": round(v["correct"] / v["total"] * 100, 2) if v["total"] else 0.0,
+                }
+                for k, v in sorted(by_cluster.items())
+            },
+            "failure_reasons": dict(fail_reasons),
             "efficiency": metrics_suite["efficiency"],
             "metrics": metrics_suite,
-            "by_category": {
-                cat: {
-                    "total": stats["total"],
-                    "correct": stats["correct"],
-                    "accuracy_pct": round(100.0 * stats["correct"] / stats["total"], 2),
-                }
-                for cat, stats in sorted(by_cat.items())
-            },
-            "failure_breakdown": dict(fail_reasons),
             "per_task": per_task,
         }
 
 
-def score_predictions(
-    db_path: Path,
-    questions_path: Path,
-    predictions_path: Path,
-    rel_tol: float = 0.005,
-    abs_tol: float = 0.01,
-) -> dict[str, Any]:
-    """Safe scoring helper backed by engine-hardened `ReadOnlyDWH` and `Evaluator`."""
+def score_predictions(db_path: Path, questions_path: Path, predictions_path: Path) -> dict[str, Any]:
+    """Score a `predictions.jsonl` file safely via ReadOnlyDWH."""
     questions = load_jsonl(questions_path)
-    evaluator = Evaluator(db_path=db_path, rel_tol=rel_tol, abs_tol=abs_tol)
+    evaluator = Evaluator(data_dir=Path(questions_path).parent, db_path=db_path)
     report = evaluator.evaluate(predictions=predictions_path, questions=questions)
     return {
-        "num_questions": report["total_tasks"],
-        "sql_exec_rate": round(report["sql_exec_rate"] * 100.0, 1),
-        "doc_recall": round((report["doc_recall"] or 0.0) * 100.0, 1),
-        "business_accuracy": report["overall_accuracy_pct"],
-        "fail_reasons": report["failure_breakdown"],
+        "total_questions": report["total_tasks"],
+        "overall_accuracy": report["overall_accuracy"],
+        "sql_exec_rate": report["sql_exec_rate"],
+        "sql_exact_match": report["ex_sql"],
+        "clarify_precision": report["clarify_precision"],
+        "clarify_recall": report["clarify_recall"],
+        "clarify_f1": report["clarify_f1"],
+        "by_policy_cluster": report["by_policy_cluster"],
+        "failure_reasons": report["failure_reasons"],
         "per_question": report["per_task"],
     }

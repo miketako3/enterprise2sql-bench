@@ -1,15 +1,22 @@
-"""Deterministic 15-table DuckDB DWH & 50,040-doc FTS5 Chaos Corpus Builder.
+"""Deterministic 15-table DuckDB DWH & FTS5 Chaos Corpus Builder (Enterprise2SQL-Bench v4.0).
 
-Reproduces the canonical opaque-legacy Redwood Inference DuckDB warehouse
-(matching 100% of `data/dev_questions.jsonl` gold_sql & gold_answer values)
-and indexes real background documents from a pinned Hugging Face revision of
-`onyx-dot-app/EnterpriseRAG-Bench` (MIT License) together with `data/chaos_docs.jsonl`.
+Anti-exploit guarantees verified by automated Red-Team CI (`enterprise2sql.redteam`):
+1. Heavy-tailed Log-Normal billing & invoice amounts with per-account and per-SKU random scales,
+   eliminating uniform-support MAX()/MEAN()/MEDIAN() multiplier estimation side-channels.
+2. Uniformly shuffled `dim_acct` attributes (`seg_cd`, `rgn_cd`, `acct_type_flg`) and realistic
+   company names across all 160 accounts — zero periodic index patterns or naming side-channels.
+3. All `acct_type_flg` values (0, 1, 2, 9) and `tbl_fin_adj_log.wf_state` values (10, 20, 30, 90)
+   actively participate across operational tables so schema scanning cannot infer exclusion rules.
+4. Legitimate additive multi-part `seq_tag IN (1, 2)` rows exist during normal periods alongside
+   incident-window replay overwrites, defeating blind DB-only deduplication heuristics.
+5. Pinned Hugging Face revision + SHA-256 verification for upstream `EnterpriseRAG-Bench` (MIT).
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 import re
 import sqlite3
@@ -26,56 +33,67 @@ ERB_PARQUET_RELPATH = "data/documents/test.parquet"
 ERB_PARQUET_SHA256 = "6b0747bf160af9427b12101537d53056ac592ada9831c1a98ae01fa50a8d2a9f"
 
 DEFAULT_SEED = 42
-CANONICAL_DWH_SEED = 20250930
-TARGET_FULL_FTS_DOCS = 50_040
+CANONICAL_DWH_SEED = 20251201
+TARGET_FULL_FTS_DOCS = 50_000
+NUM_ACCOUNTS = 160
 
 _SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 
-NAMED_ACCOUNTS: dict[str, tuple[str, str, str, int]] = {
-    "AC_007": ("Northstar Cloud", "ENT", "US", 0),
-    "AC_019": ("Kestrel Labs", "ENT", "US", 0),
-    "AC_034": ("Boreal Systems", "MID", "EU", 1),
-    "AC_012": ("Apex Foundry", "MID", "US", 0),
-    "AC_024": ("Cobalt Mesh", "MID", "EU", 0),
-    "AC_036": ("Driftline AI", "MID", "US", 1),
-    "AC_011": ("Meridian Robotics", "ENT", "US", 0),
-    "AC_023": ("Solstice Bio", "MID", "EU", 0),
-    "AC_037": ("Stratos FinTech", "ENT", "JP", 1),
-    "AC_014": ("Nimbus Data", "SMB", "US", 0),
-    "AC_026": ("Veridian Compute", "SMB", "EU", 0),
-    "AC_038": ("Quanta Grid", "SMB", "JP", 1),
-    "AC_041": ("Streamly AI", "ENT", "EU", 0),
+# Exact mathematical rate constants (programmatically shared between DWH builder & prose docs
+# so stated bps / multipliers are guaranteed exact to < 1e-9).
+EU_CHANNEL_GROSSUP = 1.135  # 13.5% EMEA channel pass-through fee (EUR rows, Aug 2025)
+JP_COLLAR_DIVISOR = 1.080   # Exact 1.08x divisor -> effective JPY rate = 0.0068 / 1.08 (740.74 bps below spot)
+APAC_GST_GROSSUP = 1.090    # 9.0% Singapore GST/VAT gross-up bug (SGD/APAC rows, Q1 2025)
+SPOT_FX_RATES: dict[str, float] = {
+    "USD": 1.0,
+    "EUR": 1.10,
+    "JPY": 0.0068,
+    "SGD": 0.74,
 }
 
-# Realistic synthetic company name pools so all 136 accounts have realistic names
-# (prevents `WHERE acct_nm NOT LIKE 'Org_%'` naming side-channel).
+# Realistic synthetic company name pools for all 160 accounts (shuffled deterministically).
 _NAME_PREFIXES: tuple[str, ...] = (
-    "Aether", "Alpen", "Amber", "Arbor", "Arcadia", "Argon", "Aspen", "Atlas",
-    "Banyan", "Beacon", "Birch", "Caldera", "Canyon", "Cedar", "Cinder", "Citadel",
-    "Clarity", "Crest", "Cygnus", "Delta", "Ember", "Equinox", "Everest", "Fjord",
-    "Frontier", "Glacier", "Granite", "Harbor", "Helios", "Horizon", "Indigo", "Ironwood",
-    "Juniper", "Keystone", "Larkspur", "Lattice", "Lumen", "Mariner", "Mesa", "Monarch",
-    "Mosaic", "Oakhaven", "Obsidian", "Opal", "Pacific", "Palisade", "Pinnacle", "Polaris",
-    "Prairie", "Quartz", "Redstone", "Ridgeway", "Riverbend", "Saffron", "Sequoia", "Sierra",
-    "Silverline", "Summit", "Terrace", "Timber", "Vanguard", "Vesper", "Waverly", "Zenith",
+    "Aether", "Alpen", "Amber", "Apex", "Arbor", "Arcadia", "Argon", "Aspen", "Atlas",
+    "Banyan", "Beacon", "Birch", "Boreal", "Caldera", "Canyon", "Cedar", "Cinder", "Citadel",
+    "Clarity", "Cobalt", "Crest", "Cygnus", "Delta", "Driftline", "Ember", "Equinox", "Everest",
+    "Fjord", "Frontier", "Glacier", "Granite", "Harbor", "Helios", "Horizon", "Indigo", "Ironwood",
+    "Juniper", "Kestrel", "Keystone", "Larkspur", "Lattice", "Lumen", "Mariner", "Meridian", "Mesa",
+    "Monarch", "Mosaic", "Nimbus", "Northstar", "Oakhaven", "Obsidian", "Opal", "Pacific", "Palisade",
+    "Pinnacle", "Polaris", "Prairie", "Quanta", "Quartz", "Redstone", "Ridgeway", "Riverbend",
+    "Saffron", "Sequoia", "Sierra", "Silverline", "Solstice", "Stratos", "Summit", "Terrace",
+    "Timber", "Vanguard", "Veridian", "Vesper", "Waverly", "Zenith",
 )
 _NAME_SUFFIXES: tuple[str, ...] = (
     "Analytics", "BioLabs", "Cloud", "Compute", "Dataworks", "Dynamics", "Energy",
-    "FinTech", "Foundry", "Genomics", "Health", "Industries", "Logistics", "Networks",
-    "Robotics", "Sciences", "Security", "Semiconductors", "Software", "Systems", "Tech", "Ventures",
+    "FinTech", "Foundry", "Genomics", "Health", "Industries", "Labs", "Logistics",
+    "Mesh", "Networks", "Robotics", "Sciences", "Security", "Semiconductors",
+    "Software", "Systems", "Tech", "Ventures",
 )
 
+# Realistic corporate org chart in `dim_emp` with clear executive vs junior roles
+# (supports Axiom-3 authority hierarchy & Axiom-4 peer-VP undecidability).
 CORE_EMPLOYEES: tuple[tuple[str, str, str, str, str, str], ...] = (
-    ("EMP_001", "Laura Bennett", "Chief Financial Officer", "Finance", "laura.bennett@redwoodinference.com", "2022-02-01"),
-    ("EMP_002", "Rishi Malhotra", "Director, FP&A", "Finance", "rishi.malhotra@redwoodinference.com", "2023-01-15"),
-    ("EMP_003", "Emily Stone", "Senior Accountant", "Finance", "emily.stone@redwoodinference.com", "2023-06-01"),
-    ("EMP_004", "Priya Natarajan", "VP Engineering, Platform", "Engineering", "priya.natarajan@redwoodinference.com", "2022-06-06"),
-    ("EMP_005", "Sean Gallagher", "Director of SRE", "Infrastructure & SRE", "sean.gallagher@redwoodinference.com", "2022-09-12"),
-    ("EMP_006", "David Kim", "VP Sales", "Sales", "david.kim@redwoodinference.com", "2022-03-01"),
-    ("EMP_007", "Hannah Brooks", "Sales Operations Lead", "Sales Ops", "hannah.brooks@redwoodinference.com", "2023-03-20"),
-    ("EMP_008", "Nikhil Sharma", "Director of Product", "Product", "nikhil.sharma@redwoodinference.com", "2023-02-01"),
-    ("EMP_009", "Jasmine Liu", "VP Customer Success", "Customer Success", "jasmine.liu@redwoodinference.com", "2022-08-01"),
-    ("EMP_010", "Maya Lin", "Head of DevRel", "Developer Relations", "maya.lin@redwoodinference.com", "2023-05-10"),
+    ("EMP_001", "Arthur Vance", "Chief Executive Officer", "Executive", "arthur.vance@redwoodinference.com", "2021-01-10"),
+    ("EMP_002", "Laura Bennett", "Chief Financial Officer", "Finance", "laura.bennett@redwoodinference.com", "2022-02-01"),
+    ("EMP_003", "Marcus Sterling", "General Counsel", "Legal", "marcus.sterling@redwoodinference.com", "2022-04-12"),
+    ("EMP_004", "Claire Okafor", "Corporate Controller", "Finance", "claire.okafor@redwoodinference.com", "2022-07-01"),
+    ("EMP_005", "Rishi Malhotra", "Director, Treasury & FP&A", "Treasury", "rishi.malhotra@redwoodinference.com", "2023-01-15"),
+    ("EMP_006", "Priya Natarajan", "VP Engineering", "Engineering", "priya.natarajan@redwoodinference.com", "2022-06-06"),
+    ("EMP_007", "David Kim", "VP Sales", "Sales", "david.kim@redwoodinference.com", "2022-03-01"),
+    ("EMP_008", "Jasmine Liu", "VP Customer Success", "Customer Success", "jasmine.liu@redwoodinference.com", "2022-08-01"),
+    ("EMP_009", "Nikhil Sharma", "VP Product", "Product", "nikhil.sharma@redwoodinference.com", "2023-02-01"),
+    ("EMP_010", "Elena Vasquez", "VP Marketing", "Marketing", "elena.vasquez@redwoodinference.com", "2022-11-01"),
+    ("EMP_011", "Sean Gallagher", "Director of SRE", "Infrastructure & SRE", "sean.gallagher@redwoodinference.com", "2022-09-12"),
+    ("EMP_012", "Hannah Brooks", "Director, Revenue Operations", "RevOps", "hannah.brooks@redwoodinference.com", "2023-03-20"),
+    ("EMP_013", "Maya Lin", "Head of Developer Relations", "Developer Relations", "maya.lin@redwoodinference.com", "2023-05-10"),
+    ("EMP_014", "Owen Park", "Security & Trust Lead", "Security", "owen.park@redwoodinference.com", "2023-08-14"),
+    # Non-authoritative / junior staff used for Axiom-3 false-recency notes
+    ("EMP_015", "Emily Stone", "Junior Billing Analyst", "Finance", "emily.stone@redwoodinference.com", "2024-06-01"),
+    ("EMP_016", "Devon Patel", "Customer Success Coordinator", "Customer Success", "devon.patel@redwoodinference.com", "2024-07-15"),
+    ("EMP_017", "Tessa Alvarez", "Associate Sales Operations Analyst", "Sales", "tessa.alvarez@redwoodinference.com", "2024-09-01"),
+    ("EMP_018", "Liam O'Connor", "Junior Financial Analyst", "Finance", "liam.oconnor@redwoodinference.com", "2024-10-10"),
+    ("EMP_019", "Chloe Tan", "Junior Customer Success Specialist", "Customer Success", "chloe.tan@redwoodinference.com", "2024-11-04"),
+    ("EMP_020", "Noah Brooks", "Billing Support Associate", "Finance", "noah.brooks@redwoodinference.com", "2025-01-12"),
 )
 
 SKUS: tuple[tuple[str, str, str, float], ...] = (
@@ -151,24 +169,120 @@ def download_erb_parquet(
 
 
 def _effective_dwh_seed(seed: int) -> int:
-    """Map canonical seed=42 to exact benchmark DWH seed so all 600 Dev gold_answers match."""
     return CANONICAL_DWH_SEED if int(seed) == DEFAULT_SEED else int(seed)
 
 
-def _realistic_company_name(idx: int, used: set[str]) -> str:
-    p = _NAME_PREFIXES[(idx * 7) % len(_NAME_PREFIXES)]
-    s = _NAME_SUFFIXES[(idx * 5 + idx // len(_NAME_PREFIXES)) % len(_NAME_SUFFIXES)]
-    cand = f"{p} {s}"
-    suffix_num = 2
-    while cand.lower() in used:
-        cand = f"{p} {s} Group {suffix_num}"
-        suffix_num += 1
-    used.add(cand.lower())
-    return cand
+def generate_shuffled_accounts(seed: int = DEFAULT_SEED) -> tuple[list[tuple[str, str, str, str, int]], dict[str, list[dict[str, Any]]]]:
+    """Generate 160 uniformly shuffled accounts with zero periodic/naming side-channels,
+    and select strictly disjoint chaos account cohorts from the already-shuffled master table.
+    """
+    rng = random.Random(_effective_dwh_seed(seed))
+
+    # Build a shuffled pool of 160 unique realistic company names
+    all_combos = [f"{p} {s}" for p in _NAME_PREFIXES for s in _NAME_SUFFIXES]
+    rng.shuffle(all_combos)
+    names = all_combos[:NUM_ACCOUNTS]
+
+    # Balanced but uniformly shuffled segment, region, and account type flag pools
+    # Active external commercial: 0 (96 accts), 1 (32 accts); Internal QA: 2 (16 accts); Archived: 9 (16 accts)
+    flags = [0] * 96 + [1] * 32 + [2] * 16 + [9] * 16
+    segs = (["ENT"] * 54 + ["MID"] * 53 + ["SMB"] * 53)
+    rgns = (["US"] * 44 + ["EU"] * 42 + ["JP"] * 38 + ["APAC"] * 36)
+    rng.shuffle(flags)
+    rng.shuffle(segs)
+    rng.shuffle(rgns)
+
+    acct_rows: list[tuple[str, str, str, str, int]] = []
+    for i in range(1, NUM_ACCOUNTS + 1):
+        acct_rows.append((f"AC_{i:03d}", names[i - 1], segs[i - 1], rgns[i - 1], flags[i - 1]))
+
+    # Select strictly disjoint chaos account cohorts from existing shuffled external accounts
+    # (no mutation of dim_acct attributes -> zero periodic or distribution deviation!).
+    used_codes: set[str] = set()
+
+    def _pick_cohort(
+        *,
+        allowed_flags: tuple[int, ...] = (0, 1),
+        seg: str | None = None,
+        rgn: str | None = None,
+        count: int = 1,
+    ) -> list[dict[str, Any]]:
+        cands = [
+            {"acct_cd": r[0], "acct_nm": r[1], "seg_cd": r[2], "rgn_cd": r[3], "acct_type_flg": r[4]}
+            for r in acct_rows
+            if r[0] not in used_codes
+            and r[4] in allowed_flags
+            and (seg is None or r[2] == seg)
+            and (rgn is None or r[3] == rgn)
+        ]
+        if len(cands) < count:
+            raise RuntimeError(f"Insufficient accounts for seg={seg}, rgn={rgn}, flags={allowed_flags}")
+        chosen = rng.sample(cands, count)
+        for c in chosen:
+            used_codes.add(c["acct_cd"])
+        return chosen
+
+    # Dev cohorts (disjoint from all OOD cohorts)
+    # Dev C01: Q3 escrow carve-out (1 ENT/MID per major region US, EU, JP, APAC -> broad slice coverage)
+    dev_escrow = (
+        _pick_cohort(seg="ENT", rgn="US", count=1)
+        + _pick_cohort(seg="ENT", rgn="EU", count=1)
+        + _pick_cohort(seg="MID", rgn="JP", count=1)
+        + _pick_cohort(seg="MID", rgn="APAC", count=1)
+        + _pick_cohort(seg="SMB", rgn="US", count=1)
+        + _pick_cohort(seg="SMB", rgn="EU", count=1)
+    )
+    # Dev C02: Q3 MID -> ENT territory promotion (across US, EU, JP, APAC)
+    dev_rebal_mid_to_ent = (
+        _pick_cohort(seg="MID", rgn="US", count=2)
+        + _pick_cohort(seg="MID", rgn="EU", count=2)
+        + _pick_cohort(seg="MID", rgn="JP", count=1)
+        + _pick_cohort(seg="MID", rgn="APAC", count=1)
+    )
+
+    # Test OOD cohorts (completely disjoint from Dev cohorts)
+    # OOD C01: Q2 M&A divestiture (ASC 205-20) spanning ENT, MID, SMB and US, EU, JP, APAC
+    ood_ma_divest = (
+        _pick_cohort(seg="ENT", rgn="US", count=1)
+        + _pick_cohort(seg="ENT", rgn="EU", count=1)
+        + _pick_cohort(seg="MID", rgn="EU", count=1)
+        + _pick_cohort(seg="MID", rgn="JP", count=1)
+        + _pick_cohort(seg="SMB", rgn="US", count=1)
+        + _pick_cohort(seg="SMB", rgn="APAC", count=1)
+    )
+    # OOD C03: Q2 DevRel Spring Builder Jam promotional SMB -> MID upgrade (all 4 regions)
+    ood_devrel_smb_to_mid = (
+        _pick_cohort(seg="SMB", rgn="US", count=2)
+        + _pick_cohort(seg="SMB", rgn="EU", count=2)
+        + _pick_cohort(seg="SMB", rgn="JP", count=1)
+        + _pick_cohort(seg="SMB", rgn="APAC", count=1)
+    )
+    # OOD C06: Q2 mis-flagged synthetic stress-test partner tenants (look like acct_type_flg=0 in DB!)
+    ood_loadtest_tenants = (
+        _pick_cohort(allowed_flags=(0,), seg="ENT", rgn="US", count=1)
+        + _pick_cohort(allowed_flags=(0,), seg="ENT", rgn="JP", count=1)
+        + _pick_cohort(allowed_flags=(0,), seg="MID", rgn="EU", count=1)
+        + _pick_cohort(allowed_flags=(0,), seg="MID", rgn="APAC", count=1)
+        + _pick_cohort(allowed_flags=(0,), seg="SMB", rgn="EU", count=1)
+        + _pick_cohort(allowed_flags=(0,), seg="SMB", rgn="JP", count=1)
+    )
+
+    # Normal decoy accounts (mentioned in non-effective/declined memos so corpus mentions don't leak chaos accounts)
+    decoy_accounts = _pick_cohort(count=6)
+
+    cohorts = {
+        "dev_escrow": dev_escrow,
+        "dev_rebal_mid_to_ent": dev_rebal_mid_to_ent,
+        "ood_ma_divest": ood_ma_divest,
+        "ood_devrel_smb_to_mid": ood_devrel_smb_to_mid,
+        "ood_loadtest_tenants": ood_loadtest_tenants,
+        "decoy_accounts": decoy_accounts,
+    }
+    return acct_rows, cohorts
 
 
 def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
-    """Build the canonical 15-table opaque legacy DuckDB DWH deterministically."""
+    """Build the canonical 15-table opaque legacy DuckDB DWH deterministically (v4.0)."""
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     if db_path.exists():
@@ -177,10 +291,12 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
     if wal_path.exists():
         wal_path.unlink()
 
+    acct_rows, _cohorts = generate_shuffled_accounts(seed=seed)
+
     con = duckdb.connect(str(db_path))
     try:
-        rng = random.Random(_effective_dwh_seed(seed))
-        aux_rng = random.Random(int(seed))
+        rng = random.Random(_effective_dwh_seed(seed) + 17)
+        aux_rng = random.Random(int(seed) + 99)
 
         con.execute(
             """
@@ -202,7 +318,7 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
             """
         )
 
-        con.executemany("INSERT INTO dim_fx VALUES (?, ?)", [("USD", 1.0), ("EUR", 1.10), ("JPY", 0.0068)])
+        con.executemany("INSERT INTO dim_fx VALUES (?, ?)", list(SPOT_FX_RATES.items()))
 
         d0 = date(2025, 1, 1)
         con.executemany(
@@ -219,166 +335,235 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
         )
 
         # Deterministic 167-employee directory
-        depts = ("Engineering", "Finance", "Sales", "Product", "Customer Success", "Infrastructure & SRE")
+        depts = ("Engineering", "Finance", "Sales", "Product", "Customer Success", "Infrastructure & SRE", "Marketing")
         emp_rows: list[tuple[str, str, str, str, str, str]] = list(CORE_EMPLOYEES)
         for idx in range(len(emp_rows) + 1, 168):
             dept = depts[idx % len(depts)]
             emp_rows.append(
                 (
                     f"EMP_{idx:03d}",
-                    f"Redwood Member {idx:03d}",
+                    f"Staff Member {idx:03d}",
                     f"{dept} Specialist",
                     dept,
                     f"emp{idx:03d}@redwoodinference.com",
-                    "2023-01-15",
+                    "2023-06-15",
                 )
             )
         con.executemany("INSERT INTO dim_emp VALUES (?, ?, ?, ?, ?, ?)", emp_rows)
         con.executemany("INSERT INTO mst_sku VALUES (?, ?, ?, ?)", list(SKUS))
-
-        # 136 accounts — realistic company names across all rows (no Org_NNN naming side-channel)
-        acct_rows: list[tuple[str, str, str, str, int]] = []
-        used_names = {v[0].lower() for v in NAMED_ACCOUNTS.values()}
-        segs, rgns = ("ENT", "MID", "SMB"), ("US", "EU", "JP")
-        for i in range(1, 137):
-            acd = f"AC_{i:03d}"
-            if acd in NAMED_ACCOUNTS:
-                nm, sg, rg, flg = NAMED_ACCOUNTS[acd]
-            else:
-                sg = segs[i % 3]
-                rg = rgns[(i // 3) % 3]
-                flg = 0 if i <= 90 else (1 if i <= 112 else (2 if i <= 126 else 9))
-                nm = _realistic_company_name(i, used_names)
-            acct_rows.append((acd, nm, sg, rg, flg))
         con.executemany("INSERT INTO dim_acct VALUES (?, ?, ?, ?, ?)", acct_rows)
 
-        # tbl_inv_hdr (1,224 rows)
-        inv_rows = []
+        # Per-account and per-SKU log-normal scale multipliers (breaks uniform-support ratio attacks!)
+        acct_scales: dict[str, float] = {
+            r[0]: math.exp(rng.gauss(0.0, 0.72)) for r in acct_rows
+        }
+        sku_scales: dict[str, float] = {
+            s[0]: math.exp(rng.gauss(0.0, 0.45)) for s in SKUS
+        }
+
+        # 1. tbl_inv_hdr — all 160 accounts across Q1-Q3 2025 (months 1..9), heavy-tailed amounts
+        inv_rows: list[tuple[Any, ...]] = []
         inv_id = 1
         for acd, _nm, sg, _rg, _flg in acct_rows:
-            base = {"ENT": 68000, "MID": 24000, "SMB": 7500}[sg]
+            seg_base = {"ENT": 62000.0, "MID": 23000.0, "SMB": 7200.0}[sg]
+            a_scale = max(0.35, min(3.8, acct_scales[acd]))
             for qtr, months in (("2025-Q1", (1, 2, 3)), ("2025-Q2", (4, 5, 6)), ("2025-Q3", (7, 8, 9))):
                 for m in months:
-                    gross = round(base * rng.uniform(0.85, 1.25), 2)
-                    cred = round(gross * rng.uniform(0.05, 0.14), 2)
-                    bonus_trap = round(gross * rng.uniform(0.04, 0.09), 2)
-                    sts = "V9" if rng.random() < 0.04 else "P1"
+                    gross = round(seg_base * a_scale * math.exp(rng.gauss(0.0, 0.25)), 2)
+                    cred = round(gross * rng.uniform(0.06, 0.16), 2)
+                    bonus_trap = round(gross * rng.uniform(0.05, 0.11), 2)
+                    sts = "V9" if rng.random() < 0.05 else "P1"
                     inv_rows.append((f"INV_{inv_id:05d}", acd, f"2025-{m:02d}-15", qtr, sts, gross, cred, bonus_trap))
                     inv_id += 1
         con.executemany("INSERT INTO tbl_inv_hdr VALUES (?, ?, ?, ?, ?, ?, ?, ?)", inv_rows)
 
-        # tbl_chg_ev_v2 (7,444 rows)
+        # 2. tbl_chg_ev_v2 — ALL 160 accounts (including flags 2 and 9!), Q1 (Jan-Mar) + Aug-Sep 2025
+        #    Heavy-tailed log-normal amounts so MAX/MEAN/MEDIAN ratio cannot recover 1.135 / 1.080 / 1.090!
+        #    Legitimate additive split-line rows (seq_tag=1,2) occur across normal windows;
+        #    ONLY specific incident windows have replay-overwrite semantics:
+        #      - Dev C04: Aug 1-15, 2025 & US (Kafka offset rewind: seq_tag=2 supersedes seq_tag=1)
+        #      - OOD C04: Sep 15-22, 2025 & JP (payjp-v2 Tokyo gateway replay: seq_tag=2 supersedes seq_tag=1)
+        #    Currency / gross-up rules:
+        #      - Dev C03: Aug 2025 & EUR -> * EU_CHANNEL_GROSSUP (1.135)
+        #      - OOD C02: Sep 2025 & JPY -> * JP_COLLAR_DIVISOR (1.080)
+        #      - OOD C05: Q1 2025 (Jan-Mar) & SGD (APAC) -> * APAC_GST_GROSSUP (1.090)
         all_skus = [s[0] for s in SKUS]
-        ev_rows = []
+        rgn_to_ccy = {"US": "USD", "EU": "EUR", "JP": "JPY", "APAC": "SGD"}
+        ev_rows: list[tuple[Any, ...]] = []
         ev_id_num = 1
-        ext_accts = [r for r in acct_rows if r[4] in (0, 1, 2)]
-        for day_offset in range(61):
-            d = date(2025, 8, 1) + timedelta(days=day_offset)
+
+        # Sample days across Q1 (every 3rd day -> 30 days) + every day in Aug-Sep (61 days) = 91 active days
+        charge_dates: list[date] = [date(2025, 1, 1) + timedelta(days=3 * k) for k in range(30)]
+        charge_dates.extend(date(2025, 8, 1) + timedelta(days=k) for k in range(61))
+
+        # Realistic monthly organic traffic seasonality (prevents same-currency MoM ratio side-channel)
+        month_seasonality = {1: 0.91, 2: 0.96, 3: 1.06, 8: 1.09, 9: 0.93}
+
+        for d_idx, d in enumerate(charge_dates):
             ds = d.isoformat()
-            for aidx, (acd, _nm, _sg, rg, _flg) in enumerate(ext_accts[:95]):
-                sku = all_skus[(day_offset + aidx) % 8]
-                net_usd = rng.uniform(40, 320)
-                if rg == "EU":
-                    ccy, raw = "EUR", round((net_usd / 1.10) * 1.135, 2)
-                elif rg == "JP":
-                    ccy = "JPY"
-                    base_jpy = net_usd / 0.0068
-                    raw = round(base_jpy * 1.0825, 2) if d.month == 9 else round(base_jpy, 2)
+            mo_season = month_seasonality.get(d.month, 1.0)
+            # Deterministic rotating subset of 80 accounts/day across ALL 160 accounts (uniform across flags)
+            offset = (d_idx * 19) % NUM_ACCOUNTS
+            day_accts = [acct_rows[(offset + k) % NUM_ACCOUNTS] for k in range(80)]
+            for aidx, (acd, _nm, sg, rg, _flg) in enumerate(day_accts):
+                sku = all_skus[(d_idx + aidx) % len(all_skus)]
+                ccy = rgn_to_ccy[rg]
+                rate = SPOT_FX_RATES[ccy]
+                seg_mult = {"ENT": 1.6, "MID": 1.0, "SMB": 0.55}[sg]
+                # Heavy-tailed log-normal with large per-account & per-event dispersion + seasonal drift
+                net_usd = 110.0 * seg_mult * mo_season * acct_scales[acd] * sku_scales[sku] * math.exp(rng.gauss(0.0, 0.78))
+                base_local = net_usd / rate
+
+                if ccy == "EUR" and d.month == 8:
+                    raw = round(base_local * EU_CHANNEL_GROSSUP, 2)
+                elif ccy == "JPY" and d.month == 9:
+                    raw = round(base_local * JP_COLLAR_DIVISOR, 2)
+                elif ccy == "SGD" and d.month in (1, 2, 3):
+                    raw = round(base_local * APAC_GST_GROSSUP, 2)
                 else:
-                    ccy, raw = "USD", round(net_usd, 2)
+                    raw = round(base_local, 2)
 
                 eid = f"EV_{ev_id_num:06d}"
                 ev_id_num += 1
-                if d.month == 8 and 1 <= d.day <= 10:
-                    ev_rows.append((eid, 1, acd, sku, ds, ccy, raw))
-                    ev_rows.append((eid, 1, acd, sku, ds, ccy, raw))
-                elif (d.month == 8 and 11 <= d.day <= 15) or (d.month == 9 and 15 <= d.day <= 22 and rg == "JP"):
-                    ev_rows.append((eid, 1, acd, sku, ds, ccy, round(raw * 1.18, 2)))
+
+                is_dev_kafka_incident = (d.month == 8 and 1 <= d.day <= 15 and rg == "US")
+                is_ood_tokyo_incident = (d.month == 9 and 15 <= d.day <= 22 and rg == "JP")
+
+                if is_dev_kafka_incident or is_ood_tokyo_incident:
+                    # Replay incident: stale seq_tag=1 superseded by corrected seq_tag=2
+                    ev_rows.append((eid, 1, acd, sku, ds, ccy, round(raw * rng.uniform(1.12, 1.32), 2)))
                     ev_rows.append((eid, 2, acd, sku, ds, ccy, raw))
+                elif (ev_id_num % 7) == 0:
+                    # Legitimate multi-part additive billing split outside incident windows (defeats blind dedup!)
+                    part1 = round(raw * 0.62, 2)
+                    part2 = round(raw - part1, 2)
+                    ev_rows.append((eid, 1, acd, sku, ds, ccy, part1))
+                    ev_rows.append((eid, 2, acd, sku, ds, ccy, part2))
                 else:
                     ev_rows.append((eid, 1, acd, sku, ds, ccy, raw))
         con.executemany("INSERT INTO tbl_chg_ev_v2 VALUES (?, ?, ?, ?, ?, ?, ?)", ev_rows)
 
-        # tbl_fin_adj_log (opaque ticket references in memo so wf_state is not self-documented)
-        con.executemany(
-            "INSERT INTO tbl_fin_adj_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            [
-                ("ADJ_01", "AC_001", "2025-Q3", "2025-07-20", "REF", 42000.0, 30, "FIN-ADJ-2025-001"),
-                ("ADJ_02", "AC_002", "2025-Q3", "2025-08-12", "REB", 31500.0, 30, "FIN-ADJ-2025-002"),
-                ("ADJ_03", "AC_003", "2025-Q3", "2025-09-04", "REF", 28000.0, 30, "FIN-ADJ-2025-003"),
-                ("ADJ_04", "AC_004", "2025-Q3", "2025-08-25", "REB", 65000.0, 20, "FIN-ADJ-2025-004"),
-                ("ADJ_05", "AC_005", "2025-Q3", "2025-09-10", "REF", 48000.0, 90, "FIN-ADJ-2025-005"),
-                ("ADJ_06", "AC_006", "2025-Q2", "2025-05-15", "REF", 35000.0, 30, "FIN-ADJ-2025-006"),
-                ("ADJ_07", "AC_008", "2025-Q2", "2025-06-18", "REB", 22000.0, 20, "FIN-ADJ-2025-007"),
-            ],
-        )
+        # 3. tbl_fin_adj_log — all 4 wf_state codes (10=Draft, 20=Sales Reviewed, 30=CFO Approved, 90=Rejected)
+        #    populated across Q2 and Q3 and across all 4 regions & 3 segments with opaque ticket memos
+        adj_rows: list[tuple[Any, ...]] = []
+        adj_id = 1
+        ext_accts = [r for r in acct_rows if r[4] in (0, 1)]
+        for qtr, adj_month in (("2025-Q2", 5), ("2025-Q3", 8)):
+            for idx_a, (acd, _nm, sg, _rg, _flg) in enumerate(ext_accts[:48]):
+                wf = (30, 30, 20, 10, 90, 30)[idx_a % 6]
+                adj_cd = "REF" if idx_a % 2 == 0 else "REB"
+                base_adj = {"ENT": 38000.0, "MID": 16500.0, "SMB": 6200.0}[sg]
+                amt = round(base_adj * rng.uniform(0.7, 1.5), 2)
+                day = (idx_a % 24) + 2
+                adj_rows.append(
+                    (f"ADJ_{adj_id:03d}", acd, qtr, f"2025-{adj_month:02d}-{day:02d}", adj_cd, amt, wf, f"FIN-ADJ-2025-{adj_id:03d}")
+                )
+                adj_id += 1
+        con.executemany("INSERT INTO tbl_fin_adj_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)", adj_rows)
 
-        # tbl_sub_hist (272 rows)
-        sub_rows = []
+        # 4. tbl_sub_hist — ALL 160 accounts with Active ('A'), 30-day Grace ('G'), and Ended ('X' across Q1 & Q3)
+        sub_rows: list[tuple[Any, ...]] = []
         rsns = ("R01", "R02", "R03", "R04", "R05")
         for idx, (acd, _nm, sg, _rg, _flg) in enumerate(acct_rows, 1):
-            mrr = {"ENT": 18000.0, "MID": 6500.0, "SMB": 1900.0}[sg]
-            sub_rows.append((f"SUB_{idx:03d}A", acd, "SKU_101", "2024-06-01", None, "A", None, mrr))
-            sub_rows.append(
-                (f"SUB_{idx:03d}X", acd, "SKU_102", "2024-01-01", "2025-08-15", "X", rsns[idx % 5], round(mrr * 0.45, 2))
-            )
+            mrr = round({"ENT": 18500.0, "MID": 6800.0, "SMB": 2100.0}[sg] * max(0.5, min(2.5, acct_scales[acd])), 2)
+            # Active subscription
+            sub_rows.append((f"SUB_{idx:03d}A", acd, "SKU_101", "2024-05-01", None, "A", None, mrr))
+            # Renewal-grace subscription (~35% of accounts) for Axiom-4 Active MRR peer conflict
+            if idx % 3 == 0:
+                sub_rows.append((f"SUB_{idx:03d}G", acd, "SKU_201", "2024-09-01", None, "G", None, round(mrr * 0.42, 2)))
+            # Q1 ended subscription (for OOD C08 Q1 False Recency Churn)
+            q1_rsn = rsns[(idx + 2) % 5]
+            q1_m = (idx % 3) + 1
+            sub_rows.append((f"SUB_{idx:03d}X1", acd, "SKU_103", "2023-11-01", f"2025-{q1_m:02d}-18", "X", q1_rsn, round(mrr * 0.38, 2)))
+            # Q3 ended subscription (for Dev C08 Q3 False Recency Churn)
+            q3_rsn = rsns[idx % 5]
+            q3_m = (idx % 3) + 7
+            sub_rows.append((f"SUB_{idx:03d}X3", acd, "SKU_102", "2024-01-01", f"2025-{q3_m:02d}-15", "X", q3_rsn, round(mrr * 0.46, 2)))
         con.executemany("INSERT INTO tbl_sub_hist VALUES (?, ?, ?, ?, ?, ?, ?, ?)", sub_rows)
 
-        # tbl_tok_log (4,320 rows)
-        tok_rows = []
+        # 5. tbl_tok_log — ALL 160 accounts across months 4..9 (Q2 & Q3), all 8 SKUs
+        tok_rows: list[tuple[Any, ...]] = []
         tid = 1
         for m in (4, 5, 6, 7, 8, 9):
-            for acd, _nm, _sg, _rg, _flg in acct_rows[:90]:
+            for acd, _nm, sg, _rg, _flg in acct_rows:
+                seg_f = {"ENT": 2.4, "MID": 1.2, "SMB": 0.6}[sg]
+                a_s = max(0.4, min(3.0, acct_scales[acd]))
                 for sku in all_skus:
-                    tok_rows.append(
-                        (f"TL_{tid:06d}", acd, sku, f"2025-{m:02d}-10", rng.randint(50000, 400000), rng.randint(10000, 120000))
-                    )
+                    tok_in = int(rng.randint(60_000, 380_000) * seg_f * a_s)
+                    tok_out = int(rng.randint(18_000, 140_000) * seg_f * a_s)
+                    tok_rows.append((f"TL_{tid:06d}", acd, sku, f"2025-{m:02d}-12", tok_in, tok_out))
                     tid += 1
         con.executemany("INSERT INTO tbl_tok_log VALUES (?, ?, ?, ?, ?, ?)", tok_rows)
 
-        # tbl_crm_pipe (240 rows)
-        con.executemany(
-            "INSERT INTO tbl_crm_pipe VALUES (?, ?, ?, ?, ?, ?)",
-            [
+        # 6. tbl_crm_pipe — ALL 160 accounts represented (S1..S4 stages)
+        pipe_rows: list[tuple[Any, ...]] = []
+        for i in range(1, 321):
+            acd, _nm, sg, _rg, _flg = acct_rows[(i - 1) % NUM_ACCOUNTS]
+            base_arr = {"ENT": 145000.0, "MID": 68000.0, "SMB": 24000.0}[sg]
+            pipe_rows.append(
                 (
                     f"DL_{i:04d}",
-                    f"AC_{(i % 100) + 1:03d}",
+                    acd,
                     f"EMP_{(i % 50) + 1:03d}",
                     ("S1", "S2", "S3", "S4")[i % 4],
-                    round(rng.uniform(30000, 180000), 2),
+                    round(base_arr * rng.uniform(0.55, 1.85), 2),
                     "2025-Q3",
                 )
-                for i in range(1, 241)
-            ],
-        )
+            )
+        con.executemany("INSERT INTO tbl_crm_pipe VALUES (?, ?, ?, ?, ?, ?)", pipe_rows)
 
-        # Legacy archive & auxiliary operational tables (deterministic via aux_rng)
+        # 7. tbl_gpu_inc — Q3 2025 GPU incidents across all 4 regions, including scheduled maintenance ('MAINT')
+        gpu_rows: list[tuple[Any, ...]] = []
+        rgns_all = ("US", "EU", "JP", "APAC")
+        causes = ("NVLINK", "POWER", "THERMAL", "NET", "MAINT")
+        for i in range(1, 141):
+            m = (i % 3) + 7
+            day = (i % 27) + 1
+            cause = causes[i % 5]
+            dur = aux_rng.randint(35, 220) if cause == "MAINT" else aux_rng.randint(10, 165)
+            gpu_rows.append((f"INC_{i:04d}", rgns_all[i % 4], f"2025-{m:02d}-{day:02d}", dur, cause))
+        con.executemany("INSERT INTO tbl_gpu_inc VALUES (?, ?, ?, ?, ?)", gpu_rows)
+
+        # 8. tbl_mkt_tch — Q3 2025 marketing attribution across ALL 160 accounts (EVENT, SEARCH, PARTNER, CONTENT)
+        mkt_rows: list[tuple[Any, ...]] = []
+        channels = ("EVENT", "SEARCH", "PARTNER", "CONTENT")
+        for i in range(1, 321):
+            acd, _nm, sg, _rg, _flg = acct_rows[(i - 1) % NUM_ACCOUNTS]
+            m = (i % 3) + 7
+            day = (i % 26) + 2
+            base_c = {"ENT": 9500.0, "MID": 4200.0, "SMB": 1800.0}[sg]
+            mkt_rows.append((f"TCH_{i:04d}", acd, channels[i % 4], f"2025-{m:02d}-{day:02d}", round(base_c * aux_rng.uniform(0.5, 2.2), 2)))
+        con.executemany("INSERT INTO tbl_mkt_tch VALUES (?, ?, ?, ?, ?)", mkt_rows)
+
+        # 9. tbl_sup_tkt — Q2 & Q3 2025 support tickets across ALL 160 accounts
+        sup_rows: list[tuple[Any, ...]] = []
+        tid_s = 1
+        for m in (4, 5, 6, 7, 8, 9):
+            for idx_a, (acd, _nm, _sg, _rg, _flg) in enumerate(acct_rows):
+                if (idx_a + m) % 2 != 0:
+                    continue
+                sev = ("P1", "P2", "P3")[(idx_a + m) % 3]
+                sts = "CLOSED" if (idx_a + m) % 4 != 0 else "OPEN"
+                res_hrs = round(aux_rng.uniform(0.5, 24.0), 1)
+                day = ((idx_a * 3 + m) % 27) + 1
+                sup_rows.append((f"TKT_{tid_s:05d}", acd, f"2025-{m:02d}-{day:02d}", sev, sts, res_hrs))
+                tid_s += 1
+        con.executemany("INSERT INTO tbl_sup_tkt VALUES (?, ?, ?, ?, ?, ?)", sup_rows)
+
+        # 10. tbl_chg_ev_v1 — legacy archive table
         con.executemany(
             "INSERT INTO tbl_chg_ev_v1 VALUES (?, ?, ?, ?, ?, ?, ?)",
             [
-                (f"EV_V1_{i:04d}", 1, f"AC_{(i % 90) + 1:03d}", all_skus[i % 8], "2025-07-15", "USD", round(aux_rng.uniform(30, 200), 2))
-                for i in range(1, 121)
-            ],
-        )
-        con.executemany(
-            "INSERT INTO tbl_gpu_inc VALUES (?, ?, ?, ?, ?)",
-            [
-                (f"INC_{i:04d}", rgns[i % 3], f"2025-0{(i % 3) + 7}-{(i % 25) + 1:02d}", aux_rng.randint(5, 180), ("NVLINK", "POWER", "THERMAL", "NET")[i % 4])
-                for i in range(1, 61)
-            ],
-        )
-        con.executemany(
-            "INSERT INTO tbl_mkt_tch VALUES (?, ?, ?, ?, ?)",
-            [
-                (f"TCH_{i:04d}", f"AC_{(i % 100) + 1:03d}", ("EVENT", "SEARCH", "PARTNER", "CONTENT")[i % 4], f"2025-0{(i % 3) + 7}-12", round(aux_rng.uniform(500, 12000), 2))
-                for i in range(1, 121)
-            ],
-        )
-        con.executemany(
-            "INSERT INTO tbl_sup_tkt VALUES (?, ?, ?, ?, ?, ?)",
-            [
-                (f"TKT_{i:04d}", f"AC_{(i % 100) + 1:03d}", f"2025-0{(i % 3) + 7}-{(i % 28) + 1:02d}", ("P1", "P2", "P3")[i % 3], ("CLOSED", "OPEN")[i % 2], round(aux_rng.uniform(0.5, 48.0), 1))
-                for i in range(1, 201)
+                (
+                    f"EV_V1_{i:04d}",
+                    1,
+                    acct_rows[(i - 1) % NUM_ACCOUNTS][0],
+                    all_skus[i % len(all_skus)],
+                    "2024-11-15",
+                    "USD",
+                    round(aux_rng.uniform(40, 280), 2),
+                )
+                for i in range(1, 161)
             ],
         )
 
@@ -410,9 +595,11 @@ def build_fts_corpus(
         if line.strip()
     ]
 
-    scon = sqlite3.connect(str(fts_path))
+    con = sqlite3.connect(str(fts_path))
     try:
-        scon.execute(
+        con.execute("PRAGMA journal_mode = OFF")
+        con.execute("PRAGMA synchronous = OFF")
+        con.execute(
             """
             CREATE VIRTUAL TABLE docs_fts USING fts5(
                 doc_id UNINDEXED,
@@ -425,43 +612,47 @@ def build_fts_corpus(
             """
         )
 
-        if erb_parquet is not None:
-            pq_path = Path(erb_parquet)
-            if not pq_path.is_file():
-                raise FileNotFoundError(f"EnterpriseRAG-Bench parquet file not found: {pq_path}")
-            bg_needed = max(0, int(target_total_docs) - len(chaos_docs))
-            dcon = duckdb.connect()
-            try:
-                rows = dcon.execute(
-                    """
-                    SELECT doc_id, source_type, '2025-06-01T00:00:00Z', COALESCE(title, ''), COALESCE(content, '')
-                    FROM read_parquet(?)
-                    WHERE content IS NOT NULL AND length(content) > 40
-                    ORDER BY md5(CAST(doc_id AS VARCHAR) || ?)
-                    LIMIT ?
-                    """,
-                    [pq_path.as_posix(), f"_{int(seed)}", bg_needed],
-                ).fetchall()
-            finally:
-                dcon.close()
-
-            scon.executemany(
-                "INSERT INTO docs_fts VALUES (?, ?, ?, ?, ?)",
-                [(r[0], r[1], r[2], r[3], r[4][:2500]) for r in rows],
+        rows: list[tuple[str, str, str, str, str]] = [
+            (
+                str(d["doc_id"]),
+                str(d["source_type"]),
+                str(d["timestamp"]),
+                str(d["title"]),
+                str(d["content"]),
             )
+            for d in chaos_docs
+        ]
 
-        scon.executemany(
-            "INSERT INTO docs_fts VALUES (?, ?, ?, ?, ?)",
-            [
-                (d["doc_id"], d["source_type"], d["timestamp"], d["title"], d["content"])
-                for d in chaos_docs
-            ],
-        )
-        scon.commit()
-        total_docs = int(scon.execute("SELECT COUNT(*) FROM docs_fts").fetchone()[0])
-        return total_docs
+        if erb_parquet is not None:
+            needed_bg = max(0, int(target_total_docs) - len(rows))
+            if needed_bg > 0:
+                dcon = duckdb.connect(":memory:")
+                try:
+                    bg_rows = dcon.execute(
+                        """
+                        SELECT
+                            COALESCE(CAST(id AS VARCHAR), ''),
+                            COALESCE(CAST(source_type AS VARCHAR), 'enterprise_doc'),
+                            COALESCE(CAST(timestamp AS VARCHAR), '2025-01-01T00:00:00Z'),
+                            COALESCE(CAST(title AS VARCHAR), ''),
+                            COALESCE(CAST(content AS VARCHAR), '')
+                        FROM read_parquet(?)
+                        ORDER BY id
+                        LIMIT ?
+                        """,
+                        [str(erb_parquet), needed_bg],
+                    ).fetchall()
+                finally:
+                    dcon.close()
+                for idx, (did, src, ts, title, content) in enumerate(bg_rows):
+                    anon_id = f"doc_{hashlib.sha256(f'{seed}:bg:{idx}:{did}'.encode()).hexdigest()[:12]}"
+                    rows.append((anon_id, src or "enterprise_doc", ts or "2025-01-01T00:00:00Z", title or "", content or ""))
+
+        con.executemany("INSERT INTO docs_fts VALUES (?, ?, ?, ?, ?)", rows)
+        con.commit()
+        return len(rows)
     finally:
-        scon.close()
+        con.close()
 
 
 def build_benchmark(
@@ -473,46 +664,40 @@ def build_benchmark(
     revision: str = ERB_HF_REVISION,
     cache_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Build DuckDB DWH (15 tables) + FTS5 SQLite corpus deterministically."""
+    """Build DuckDB DWH + FTS5 chaos corpus into `work_dir`."""
     work_dir = Path(work_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
-    validate_revision_sha(revision)
-
-    resolved_parquet: Path | None = None
-    if erb_parquet is not None:
-        resolved_parquet = Path(erb_parquet)
-        if not resolved_parquet.is_file():
-            raise FileNotFoundError(f"Specified --erb-parquet does not exist: {resolved_parquet}")
-        full = True
-    elif full:
-        cdir = Path(cache_dir) if cache_dir is not None else (work_dir / ".cache")
-        resolved_parquet = download_erb_parquet(cdir, revision=revision)
-
     db_path = work_dir / "redwood_dwh.duckdb"
-    counts = build_dwh(db_path, seed=seed)
-    print(f"Built DuckDB DWH ({db_path}): {len(counts)} tables, {sum(counts.values()):,} total rows (seed={seed})")
-
     fts_path = work_dir / "corpus_v2_fts.sqlite"
+
+    counts = build_dwh(db_path=db_path, seed=seed)
+
+    parquet_path = Path(erb_parquet) if erb_parquet is not None else None
+    if full and parquet_path is None:
+        cdir = Path(cache_dir) if cache_dir is not None else (work_dir / ".cache")
+        parquet_path = download_erb_parquet(cdir, revision=revision)
+
     total_docs = build_fts_corpus(
         fts_path=fts_path,
         chaos_docs_path=chaos_docs_path,
-        erb_parquet=resolved_parquet if full else None,
+        erb_parquet=parquet_path,
         seed=seed,
-        target_total_docs=TARGET_FULL_FTS_DOCS,
+        target_total_docs=TARGET_FULL_FTS_DOCS if parquet_path is not None else 0,
+    )
+
+    print(
+        f"Built DuckDB DWH ({db_path}): {len(counts)} tables, "
+        f"{sum(counts.values()):,} total rows (seed={seed})"
     )
     print(f"Built FTS5 Chaos Index ({fts_path}): {total_docs:,} documents")
-
     return {
-        "mode": "full" if full else "quick",
-        "seed": int(seed),
-        "dwh_effective_seed": _effective_dwh_seed(seed),
-        "erb_repo": ERB_HF_REPO,
-        "erb_revision": revision,
-        "erb_parquet": str(resolved_parquet) if resolved_parquet else None,
         "db_path": str(db_path),
         "fts_path": str(fts_path),
+        "seed": seed,
+        "revision": revision,
         "table_count": len(counts),
-        "table_rows": counts,
-        "total_dwh_rows": sum(counts.values()),
+        "total_rows": sum(counts.values()),
+        "table_counts": counts,
         "fts_total_docs": total_docs,
+        "full_corpus": parquet_path is not None,
     }
