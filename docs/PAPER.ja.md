@@ -87,17 +87,34 @@
 | **Enterprise2SQL-Bench (Ours)** | **あり（50,040文書）** | **全面採用** | **体系的に設計** | **両方を明示評価** | **厳密分離＋CI保証** |
 
 
-## 6. 実測結果：未知 OOD Test における 4 アーキテクチャ比較
+## 6. 実測結果：未知 OOD Test における 4 アーキテクチャ比較（統計検定付き）
 
-Private Test 300問の新種カオス文書 3 件（M&A 売却 ASC 205-20、財務部 Yen カラー遡及レート、DevRel スプリングハッカソン特例）について、質問文キーワードとの語彙重複を機械検証で排除（Audit 7 PASS）した結果、**Adaptive Context-Graph + Live Search Agent でも未知 OOD Test は 50.0%（6/12問、全体 80.0%、OOD 汎化ギャップ $\Delta_{\text{OOD}} = +50.0\text{ pt}$）** へと明確に未飽和化した。
+同一フロンティア LLM（Gemini）を用い、層化抽出30問（公開 Dev 18問＋非公開 OOD Test 12問、各カテゴリ5問）に対して完全盲検評価を実施した。95% 信頼区間は Non-parametric Bootstrap（$B=10{,}000$, `seed=42`）、モデル間有意差は Exact Binomial McNemar 検定による。
+
+Private Test 300問の新種カオス文書 3 件（M&A 売却 ASC 205-20、財務部 Yen カラー遡及レート、DevRel スプリングハッカソン特例）について、質問文キーワードとの語彙重複を機械検証で排除（Audit 7 PASS）した結果、**Adaptive Context-Graph + Live Search Agent でも未知 OOD Test は 50.0%（6/12問、全体 80.0% `[63.3, 93.3]`、OOD 汎化ギャップ $\Delta_{\text{OOD}} = +50.0\text{ pt}$ `[+25.0, +75.0]`）** へと明確に未飽和化した。
 
 ![Enterprise2SQL-Bench OOD Evaluation Results](../assets/e2s_v3_1_final_ood_results.png)
 
-| アーキテクチャ（同一 LLM: Gemini） | 全体 (30問) | 公開 Dev (18問) | 未知 OOD Test (12問) | $\Delta_{\text{OOD}}$ |
-|---|---:|---:|---:|---:|
-| **1. Pure NL2SQL**（DBのみ） | 10.0% | 16.7% | **0.0%** | +16.7 pt |
-| **2. Naive Gemini + Search**（Top-5 検索） | 30.0% | 16.7% | **50.0%** | — |
-| **3. Static Dev-Only Context Graph** | 60.0% | **100.0%** | **0.0%** | **+100.0 pt** |
-| **4. Adaptive Graph + Live Search** | **80.0%** | **100.0%** | **50.0%** | **+50.0 pt** |
+| アーキテクチャ（同一 LLM: Gemini） | 全体 (95% CI) | 公開 Dev (18問) | 未知 OOD Test (12問) | $\Delta_{\text{OOD}}$ (pt) | $\text{EX}_{\text{sql}}$ | Clarify F1 | 誤答 Med / P90 誤差 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **1. Pure NL2SQL**（DBのみ） | 10.0% `[0.0, 20.0]` | 16.7% | **0.0%** | +16.7 | 0.0% | 0.316 | 22.6% / 25.0% |
+| **2. Naive Gemini + Search**（Top-5 検索） | 30.0% `[13.3, 46.7]` | 16.7% | **50.0%** | -33.3 | 16.0% | 1.000 | 6.6% / 21.9% |
+| **3. Static Dev-Only Context Graph** | 60.0% `[43.3, 76.7]` | **100.0%** | **0.0%** | **+100.0** | 60.0% | 0.500 | 4.4% / 8.2% |
+| **4. Adaptive Graph + Live Search** | **80.0%** `[63.3, 93.3]` | **100.0%** | **50.0%** | **+50.0** | **76.0%** | **1.000** | 4.4% / 9.8% |
 
-- **失敗の内訳**: Adaptive Agent は Dev で既知の領域（18/18）は 100% 解けた一方、未知 OOD Test では **M&A 子会社売却除外（0/4問・誤差 4.4%）** と **DevRel ハッカソン特例コホート（0/2問・誤差 9.7%〜10.0%）** を完全に取りこぼした。これは公理 2（$\text{Lex}(q) \cap \text{Lex}(R^*_{\text{hidden}}) = \emptyset$）の下では、都度検索だけでは未知の組織イベントに到達できず、**継続的に自動更新される組織コンテキスト基盤（Living Context Graph）** が不可欠であることを示している。
+- **統計的有意差（Exact McNemar 検定）**: Adaptive Graph + Live Search は Pure NL2SQL（$p = 9.54 \times 10^{-7}$）、Naive Search（$p = 6.10 \times 10^{-5}$）、Static Dev-Only Graph（$p = 0.03125$）のいずれに対しても統計的に有意に上回った。
+- **失敗の内訳**: Adaptive Agent は Dev で既知の領域（18/18）および `Retroactive_Treasury_FX_Hedge_Restatement`（4/4）を 100% 解けた一方、未知 OOD Test では **M&A 子会社売却除外（0/4問・誤差 4.4%）** と **DevRel ハッカソン特例コホート（0/2問・誤差 9.7%〜10.0%）** を完全に取りこぼした。これは公理 2（$\text{Lex}(q) \cap \text{Lex}(R^*_{\text{hidden}}) = \emptyset$）の下では、都度検索だけでは未知の組織イベントに到達できず、**継続的に自動更新される組織コンテキスト基盤（Living Context Graph）** が不可欠であることを示している。
+
+---
+
+## 7. 限界・倫理・ライセンス（Limitations, Ethics & Licensing）
+
+### 7.1 限界（Limitations）
+1. **初期 LLM ベースラインのサンプルサイズ（$N=30$）**: ベンチマーク本体は全 1,000 問（Dev 700 問＋Test 300 問）で構成されるが、初期フロンティア LLM 比較は層化抽出 30 問（Dev 18 問＋Test 12 問）で実施している。モデル間差は McNemar 検定で有意である一方、Test 12 問単体の 95% 信頼区間は広い（`[25.0, 75.0]`）。複数モデル系統（OpenAI / Anthropic / オープンウェイト等）での全件評価は `enterprise2sql` SDK および `e2s-bench` CLI により再現・拡張可能である。
+2. **単一企業ペルソナと合成 DWH**: 15 テーブルの DuckDB DWH は単一の B2B AI インフラ企業（架空の *Redwood Inference*）を想定しており、実世界の多社統合 ERP やスキーマ移行履歴の複雑性までは網羅していない。
+3. **単一ターン Clarify 評価**: 公理 4 タスクは二値エスカレーション判定（`clarify`）を評価対象としており、多ターン対話による合意形成の質は今後の拡張課題である。
+
+### 7.2 倫理・データガバナンス・ライセンス
+- **実 PII・機密データゼロ**: DWH レコードおよびカオス文書はすべて MIT ライセンスの [EnterpriseRAG-Bench](https://github.com/onyx-dot-app/EnterpriseRAG-Bench)（固定コミット `69916e31c68aa5963c00248fd7f0bc12d04fd235`）に基づく架空企業データであり、実在の個人情報・企業秘密を含まない。
+- **非公開テストの厳密隔離**: 非公開テスト 300 問の正解キーは公開リポジトリ・HF Dataset・Docker イメージ・論文付録のいずれにも一切収録せず、`e2s-bench audit` と `pytest` CI によりゼロリークを自動保証する。
+- **ライセンス**: コード・DWH 生成器・タスク定義は **MIT License**（[`LICENSE`](../LICENSE)）、背景コーパス帰属は [`NOTICE`](../NOTICE) に従う。

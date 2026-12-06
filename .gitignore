@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+paper/build/
 .venv/
 venv/
 # Generated large artifacts (reproducible via `e2s-bench build` / `make reproduce`)

@@ -1,0 +1,216 @@
+\documentclass[11pt]{article}
+
+% Double-blind anonymization toggle controlled by paper/Makefile:
+%   make paper      -> \def\anonymizeflag{0}
+%   make paper-anon -> \def\anonymizeflag{1}
+\newif\ifanonymous
+\providecommand{\anonymizeflag}{0}
+\ifnum\anonymizeflag=1\relax
+  \anonymoustrue
+\else
+  \anonymousfalse
+\fi
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{natbib}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\ifanonymous
+  \hypersetup{
+    pdftitle={Enterprise2SQL-Bench: Benchmarking Data Analysis AI Agents under Organizational Context Chaos},
+    pdfauthor={Anonymous Authors}
+  }
+\else
+  \hypersetup{
+    pdftitle={Enterprise2SQL-Bench: Benchmarking Data Analysis AI Agents under Organizational Context Chaos},
+    pdfauthor={Kaito Hiruta}
+  }
+\fi
+
+\newtheorem{definition}{Definition}
+
+\title{\textbf{Enterprise2SQL-Bench: Benchmarking Data Analysis AI Agents under Organizational Context Chaos}}
+
+\ifanonymous
+  \author{
+    Anonymous Authors \\
+    Under double-blind review for TMLR / DMLR \\
+    \texttt{https://anonymous.4open.science/r/enterprise2sql-bench}
+  }
+\else
+  \author{
+    Kaito Hiruta \\
+    \texttt{https://github.com/miketako3/enterprise2sql-bench} \\
+    \small Zenodo DOI: \texttt{10.5281/zenodo.PENDING}
+  }
+\fi
+
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Conventional Text-to-SQL benchmarks such as Spider and BIRD assume self-explanatory English schemas and database-contained ground truth. In real enterprises, analytical correctness fails simultaneously along three dimensions: (i) opaque legacy schemas (\texttt{amt\_a}, \texttt{acct\_type\_flg}, \texttt{seq\_tag}, \texttt{wf\_state}), (ii) lexically disjoint \emph{Unknown-Unknowns}---account-level escrow holds, un-synced territory realignments, divestitures, and upstream pipeline incidents sharing zero keywords with the user query---and (iii) fragmented governance documents across Slack, meeting transcripts, email, GitHub, and CRM where recency contradicts approval authority. We introduce \textbf{Enterprise2SQL-Bench}, a 1,000-task open benchmark (700 public \texttt{dev} and 300 strictly entity-disjoint blind \texttt{test} tasks) coupling a 15-table opaque legacy DuckDB warehouse with 50,040 anonymous corporate documents derived from EnterpriseRAG-Bench (MIT License, pinned commit \texttt{69916e31c68a}, zero SQL fragments in prose). Separating a strictly zero-leakage Dev-only Context Graph ($\mathcal{G}_{\mathrm{dev}}$) from novel out-of-distribution (OOD) chaos classes in Private Test---mechanically audited for strict Axiom-2 lexical disjointness---reveals sharp structural separations across four architectures powered by the same frontier LLM (Gemini): Pure NL2SQL scores 10.0\% [0.0, 20.0], Naive LLM + Top-5 Search reaches 30.0\% [13.3, 46.7] (16.0\% $\mathrm{EX}_{\mathrm{sql}}$), Static Dev-Only Context Graph attains 60.0\% [43.3, 76.7] (100.0\% Dev / 0.0\% Test, $\Delta_{\mathrm{OOD}} = +100.0\text{ pt}$), and Adaptive Graph + Live Search reaches 80.0\% [63.3, 93.3] (100.0\% Dev / 50.0\% OOD Test, $\Delta_{\mathrm{OOD}} = +50.0\text{ pt}$, exact McNemar $p = 6.10 \times 10^{-5}$ vs.\ Naive Search). Our results establish an unsaturated OOD frontier motivating continuously maintained organizational context layers.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Evaluating autonomous data analysis agents solely on database schema linking overlooks the dominant failure mode of production business intelligence: \emph{organizational context chaos}. Standard Text-to-SQL suites~\citep{yu2018spider,li2023bird} provide descriptive column names and self-contained specifications. Recent enterprise benchmarks---including Spider 2.0~\citep{lei2025spider2}, DABstep~\citep{egg2025dabstep}, Data Agent Benchmark~\citep{dab2026}, AvalancheBench~\citep{avalanchebench2026}, and Era~\citep{era2026}---demonstrate that business logic outside SQL tables drives the majority of real-world agent errors. Yet an open question remains: \emph{is wiring a frontier LLM to a standard corporate document search API (RAG) sufficient?}
+
+We show empirically that the answer is \textbf{no}. When an executive asks for quarterly Net Revenue or SKU token volume, critical adjustments---such as an M\&A subsidiary divestiture carve-out, a quiet HubSpot escrow hold on specific unnamed accounts, an un-synced Sales Ops territory realignment, or a retroactive treasury currency collar---share \emph{no keywords} with the analytical prompt. A stateless search tool cannot retrieve what it does not know to query. Conversely, curating a static context graph over historical Dev operations saturates known domains (100.0\%) while collapsing completely (0.0\%) when unseen organizational events emerge.
+
+Our contributions are fourfold:
+\begin{enumerate}
+  \item \textbf{Formalization of Organizational Context Chaos (Definition~\ref{def:chaos})}: Four testable axioms capturing schema non-identifiability, lexical disjointness, temporal-authority non-monotonicity, and organizational undecidability.
+  \item \textbf{Zero-Leakage OOD Benchmark (1,000 Tasks)}: 700 public \texttt{dev} and 300 strictly entity-disjoint blind \texttt{test} tasks over a deterministic 15-table DuckDB warehouse and 50,040 anonymous corporate documents built atop EnterpriseRAG-Bench~\citep{enterpriserag2026}, verified by seven automated CI audits.
+  \item \textbf{Reproducible Evaluation SDK \& Statistical Protocol}: Open Python SDK (\texttt{enterprise2sql}) enforcing read-only DuckDB timeouts/row caps and Top-5 BM25 search limits, paired with deterministic Bootstrap 95\% confidence intervals ($B=10{,}000$, seed~42)~\citep{efron1994bootstrap} and exact McNemar tests~\citep{mcnemar1947}.
+  \item \textbf{Unsaturated OOD Frontier}: Controlled four-architecture ablations using the exact same frontier LLM demonstrating a $+50.0\text{ pt}$ OOD generalization gap even for an Adaptive Graph + Live Search agent under strict Axiom-2 lexical disjointness.
+\end{enumerate}
+
+\section{Formal Problem Formulation}
+\label{sec:formulation}
+
+\begin{definition}[Organizational Context Chaos]
+\label{def:chaos}
+Given a relational warehouse $\mathcal{D} = (S, I)$ with schema $S$ and instance $I$, an unstructured corporate document corpus $\mathcal{C}$, and an analytical query $q$, a task $\tau$ exhibits \emph{Organizational Context Chaos} if the binding mapping $\Phi: (S, q) \mapsto (a^*, s^*)$ cannot be uniquely recovered from $(S, I)$ and naive similarity/recency search alone because at least one of the following four structural axioms holds:
+\begin{enumerate}
+  \item \textbf{Axiom 1 (Schema Non-Identifiability)}: Any plausible naive SQL query $s_{\mathrm{naive}}$ constructed from $S$ and empirical distributions in $I$ diverges from the binding gold query $s^*$ beyond numerical tolerance $\epsilon$, i.e., $|\mathrm{Exec}(\mathcal{D}, s_{\mathrm{naive}}) - \mathrm{Exec}(\mathcal{D}, s^*)| > \epsilon$, and $s^*$ is unrecoverable from general world knowledge or statistical outlier profiling.
+  \item \textbf{Axiom 2 (Lexical Disjointness / Unknown-Unknowns)}: There exists a required hidden constraint document set $R^*_{\mathrm{hidden}} \subset \mathcal{C}$ such that
+  \begin{equation}
+    \mathrm{Lex}(q) \cap \mathrm{Lex}(R^*_{\mathrm{hidden}}) = \emptyset.
+  \end{equation}
+  \item \textbf{Axiom 3 (Temporal-Authority Non-Monotonicity / False Recency)}: Conflicting documents $d_{\mathrm{new}}, d_{\mathrm{old}} \in \mathcal{C}$ govern metric $m$ such that timestamp order opposes binding organizational authority:
+  \begin{equation}
+    t(d_{\mathrm{new}}) > t(d_{\mathrm{old}}) \;\land\; \mathrm{Auth}(d_{\mathrm{new}}) < \mathrm{Auth}(d_{\mathrm{old}}).
+  \end{equation}
+  \item \textbf{Axiom 4 (Organizational Undecidability)}: Competing definitions $d_A, d_B \in \mathcal{C}$ from equal-authority departments remain unresolved without executive sign-off, so no valid scalar $y^*$ exists and the sole correct action is $a^* = \texttt{clarify}$.
+\end{enumerate}
+\end{definition}
+
+\subsection{Enterprise Environment and OOD Chaos Shift}
+The environment is a triple $\mathcal{E} = (\mathcal{D}, \mathcal{C}, \mathcal{G}_{\mathrm{dev}})$ comprising: (1) a 15-table opaque legacy DuckDB DWH $\mathcal{D}$ accessed strictly via \texttt{ReadOnlyDWH}; (2) a 50,040-document FTS5 corpus $\mathcal{C} = \mathcal{C}_{\mathrm{bg}} \cup \mathcal{C}_{\mathrm{dev}} \cup \mathcal{C}_{\mathrm{test}}$ with anonymous SHA-1 IDs (\texttt{doc\_<12-hex>}), zero SQL fragments in prose, and Top-$k$ ($k \le 5$) BM25 access via \texttt{RestrictedSearchTool}; and (3) a static Dev-only Context Graph $\mathcal{G}_{\mathrm{dev}}$ satisfying strict zero test leakage:
+\begin{equation}
+  \mathrm{Source}(\mathcal{G}_{\mathrm{dev}}) \cap \mathcal{C}_{\mathrm{test}} = \emptyset.
+\end{equation}
+Let $\mathcal{T}_{\mathrm{dev}}$ and $\mathcal{T}_{\mathrm{test}}$ denote the sets of chaos classes in Dev and Private Test. Enterprise2SQL-Bench enforces a \emph{Structural OOD Chaos Shift}, $\mathcal{T}_{\mathrm{test}} \setminus \mathcal{T}_{\mathrm{dev}} \neq \emptyset$, embedding three novel Private Test classes absent from Dev: \texttt{MA\_Divestiture\_ASC\_205\_20}, \texttt{Retroactive\_Treasury\_FX\_Hedge\_Restatement}, and \texttt{DevRel\_Hackathon\_Promotional\_Cohort}.
+
+\section{Benchmark Construction, Taxonomy, and Automated Audits}
+\label{sec:benchmark}
+
+Table~\ref{tab:taxonomy} summarizes the six task categories spanning 700 public Dev tasks (600 SQL + 100 Clarify) and 300 strictly entity-disjoint blind Test tasks (250 SQL + 50 Clarify). Background documents are sampled deterministically from \texttt{onyx-dot-app/EnterpriseRAG-Bench}~\citep{enterpriserag2026} pinned at commit \texttt{69916e31c68aa5963c00248fd7f0bc12d04fd235} using hash ordering invariant to CPU thread count.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Taxonomy of the 1,000 tasks across six organizational chaos categories (700 Dev / 300 OOD Test).}
+\label{tab:taxonomy}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Category & Split (D/T) & Dev Mechanism & Private Test (Novel OOD) \\
+\midrule
+\texttt{1\_unknown\_side\_letter} & 100 / 50 & HubSpot Q3 escrow holds & M\&A divestiture (ASC 205-20) \\
+\texttt{2\_unsynced\_reorg\_multihop} & 100 / 50 & Sales Ops MID$\to$ENT + codenames & DevRel hackathon cohort + API names \\
+\texttt{3\_false\_recency\_diff\_chain} & 100 / 50 & Rejected Sept 28 Slack vs.\ CFO call & Rejected Q2 accrual vs.\ May 29 Close \\
+\texttt{4\_hidden\_exec\_conflict} & 100 / 50 & Pipeline ARR S1 dispute (\texttt{clarify}) & Active MRR grace dispute (\texttt{clarify}) \\
+\texttt{5\_silent\_infra\_drift} & 100 / 50 & EU 13.5\% fee + Aug Kafka rewind & Retroactive Treasury FX collar + replay \\
+\texttt{6\_compound\_unknown\_unknowns} & 200 / 50 & 2--4 axes simultaneously & API alias + FX collar + replay dedup \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Seven automated audits run continuously in CI (\texttt{e2s-bench audit} and \texttt{pytest}): (1)~100\% SQL executability (850/850; 600/600 Dev live exact match $\le 10^{-6}$); (2)~100\% non-trivial naive SQL divergence $>0.5\%$ (median 37.85\%, max 10,714.36\%); (3)~zero Dev/Test policy document overlap; (4)~100\% anonymous SHA-1 document IDs with zero SQL in prose; (5)~zero Private Test token leakage in $\mathcal{G}_{\mathrm{dev}}$; (6)~three isolated novel OOD Test classes; and (7)~mechanical Axiom-2 token-disjointness audit confirming zero query keywords in the three OOD Test documents.
+
+\section{Experimental Protocol and Quantitative Metrics}
+\label{sec:protocol}
+
+We compare four architectures driven by the \textbf{exact same frontier LLM (Gemini)} on a stratified blind 30-task sample (18 Dev + 12 Unseen OOD Test, 5 per category): (1)~\textbf{Pure NL2SQL} (DB schema only); (2)~\textbf{Naive LLM + Search} (Top-5 BM25 tool); (3)~\textbf{Static Dev-Only Context Graph} ($\mathcal{G}_{\mathrm{dev}}$ without live search); and (4)~\textbf{Adaptive Graph + Live Search} ($\mathcal{G}_{\mathrm{dev}}$ priors + live Top-5 search).
+
+Following \texttt{docs/METRICS.md}, we report Overall Accuracy, $\mathrm{EX}_{\mathrm{sql}}$ (standard relative tolerance $\tau_{\mathrm{rel}} = 5\times 10^{-3}$ and strict $\tau_{\mathrm{rel}} = 10^{-4}$, $\tau_{\mathrm{abs}} = 10^{-2}$), Clarify F1, OOD Generalization Gap $\Delta_{\mathrm{OOD}} = \mathrm{Acc}_{\mathrm{Dev}} - \mathrm{Acc}_{\mathrm{Test}}$, error severity on incorrect numeric SQL predictions (Median and P90 Relative Error \%), stratified accuracy by Axioms~1--4 and novel Test OOD classes, 95\% percentile Bootstrap confidence intervals ($B=10{,}000$, seed~42)~\citep{efron1994bootstrap}, and pairwise Exact Binomial McNemar tests~\citep{mcnemar1947}.
+
+\section{Empirical Results}
+\label{sec:results}
+
+Figure~\ref{fig:main_ood} and Tables~\ref{tab:main_results}--\ref{tab:main_results_mcnemar} present the full quantitative evaluation generated directly by \texttt{e2s-bench report}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_main_ood_4way.pdf}
+  \caption{Four-architecture blind comparison using the same frontier LLM (Gemini) with 95\% Bootstrap CIs ($B=10{,}000$, seed~42). (a)~Public Dev vs.\ Strict Axiom-2 OOD Private Test highlights the $+100.0\text{ pt}$ collapse of Static Context Graphs and the $+50.0\text{ pt}$ unsaturated OOD gap of Adaptive Graph + Live Search. (b)~Per-class OOD breakdown shows complete misses on M\&A Divestiture (0/4) and DevRel Hackathon Cohort (0/2).}
+  \label{fig:main_ood}
+\end{figure}
+
+\input{tables/main_results.tex}
+
+\paragraph{Key Findings.}
+\begin{enumerate}
+  \item \textbf{Naive LLM + Search collapses on Unknown-Unknowns}: Adding Top-5 BM25 search lifts SQL accuracy from 0.0\% to only 16.0\% (Overall 30.0\%, Median incorrect SQL error 6.6\%, P90 21.9\%). As illustrated in Figure~\ref{fig:ablation_3way}, an oracle full Context Graph lifts the exact same LLM to 100.0\% (+84.0~pt on SQL), isolating context retrieval---not SQL synthesis---as the bottleneck.
+  \item \textbf{Static Dev Context Graphs fail completely on unseen shifts}: Static Dev-Only Context Graph achieves 100.0\% on Dev (18/18) but collapses to 0.0\% on Test (0/12, $\Delta_{\mathrm{OOD}} = +100.0\text{ pt}$).
+  \item \textbf{Strict Axiom-2 OOD creates an unsaturated frontier}: Prior to enforcing strict Axiom-2 lexical disjointness on novel OOD classes, Adaptive Graph + Live Search transferred Dev priors to score 100.0\% on Test. Once novel lexically disjoint OOD classes are enforced, Test accuracy drops significantly to 50.0\% (Overall 80.0\% [63.3, 93.3], $\Delta_{\mathrm{OOD}} = +50.0\text{ pt}$ [25.0, 75.0]; exact McNemar $p = 0.03125$ vs.\ in-distribution and vs.\ Static Graph; $p = 6.10 \times 10^{-5}$ vs.\ Naive Search). Specifically, Adaptive Agent misses 0/4 M\&A divestiture queries (4.4\% silent revenue overstatement) and 0/2 DevRel hackathon queries (9.7\%--10.0\% token misallocation), echoing industrial arguments for Living Context Graphs~\citep{openai2026dataagent,livingcontext2026}.
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.78\linewidth]{figures/fig_ablation_3way.pdf}
+  \caption{Per-category ablation holding the frontier LLM fixed: Naive Top-5 Search remains at 0\% across Unknown Side-Letters, Unsynced Reorgs, and False Recency Chains, whereas an organizational context graph recovers 100\% across all six categories.}
+  \label{fig:ablation_3way}
+\end{figure}
+
+\section{Related Work}
+\label{sec:related}
+
+Table~\ref{tab:related} compares Enterprise2SQL-Bench against existing Text-to-SQL and enterprise agent benchmarks~\citep{yu2018spider,li2023bird,lei2025spider2,egg2025dabstep,dab2026,avalanchebench2026,era2026,enterpriserag2026}. Unlike prior suites, Enterprise2SQL-Bench combines an opaque 15-table warehouse with 50,040 anonymous corporate documents, formalizes zero-lexical-overlap Unknown-Unknowns (Axiom~2), evaluates both False Recency and undecidable \texttt{clarify} abstention, and enforces a CI-audited Dev-only vs.\ OOD Private Test split.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Structural comparison with related Text-to-SQL and enterprise data agent benchmarks.}
+\label{tab:related}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Benchmark & DB + Docs & Opaque DWH & Axiom-2 OOD & Recency / \texttt{clarify} & Zero-Leak Graph Split \\
+\midrule
+Spider / BIRD~\citep{yu2018spider,li2023bird} & -- & Partial & -- & -- & -- \\
+Spider 2.0~\citep{lei2025spider2} & Partial & Partial & -- & -- & -- \\
+DABstep~\citep{egg2025dabstep} & Manuals & Partial & -- & -- & -- \\
+DAB~\citep{dab2026} & Yes & Yes & Partial & -- & -- \\
+Era~\citep{era2026} & SaaS Twin & Yes & Partial & Partial & -- \\
+EnterpriseRAG-Bench~\citep{enterpriserag2026} & Docs only & -- & -- & Partial & -- \\
+\textbf{Enterprise2SQL-Bench (Ours)} & \textbf{50,040 docs} & \textbf{15 tables} & \textbf{Audited} & \textbf{Both} & \textbf{CI-Verified} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations, Ethics, and Licensing}
+\label{sec:limitations}
+
+\paragraph{Limitations.}
+First, while Enterprise2SQL-Bench contains 1,000 audited tasks, our initial frontier-LLM baselines evaluate a stratified 30-task blind sample ($N=30$: 18 Dev, 12 Test) to bound API cost; consequently, individual split CIs are wide (e.g., [25.0, 75.0] on Test) even though key pairwise McNemar differences are strongly significant. Our open SDK (\texttt{enterprise2sql}) enables full 700-task Dev and 300-task Blind Test evaluation across diverse open and closed model families. Second, the warehouse models a single fictional B2B infrastructure firm; multi-subsidiary ERP migrations and schema-evolution tasks remain future work. Third, Axiom-4 tasks score single-turn escalation (\texttt{clarify}) rather than multi-turn stakeholder resolution.
+
+\paragraph{Ethics and Data Governance.}
+All records belong to a fictional company persona built atop MIT-licensed EnterpriseRAG-Bench with zero real PII or proprietary corporate data. Private Test ground truth is strictly excluded from public repositories, containers, Hugging Face datasets, and paper appendices, enforced via automated CI audits.
+
+\paragraph{Licensing and Reproducibility.}
+All code, deterministic DWH generators (\texttt{--seed 42}), and task definitions are released under the MIT License; the pinned background corpus (\texttt{69916e31c68a}) is MIT-licensed with full attribution in \texttt{NOTICE}. Full reproduction instructions, pinned lockfiles, \texttt{SHA256SUMS}, and a Python~3.11 \texttt{Dockerfile} are provided in \texttt{REPRODUCIBILITY.md}.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Enterprise2SQL-Bench formalizes Organizational Context Chaos and empirically demonstrates why neither Pure NL2SQL nor Naive LLM + Search suffices in real enterprise warehouses. Even an Adaptive Graph + Live Search agent retains a $+50.0\text{ pt}$ generalization gap under strict Axiom-2 OOD shifts, establishing a rigorous, reproducible testbed for continuously updated organizational memory architectures.
+
+\ifanonymous
+\else
+\section*{Acknowledgments}
+We thank the creators of EnterpriseRAG-Bench (Onyx) for releasing a realistic MIT-licensed corporate document corpus that enabled high-noise enterprise grounding.
+\fi
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
