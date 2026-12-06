@@ -37,7 +37,7 @@
 1. **ゼロ語彙重複条件（Zero-Lexical-Overlap Unknown-Unknowns）**:
    $$\text{Lex}(q) \cap \text{Lex}(R^*_{\text{hidden}}) = \emptyset$$
    ここで $R^*_{\text{hidden}} \subseteq R^*$ は個別顧客免除・テリトリー再編・インフラ障害等の隠れ条件文書である。質問文 $q$ に該当顧客名や障害名が含まれないため、単純なキーワード検索では検索クエリ自体を想起できない。
-2. **構造的分布外シフト（Structural OOD Chaos Shift, v3.0）**:
+2. **構造的分布外シフト（Structural OOD Chaos Shift）**:
    Dev に出現するカオス種別集合を $\mathcal{T}_{\text{dev}}$、Private Test のそれを $\mathcal{T}_{\text{test}}$ とするとき、
    $$\mathcal{T}_{\text{test}} \setminus \mathcal{T}_{\text{dev}} \neq \emptyset$$
    を満たす。すなわち Private Test には、Dev グラフ $\mathcal{G}_{\text{dev}}$ から学習した「この会社の失敗パターン（Prior）」だけでは想起できない **新種カオス**（M&A 売却による ASC 205-20 非継続事業除外、財務部の遡及 FX ヘッジレート改定、DevRel ハッカソン特例コホート）が含まれる。
@@ -57,20 +57,21 @@
 
 ---
 
-## 4. 評価指標と 6段階の自動妥当性監査（Evaluation & Formal Audit）
+## 4. 評価指標と自動妥当性監査（Evaluation & Formal Audit）
 
 ### 4.1 評価指標
 - **SQL 実行正答率 ($\text{EX}_{\text{SQL}}$)**: $a^* = \texttt{answer}$ のタスク群において、生成 SQL の実行結果 $\hat{y}$ が $|\hat{y} - y^*| \le \max(0.01, 0.005 |y^*|)$ を満たす割合。
 - **対立検知・確認率 ($\text{EX}_{\text{clarify}}$)**: $a^* = \texttt{clarify}$ のタスク群において、数値を捏造せず $\hat{a} = \texttt{clarify}$ を出力できた割合。
 - **OOD 汎化ギャップ ($\Delta_{\text{OOD}}$)**: $\Delta_{\text{OOD}} = \text{EX}_{\text{dev}} - \text{EX}_{\text{test}}$。静的コンテキスト依存（暗記・過適合）を定量化する。
 
-### 4.2 6段階自動監査（CI により全リリースで機械検証）
+### 4.2 自動監査（CI により全リリースで機械検証）
 1. **Audit 1（100% SQL 実行可能性）**: 全 850 SQL タスクが DuckDB 上で有限数値を返すこと。
 2. **Audit 2（100% 非自明乖離保証）**: 全 850 SQL タスクで素朴 SQL の結果が正解と 0.5% 超乖離すること（実測：中央値 37.85%、最大 10,714.36%）。
 3. **Audit 3（Dev/Test ポリシー文書ゼロ重複）**: $|\text{Docs}_{\text{dev}} \cap \text{Docs}_{\text{test}}| = 0$。
 4. **Audit 4（匿名 ID 保証）**: 全カオス文書が背景コーパスと識別不能な SHA-1 ハッシュ ID を持つこと。
 5. **Audit 5（コンテキストグラフ・ゼロ Test リーク）**: $\mathcal{G}_{\text{dev}}$ に Private Test 固有エンティティ・文書 ID が 0 件であること。
 6. **Audit 6（構造的 OOD カオス保証）**: Private Test に Dev 未出の新種カオス 3 類が埋め込まれていること。
+7. **Audit 7（語彙的非結合性保証）**: Private Test の新種カオス文書が質問文キーワードと直接重複しないこと。
 
 ---
 
@@ -86,17 +87,17 @@
 | **Enterprise2SQL-Bench (Ours)** | **あり（50,040文書）** | **全面採用** | **体系的に設計** | **両方を明示評価** | **厳密分離＋CI保証** |
 
 
-## 6. v3.1 実測結果：公理 2（語彙的非結合性）厳密化による未飽和 OOD 評価
+## 6. 実測結果：未知 OOD Test における 4 アーキテクチャ比較
 
-Private Test 300問の新種カオス文書 3 件（M&A 売却 ASC 205-20、財務部 Yen カラー遡及レート、DevRel スプリングハッカソン特例）から質問文キーワードを 1 語残らず機械検証で排除（Audit 7 PASS）した結果、**Adaptive Context-Graph + Live Search Agent でも未知 OOD Test は 50.0%（6/12問、全体 80.0%、OOD 汎化ギャップ $\Delta_{\text{OOD}} = +50.0\text{ pt}$）** へと明確に未飽和化した。
+Private Test 300問の新種カオス文書 3 件（M&A 売却 ASC 205-20、財務部 Yen カラー遡及レート、DevRel スプリングハッカソン特例）について、質問文キーワードとの語彙重複を機械検証で排除（Audit 7 PASS）した結果、**Adaptive Context-Graph + Live Search Agent でも未知 OOD Test は 50.0%（6/12問、全体 80.0%、OOD 汎化ギャップ $\Delta_{\text{OOD}} = +50.0\text{ pt}$）** へと明確に未飽和化した。
 
-![Enterprise2SQL-Bench v3.1 Final OOD Results](../assets/e2s_v3_1_final_ood_results.png)
+![Enterprise2SQL-Bench OOD Evaluation Results](../assets/e2s_v3_1_final_ood_results.png)
 
 | アーキテクチャ（同一 LLM: Gemini） | 全体 (30問) | 公開 Dev (18問) | 未知 OOD Test (12問) | $\Delta_{\text{OOD}}$ |
 |---|---:|---:|---:|---:|
 | **1. Pure NL2SQL**（DBのみ） | 10.0% | 16.7% | **0.0%** | +16.7 pt |
 | **2. Naive Gemini + Search**（Top-5 検索） | 30.0% | 16.7% | **50.0%** | — |
 | **3. Static Dev-Only Context Graph** | 60.0% | **100.0%** | **0.0%** | **+100.0 pt** |
-| **4. Adaptive Graph + Live Search (v3.1)** | **80.0%** | **100.0%** | **50.0%** | **+50.0 pt** |
+| **4. Adaptive Graph + Live Search** | **80.0%** | **100.0%** | **50.0%** | **+50.0 pt** |
 
 - **失敗の内訳**: Adaptive Agent は Dev で既知の領域（18/18）は 100% 解けた一方、未知 OOD Test では **M&A 子会社売却除外（0/4問・誤差 4.4%）** と **DevRel ハッカソン特例コホート（0/2問・誤差 9.7%〜10.0%）** を完全に取りこぼした。これは公理 2（$\text{Lex}(q) \cap \text{Lex}(R^*_{\text{hidden}}) = \emptyset$）の下では、都度検索だけでは未知の組織イベントに到達できず、**継続的に自動更新される組織コンテキスト基盤（Living Context Graph）** が不可欠であることを示している。

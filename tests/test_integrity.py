@@ -1,4 +1,4 @@
-"""Automated integrity & zero-leakage tests for Enterprise2SQL-Bench v2.1 (Dev-Only Context Graph)."""
+"""Automated integrity & zero-leakage tests for Enterprise2SQL-Bench (v0.0.1)."""
 import json
 from pathlib import Path
 
@@ -31,7 +31,7 @@ def test_context_graph_zero_private_test_leakage():
         assert tok not in cg_str, f"Private Test entity leaked into context_graph.json: {tok}"
 
 
-def test_v2_1_five_stage_audit_and_artifacts():
+def test_five_stage_audit_and_artifacts():
     audit = json.loads((DATA / "audit_report.json").read_text())
     assert audit["audit_1_sql_exec_100pct"] is True
     assert audit["audit_2_non_clarify_divergence_100pct"] == 850
@@ -43,7 +43,7 @@ def test_v2_1_five_stage_audit_and_artifacts():
     assert (ROOT / "assets/e2s_v2_1_4way_dev_vs_test.png").exists()
 
 
-def test_v3_1_strict_axiom2_ood_verified():
+def test_ood_lexical_disjointness_verified():
     audit = json.loads((DATA / "audit_report.json").read_text())
     assert audit["audit_7_strict_axiom2_lexical_disjointness"] is True
     assert len(audit["audit_6_ood_novel_test_chaos_classes"]) == 3

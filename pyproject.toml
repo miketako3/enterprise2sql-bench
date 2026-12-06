@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "enterprise2sql-bench"
-version = "0.1.0"
+version = "0.0.1"
 description = "Benchmarking Data Analysis AI Agents under Realistic Enterprise Chaos (DuckDB DWH + EnterpriseRAG-Bench)"
 readme = "README.md"
 license = { file = "LICENSE" }
