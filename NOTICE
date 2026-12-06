@@ -1,0 +1,11 @@
+Enterprise2SQL-Bench
+Copyright (c) 2026 miketako3
+
+This benchmark extends and integrates with EnterpriseRAG-Bench ("Redwood Inference")
+created by Onyx (onyx-dot-app), licensed under the MIT License:
+  - Repository: https://github.com/onyx-dot-app/EnterpriseRAG-Bench
+  - Dataset:    https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench
+
+The raw EnterpriseRAG-Bench corpus (~512k documents) is NOT redistributed in this
+repository. Instead, `e2s-bench build --full` fetches the official dataset directly
+from Hugging Face and merges it with the Enterprise2SQL DuckDB DWH and chaos rules.

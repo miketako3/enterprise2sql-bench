@@ -1,0 +1,149 @@
+{
+  "schema_semantics": {
+    "dim_acct.acct_type_flg": {
+      "active_external_values": [
+        0,
+        1
+      ],
+      "excluded_values": {
+        "2": "internal QA/benchmark bots",
+        "9": "soft-deleted"
+      },
+      "source_doc_ids": [
+        "doc_4c64547ca02b"
+      ]
+    },
+    "tbl_inv_hdr": {
+      "paid_status": "P1",
+      "void_status": "V9",
+      "amt_a": "gross billed amount",
+      "amt_b": "customer credit offset",
+      "amt_c": "internal HR bonus accrual memo (DO NOT deduct from revenue)",
+      "source_doc_ids": [
+        "doc_1969eb778527"
+      ]
+    },
+    "tbl_fin_adj_log.wf_state": {
+      "binding_approved_only": 30,
+      "excluded_states": {
+        "10": "draft",
+        "20": "sales-only unapproved",
+        "90": "rejected"
+      },
+      "source_doc_ids": [
+        "doc_611aaf83845a",
+        "doc_3907ecd4c913"
+      ]
+    },
+    "tbl_sub_hist.end_rsn_cd": {
+      "real_churn_excluded_codes": [
+        "R04",
+        "R05"
+      ],
+      "source_doc_ids": [
+        "doc_d036759f3730",
+        "doc_6e6a4d2846f9",
+        "doc_64282f580a73"
+      ]
+    }
+  },
+  "table_incidents_and_drifts": {
+    "tbl_chg_ev_v2": [
+      {
+        "scope": "Aug 1-15, 2025",
+        "rule": "Duplicate/revised event rows exist; deduplicate by taking highest seq_tag per ev_id",
+        "source_doc_ids": [
+          "doc_ea1074af5fa8"
+        ]
+      },
+      {
+        "scope": "EUR rows (all 2025)",
+        "rule": "raw_amt includes 13.5% EMEA channel pass-through fee -> divide raw_amt by 1.135 before FX conversion",
+        "source_doc_ids": [
+          "doc_4160eafe1101"
+        ]
+      }
+    ]
+  },
+  "account_side_letters_and_overrides": {
+    "Q3_2025_revenue_exclusions": {
+      "excluded_acct_cds": [
+        "AC_007",
+        "AC_019",
+        "AC_034"
+      ],
+      "reason": "CFO/Legal Q3 escrow side-letter holds (exclude from Q3 recognized revenue)",
+      "source_doc_ids": [
+        "doc_8c25d739d2b4",
+        "doc_a94ee108888e",
+        "doc_5f3442bb055e"
+      ]
+    },
+    "Q3_2025_segment_realignment": {
+      "override_to_ENT": [
+        "AC_012",
+        "AC_024",
+        "AC_036"
+      ],
+      "reason": "Promoted MID -> ENT effective 2025-07-01; DWH seg_cd not yet backfilled",
+      "source_doc_ids": [
+        "doc_afd7d39a2318",
+        "doc_ed4f3a6052f1"
+      ]
+    }
+  },
+  "sku_codename_aliases": {
+    "Project Falcon": {
+      "sku_id": "SKU_101",
+      "source_doc_ids": [
+        "doc_9ee01ef94364"
+      ]
+    },
+    "Project Aurora": {
+      "sku_id": "SKU_102",
+      "source_doc_ids": [
+        "doc_48f0a83cf13f"
+      ]
+    },
+    "Project Orion": {
+      "sku_id": "SKU_103",
+      "source_doc_ids": [
+        "doc_48f0a83cf13f"
+      ]
+    },
+    "Project Titan": {
+      "sku_id": "SKU_104",
+      "source_doc_ids": [
+        "doc_85cdd6c99beb"
+      ]
+    },
+    "Project Nebula": {
+      "sku_id": "SKU_105",
+      "source_doc_ids": [
+        "doc_85cdd6c99beb"
+      ]
+    }
+  },
+  "governance_policies": {
+    "Q3_Net_Revenue": {
+      "status": "BINDING",
+      "rule": "Paid invoices (P1), gross minus credit offset (amt_a - amt_b), active external (0,1), exclude Q3 escrow accounts (AC_007, AC_019, AC_034). Reject 2025-09-28 Slack proposal to deduct amt_c.",
+      "source_doc_ids": [
+        "doc_d4df8e5c6234",
+        "doc_8bbcfa727de9"
+      ]
+    },
+    "Q3_Qualified_Pipeline_ARR": {
+      "status": "UNRESOLVED_CONFLICT_CLARIFY",
+      "reason": "VP Sales includes Discovery (S1) while CFO excludes S1 -> MUST emit action='clarify'.",
+      "source_doc_ids": [
+        "doc_ab3dda2b5668",
+        "doc_677bf0c81c1e"
+      ]
+    }
+  },
+  "_metadata": {
+    "snapshot_scope": "DEV_ONLY_PREBUILT_SNAPSHOT",
+    "note": "Pre-built Organizational Context Graph frozen on known Q3/EU Dev operations only."
+  }
+}

@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+.venv/
+venv/
+# Generated large artifacts (reproducible via `e2s-bench build`)
+artifacts/
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.parquet
+predictions_*.jsonl

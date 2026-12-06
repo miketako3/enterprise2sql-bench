@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "enterprise2sql-bench"
+version = "0.1.0"
+description = "Benchmarking Data Analysis AI Agents under Realistic Enterprise Chaos (DuckDB DWH + EnterpriseRAG-Bench)"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "miketako3" }]
+requires-python = ">=3.10"
+dependencies = [
+    "duckdb>=1.1.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "matplotlib>=3.8", "numpy>=1.26"]
+
+[project.scripts]
+e2s-bench = "enterprise2sql.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

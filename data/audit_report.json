@@ -1,0 +1,22 @@
+{
+  "audit_1_sql_exec_100pct": true,
+  "audit_2_non_clarify_divergence_100pct": 850,
+  "audit_2_median_naive_error_pct": 37.85,
+  "audit_2_max_naive_error_pct": 10714.36,
+  "audit_3_dev_vs_test_policy_doc_overlap": 0,
+  "audit_4_anonymous_doc_ids_verified": true,
+  "total_tasks": 1000,
+  "dev_tasks": 700,
+  "private_test_tasks": 300,
+  "fts_total_docs": 50040,
+  "chaos_docs_count": 46,
+  "audit_5_context_graph_zero_test_leakage": true,
+  "context_graph_scope": "DEV_ONLY",
+  "version": "3.1_strict_axiom2_ood",
+  "audit_6_ood_novel_test_chaos_classes": [
+    "MA_Divestiture_ASC_205_20",
+    "Retroactive_Treasury_FX_Hedge_Restatement",
+    "DevRel_Hackathon_Promotional_Cohort"
+  ],
+  "audit_7_strict_axiom2_lexical_disjointness": true
+}
