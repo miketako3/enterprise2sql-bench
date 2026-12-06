@@ -11,7 +11,7 @@ This document describes how to deterministically reproduce the **Enterprise2SQL-
 | Upstream Corpus | `onyx-dot-app/EnterpriseRAG-Bench` (MIT) | Hugging Face Dataset |
 | Pinned Commit SHA | `69916e31c68aa5963c00248fd7f0bc12d04fd235` | Immutable resolve URL (`data/documents/test.parquet`) |
 | Primary CLI / Reproduce Seed | `--seed 42` | Canonical default across CLI, Bootstrap CI, and builder |
-| Canonical DWH Materialization Seed | `20250930` (mapped automatically from `--seed 42`) | Guarantees 600/600 exact (`<= 1e-6`) match to `data/dev_questions.jsonl` |
+| Canonical DWH Materialization Seed | `20250930` (mapped automatically from `--seed 42`) | Guarantees 600/600 exact (`<= 1e-6`) match to `data/dev_questions.jsonl` (14,686 rows; synthetic `dim_emp` 10 executives + 157 members; realistic names across all 136 `dim_acct` rows) |
 | FTS5 Sampling Determinism | `ORDER BY md5(CAST(doc_id AS VARCHAR) \|\| '_42')` | Invariant to CPU core / DuckDB thread count |
 | Bootstrap Statistical CI | `n_resamples=10000`, `seed=42` | `numpy.random.default_rng(42)` |
 | Python Lockfile | [`requirements-lock.txt`](./requirements-lock.txt) | Pinned Python 3.11–compatible transitive dependencies |
@@ -80,8 +80,13 @@ docker run --rm enterprise2sql-bench:0.1.0 python3 scripts/reproduce.py --mode q
 Reproduce the 95% Bootstrap CIs (`n=10000, seed=42`), $\Delta_{\text{OOD}}$, error severity (Median / P90 Relative Error), Axiom 1–4 / Test OOD 3-class diagnostics, and pairwise Exact McNemar $p$-values from the bundled evaluation artifacts:
 
 ```bash
-e2s-bench report data/eval_v2_1_4way.json data/eval_v3_1_adaptive_axiom2.json --format markdown
-e2s-bench report data/eval_v2_1_4way.json data/eval_v3_1_adaptive_axiom2.json --format latex
+# Controlled v2.1 same-corpus 4-architecture table (Markdown & LaTeX)
+e2s-bench report data/eval_v2_1_4way.json --format markdown
+e2s-bench report data/eval_v2_1_4way.json --format latex
+
+# v3.1 Strict Axiom-2 OOD evaluation table (Markdown & LaTeX)
+e2s-bench report data/eval_v3_1_adaptive_axiom2.json --format markdown
+e2s-bench report data/eval_v3_1_adaptive_axiom2.json --format latex
 ```
 
 ---

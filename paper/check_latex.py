@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Static LaTeX syntax, BibTeX citation, asset, double-blind anonymity, and zero-leakage checker."""
+"""Static LaTeX syntax, BibTeX metadata, asset, double-blind anonymity, and zero-leakage checker."""
 
 from __future__ import annotations
 
 import json
 import re
-import sys
 from pathlib import Path
 
 PAPER_DIR = Path(__file__).resolve().parent
@@ -31,26 +30,30 @@ LEAK_FORBIDDEN_TOKENS = (
     "SKU_201",
     "SKU_202",
     "SKU_203",
+    "SwiftPulse",
+    "VectorCore",
+    "RankForge",
+    "1.0825",
+    "0.006281755",
+    "payjp",
+    "gold=",
+)
+
+BIB_PLACEHOLDER_PATTERNS = (
+    re.compile(r"author\s*=\s*\{[^}]*\bAuthors\b[^}]*\}"),
+    re.compile(r"author\s*=\s*\{[^}]*\bResearch Team\b[^}]*\}"),
+    re.compile(r"author\s*=\s*\{[^}]*\band others\b[^}]*\}"),
 )
 
 
 def strip_latex_comments(src: str) -> str:
-    out_lines: list[str] = []
-    for line in src.splitlines():
-        # Remove unescaped % comments
-        cleaned = re.sub(r"(?<!\\)%.*$", "", line)
-        out_lines.append(cleaned)
-    return "\n".join(out_lines)
+    return "\n".join(re.sub(r"(?<!\\)%.*$", "", line) for line in src.splitlines())
 
 
 def resolve_ifanonymous(src: str, anonymous: bool) -> str:
     """Evaluate top-level \\ifanonymous ... \\else ... \\fi blocks."""
     pattern = re.compile(r"\\ifanonymous\b(.*?)\\else\b(.*?)\\fi\b", re.DOTALL)
-
-    def _repl(m: re.Match[str]) -> str:
-        return m.group(1) if anonymous else m.group(2)
-
-    return pattern.sub(_repl, src)
+    return pattern.sub(lambda m: m.group(1) if anonymous else m.group(2), src)
 
 
 def check_balanced_braces(src: str) -> list[str]:
@@ -126,22 +129,23 @@ def validate_paper() -> dict:
     # 2. Verify all \includegraphics assets exist
     graphics = re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", combined_tex)
     for g in graphics:
-        gp = PAPER_DIR / g
-        if not gp.exists():
+        if not (PAPER_DIR / g).exists():
             errors.append(f"Missing figure file referenced by \\includegraphics: {g}")
 
-    # 3. Verify all BibTeX citations resolve in references.bib
+    # 3. Verify all BibTeX citations resolve and contain no placeholder author entries
     bib_text = bib_path.read_text(encoding="utf-8")
     bib_keys = set(re.findall(r"@\w+\{([^,\s]+)\s*,", bib_text))
     cited_keys: set[str] = set()
     for m in re.finditer(r"\\cite[a-zA-Z]*\*?(?:\[[^\]]*\])*\{([^}]+)\}", combined_tex):
         for k in m.group(1).split(","):
-            ks = k.strip()
-            if ks:
-                cited_keys.add(ks)
+            if k.strip():
+                cited_keys.add(k.strip())
     missing_cites = sorted(cited_keys - bib_keys)
     if missing_cites:
         errors.append(f"Undefined BibTeX citation key(s): {missing_cites}")
+    for pat in BIB_PLACEHOLDER_PATTERNS:
+        if pat.search(bib_text):
+            errors.append(f"Placeholder BibTeX author matched {pat.pattern!r} in references.bib")
 
     # 4. Double-blind anonymity check on anonymous expansion
     anon_tex = resolve_ifanonymous(tex_no_comments, anonymous=True)
@@ -152,8 +156,13 @@ def validate_paper() -> dict:
     if "anonymous authors" not in anon_low:
         errors.append("Anonymous build must include 'Anonymous Authors' header.")
 
-    # 5. Zero private-test leakage across paper/main.tex, docs/PAPER.md, docs/PAPER.ja.md
-    for doc_path in (tex_path, REPO_ROOT / "docs/PAPER.md", REPO_ROOT / "docs/PAPER.ja.md"):
+    # 5. Zero private-test leakage across paper/main.tex, docs/PAPER.md, docs/PAPER.ja.md, docs/BENCHMARK_SPEC.md
+    for doc_path in (
+        tex_path,
+        REPO_ROOT / "docs/PAPER.md",
+        REPO_ROOT / "docs/PAPER.ja.md",
+        REPO_ROOT / "docs/BENCHMARK_SPEC.md",
+    ):
         if doc_path.exists():
             txt = doc_path.read_text(encoding="utf-8")
             for tok in LEAK_FORBIDDEN_TOKENS:

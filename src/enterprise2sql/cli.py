@@ -11,9 +11,9 @@ from typing import Any
 from enterprise2sql.baselines import run_all_baselines
 from enterprise2sql.builder import DEFAULT_SEED, ERB_HF_REVISION, build_benchmark
 from enterprise2sql.evaluator import (
-    DEFAULT_DATA_DIR,
-    DEFAULT_REPO_ROOT,
     Evaluator,
+    resolve_data_dir,
+    resolve_repo_root,
     run_integrity_audit,
     score_predictions,
     validate_submission,
@@ -37,18 +37,15 @@ def _load_systems_for_report(input_paths: list[str]) -> dict[str, list[dict[str,
         if not isinstance(data, dict):
             raise ValueError(f"Expected JSON object in {p}, got {type(data).__name__}")
 
-        # Single Evaluator.evaluate() report
         if "per_task" in data and isinstance(data["per_task"], list):
             systems[p.stem] = data["per_task"]
             continue
 
-        # Single legacy eval JSON (e.g. data/eval_v3_1_adaptive_axiom2.json)
         if "accuracy_pct" in data and "by_category" in data:
             label = Path(str(data.get("file") or p.stem)).stem
             systems[label] = reconstruct_per_task_from_legacy_eval(data)
             continue
 
-        # Multi-system legacy eval JSON (e.g. data/eval_v2_1_4way.json)
         matched = False
         for key, entry in data.items():
             if isinstance(entry, dict) and ("per_task" in entry or "accuracy_pct" in entry):
@@ -60,6 +57,9 @@ def _load_systems_for_report(input_paths: list[str]) -> dict[str, list[dict[str,
 
 
 def build_parser() -> argparse.ArgumentParser:
+    data_dir = resolve_data_dir()
+    repo_root = resolve_repo_root()
+
     parser = argparse.ArgumentParser(prog="e2s-bench", description="Enterprise2SQL-Bench CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -73,21 +73,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--revision", default=ERB_HF_REVISION, help="Pinned EnterpriseRAG-Bench HF revision SHA")
     p_build.add_argument("--cache-dir", default=".cache/enterprise2sql", help="Cache directory for downloaded HF parquet")
     p_build.add_argument("--erb-parquet", default=None, help="Optional local path to EnterpriseRAG-Bench test.parquet")
+    p_build.add_argument("--data-dir", default=str(data_dir), help="Directory containing chaos_docs.jsonl")
 
     # run-baselines
-    p_run = sub.add_parser("run-baselines", help="Run 4 official baselines and emit predictions_*.jsonl")
+    p_run = sub.add_parser("run-baselines", help="Run built-in zero-oracle SDK baselines")
     p_run.add_argument("--work-dir", default="artifacts")
-    p_run.add_argument("--questions", default=str(DEFAULT_DATA_DIR / "dev_questions.jsonl"))
+    p_run.add_argument("--questions", default=str(data_dir / "dev_questions.jsonl"))
+    p_run.add_argument("--limit", type=int, default=None, help="Optional task limit for quick smoke runs")
 
     # score (legacy)
-    p_score = sub.add_parser("score", help="Score a predictions.jsonl file with the legacy scorer")
+    p_score = sub.add_parser("score", help="Score a predictions.jsonl file safely via ReadOnlyDWH")
     p_score.add_argument("--db", required=True, help="Path to redwood_dwh.duckdb")
     p_score.add_argument("--predictions", required=True, help="Path to predictions.jsonl")
-    p_score.add_argument("--questions", default=str(DEFAULT_DATA_DIR / "dev_questions.jsonl"))
+    p_score.add_argument("--questions", default=str(data_dir / "dev_questions.jsonl"))
 
     # audit
     p_audit = sub.add_parser("audit", help="Run automated benchmark integrity & zero-leakage audits")
-    p_audit.add_argument("--root-dir", default=str(DEFAULT_REPO_ROOT), help="Repository root directory")
+    p_audit.add_argument("--root-dir", default=str(repo_root), help="Repository root directory")
     p_audit.add_argument("--data-dir", default=None, help="Override data directory (defaults to <root-dir>/data)")
     p_audit.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
 
@@ -96,7 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--predictions", required=True, help="Path to predictions JSONL")
     p_eval.add_argument("--split", default="dev", choices=["dev", "test"], help="Benchmark split to evaluate")
     p_eval.add_argument("--db", default=None, help="Optional DuckDB path to execute predicted SQL")
-    p_eval.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR), help="Directory containing split JSONL files")
+    p_eval.add_argument("--data-dir", default=str(data_dir), help="Directory containing split JSONL files")
     p_eval.add_argument("--rel-tol", type=float, default=0.005, help="Relative numerical tolerance")
     p_eval.add_argument("--abs-tol", type=float, default=0.01, help="Absolute numerical tolerance")
     p_eval.add_argument("--subset", action="store_true", help="Evaluate only task_ids present in predictions")
@@ -109,7 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_val.add_argument("predictions", help="Path to blind test submission JSONL")
     p_val.add_argument(
         "--blind-test",
-        default=str(DEFAULT_DATA_DIR / "test_questions_blind.jsonl"),
+        default=str(data_dir / "test_questions_blind.jsonl"),
         help="Path to test_questions_blind.jsonl",
     )
     p_val.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
@@ -143,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "build":
         build_benchmark(
             work_dir=Path(args.work_dir),
-            chaos_docs_path=DEFAULT_DATA_DIR / "chaos_docs.jsonl",
+            chaos_docs_path=Path(args.data_dir) / "chaos_docs.jsonl",
             full=bool(args.full),
             erb_parquet=Path(args.erb_parquet) if args.erb_parquet else None,
             seed=args.seed,
@@ -156,6 +158,7 @@ def main(argv: list[str] | None = None) -> int:
         run_all_baselines(
             work_dir=Path(args.work_dir),
             questions_path=Path(args.questions),
+            limit=args.limit,
         )
         return 0
 
@@ -226,9 +229,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.fmt == "json":
             rendered = json.dumps(comparison, indent=2, ensure_ascii=False) + "\n"
         elif args.fmt == "latex":
+            sample_n = next(iter(comparison["systems"].values()))["n_tasks"]
             caption = args.title or (
                 f"Enterprise2SQL-Bench Quantitative Evaluation "
-                f"(95\\% Bootstrap CI, $n={args.n_bootstrap:,}$, seed={args.seed})."
+                f"($N={sample_n}$; 95\\% Bootstrap CI, $B={args.n_bootstrap:,}$, seed={args.seed})."
             )
             rendered = render_latex_booktabs(comparison, caption=caption, label=args.label)
         else:

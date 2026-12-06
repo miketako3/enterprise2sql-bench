@@ -15,3 +15,10 @@ artifacts/
 *.sqlite
 *.parquet
 predictions_*.jsonl
+# Private test keys & local secrets (NEVER commit)
+*PRIVATE*
+*private*
+*ground_truth*
+*sample30_truth*
+.env
+.env.*

@@ -1,4 +1,4 @@
-"""Safe, restricted execution environment for Enterprise2SQL-Bench agents."""
+"""Safe, engine-hardened execution environment for Enterprise2SQL-Bench agents."""
 
 from __future__ import annotations
 
@@ -31,6 +31,8 @@ _ALLOWED_SQL_PREFIXES: frozenset[str] = frozenset(
     {"SELECT", "WITH", "SHOW", "DESCRIBE", "DESC", "EXPLAIN", "SUMMARIZE", "VALUES"}
 )
 
+# Note: bare scalar REPLACE(str, a, b) is allowed; statement-level REPLACE / INSERT OR REPLACE
+# is blocked separately by prefix/keyword rules.
 _FORBIDDEN_SQL_KEYWORDS: frozenset[str] = frozenset(
     {
         "INSERT",
@@ -39,7 +41,6 @@ _FORBIDDEN_SQL_KEYWORDS: frozenset[str] = frozenset(
         "DROP",
         "ALTER",
         "CREATE",
-        "REPLACE",
         "MERGE",
         "TRUNCATE",
         "ATTACH",
@@ -65,16 +66,29 @@ _FORBIDDEN_IO_FUNCTIONS: frozenset[str] = frozenset(
         "READ_PARQUET",
         "READ_JSON",
         "READ_JSON_AUTO",
+        "READ_JSON_OBJECTS",
+        "READ_NDJSON",
+        "READ_NDJSON_AUTO",
+        "READ_NDJSON_OBJECTS",
         "READ_TEXT",
         "READ_BLOB",
+        "PARQUET_SCAN",
+        "PARQUET_METADATA",
+        "CSV_SCAN",
+        "JSON_SCAN",
+        "SQLITE_SCAN",
+        "SQLITE_ATTACH",
         "GLOB",
         "SNIFF_CSV",
+        "DUCKDB_SETTINGS",
+        "DUCKDB_DATABASES",
+        "DUCKDB_EXTENSIONS",
+        "DUCKDB_SECRETS",
+        "PRAGMA_DATABASE_LIST",
+        "CURRENT_SETTING",
     }
 )
 
-_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
-_LINE_COMMENT_RE = re.compile(r"--[^\n]*")
-_SINGLE_QUOTED_RE = re.compile(r"'(?:''|[^'])*'")
 _RAW_SCAN_PATTERNS = (
     re.compile(r"\bsqlite_master\b", re.IGNORECASE),
     re.compile(r"\bsqlite_schema\b", re.IGNORECASE),
@@ -82,10 +96,96 @@ _RAW_SCAN_PATTERNS = (
     re.compile(r"\bpragma\b", re.IGNORECASE),
 )
 
+_FORBIDDEN_PATH_SUBSTRINGS = ("private", "ground_truth", "sample30_truth", "parent_only")
 
-def _strip_comments_and_literals(sql: str) -> str:
-    no_comments = _LINE_COMMENT_RE.sub(" ", _BLOCK_COMMENT_RE.sub(" ", sql))
-    return _SINGLE_QUOTED_RE.sub(" '' ", no_comments)
+
+def _lex_strip_comments_and_literals(sql: str) -> str:
+    """Single-pass left-to-right SQL lexer replacing literals with `'_'` and stripping comments.
+
+    Correctly handles single-quoted strings (`''` escapes), double-quoted identifiers,
+    dollar-quoted strings (`$tag$...$tag$`), nested block comments (`/* /* ... */ */`),
+    and line comments (`-- ...`) so comment tokens inside string literals cannot hide
+    stacked SQL statements.
+    """
+    out: list[str] = []
+    n = len(sql)
+    i = 0
+
+    while i < n:
+        ch = sql[i]
+
+        # Single-quoted string literal
+        if ch == "'":
+            i += 1
+            while i < n:
+                if sql[i] == "'":
+                    if i + 1 < n and sql[i + 1] == "'":
+                        i += 2
+                        continue
+                    i += 1
+                    break
+                i += 1
+            out.append(" '__STR__' ")
+            continue
+
+        # Double-quoted identifier (preserve token text cleanly without quotes)
+        if ch == '"':
+            i += 1
+            ident: list[str] = []
+            while i < n:
+                if sql[i] == '"':
+                    if i + 1 < n and sql[i + 1] == '"':
+                        ident.append('"')
+                        i += 2
+                        continue
+                    i += 1
+                    break
+                ident.append(sql[i])
+                i += 1
+            out.append(" " + "".join(ident) + " ")
+            continue
+
+        # Dollar-quoted string literal ($tag$...$tag$)
+        if ch == "$":
+            m = re.match(r"\$[A-Za-z0-9_]*\$", sql[i:])
+            if m:
+                delim = m.group(0)
+                end_idx = sql.find(delim, i + len(delim))
+                if end_idx == -1:
+                    raise ReadOnlyViolationError("Unterminated dollar-quoted SQL literal.")
+                i = end_idx + len(delim)
+                out.append(" '__STR__' ")
+                continue
+
+        # Line comment (-- ...)
+        if ch == "-" and i + 1 < n and sql[i + 1] == "-":
+            nl = sql.find("\n", i + 2)
+            i = n if nl == -1 else nl + 1
+            out.append(" ")
+            continue
+
+        # Nested block comment (/* ... */)
+        if ch == "/" and i + 1 < n and sql[i + 1] == "*":
+            depth = 1
+            i += 2
+            while i < n and depth > 0:
+                if sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
+                    depth += 1
+                    i += 2
+                elif sql[i] == "*" and i + 1 < n and sql[i + 1] == "/":
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+            if depth != 0:
+                raise ReadOnlyViolationError("Unterminated block comment in SQL query.")
+            out.append(" ")
+            continue
+
+        out.append(ch)
+        i += 1
+
+    return "".join(out)
 
 
 def validate_readonly_sql(sql: str) -> str:
@@ -93,13 +193,21 @@ def validate_readonly_sql(sql: str) -> str:
     if not isinstance(sql, str) or not sql.strip():
         raise ReadOnlyViolationError("SQL query must be a non-empty string.")
 
-    cleaned = _strip_comments_and_literals(sql).strip()
+    cleaned = _lex_strip_comments_and_literals(sql).strip()
     if cleaned.endswith(";"):
         cleaned = cleaned[:-1].strip()
     if not cleaned:
         raise ReadOnlyViolationError("SQL query is empty after removing comments.")
     if ";" in cleaned:
         raise ReadOnlyViolationError("Multi-statement SQL queries are prohibited.")
+
+    # Reject DuckDB replacement scans (`FROM '/etc/passwd'`, `JOIN 'file.parquet'`)
+    if re.search(r"\b(?:FROM|JOIN)\s+'__STR__'", cleaned, re.IGNORECASE):
+        raise ReadOnlyViolationError("File replacement scans (string literals in FROM/JOIN) are prohibited.")
+
+    # Reject statement-level REPLACE while permitting scalar function REPLACE(...)
+    if re.search(r"\bREPLACE\b(?!\s*\()", cleaned, re.IGNORECASE):
+        raise ReadOnlyViolationError("Statement-level REPLACE is prohibited.")
 
     tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", cleaned)
     if not tokens:
@@ -118,7 +226,7 @@ def validate_readonly_sql(sql: str) -> str:
 
     bad_io = upper_tokens & _FORBIDDEN_IO_FUNCTIONS
     if bad_io:
-        raise ReadOnlyViolationError(f"Forbidden external file I/O function(s): {sorted(bad_io)}")
+        raise ReadOnlyViolationError(f"Forbidden external file I/O or system function(s): {sorted(bad_io)}")
 
     return sql.strip()
 
@@ -146,7 +254,7 @@ class QueryResult:
 
 
 class ReadOnlyDWH:
-    """Safe DuckDB wrapper enforcing read_only=True, execution timeout, and row limits."""
+    """Engine-hardened DuckDB wrapper enforcing read_only=True, no external I/O, timeout, and row limits."""
 
     def __init__(
         self,
@@ -164,12 +272,20 @@ class ReadOnlyDWH:
         self.max_rows = int(max_rows)
         self._query_history: list[dict[str, Any]] = []
 
+        hardened_config: dict[str, Any] = {
+            "enable_external_access": False,
+            "allow_unsigned_extensions": False,
+            "autoinstall_known_extensions": False,
+            "autoload_known_extensions": False,
+            "lock_configuration": True,
+        }
+
         if str(db_path) == ":memory:":
-            self._conn = duckdb.connect(":memory:")
+            self._conn = duckdb.connect(":memory:", config=hardened_config)
         else:
             if not self.db_path.exists():
                 raise FileNotFoundError(f"DuckDB database not found: {self.db_path}")
-            self._conn = duckdb.connect(str(self.db_path), read_only=True)
+            self._conn = duckdb.connect(str(self.db_path), read_only=True, config=hardened_config)
 
     @property
     def query_history(self) -> list[dict[str, Any]]:
@@ -189,12 +305,12 @@ class ReadOnlyDWH:
         max_rows: int | None = None,
         timeout_sec: float | None = None,
     ) -> QueryResult:
-        """Execute a validated read-only SQL query with timeout and row-limit caps."""
+        """Execute a validated read-only SQL query with clamped timeout and row-limit caps."""
         validated_sql = validate_readonly_sql(sql)
         row_cap = self.max_rows if max_rows is None else min(int(max_rows), self.max_rows)
         if row_cap <= 0:
             raise ValueError("max_rows must be > 0.")
-        timeout = self.timeout_sec if timeout_sec is None else float(timeout_sec)
+        timeout = self.timeout_sec if timeout_sec is None else min(float(timeout_sec), self.timeout_sec)
         if timeout <= 0:
             raise ValueError("timeout_sec must be > 0.")
 
@@ -302,25 +418,25 @@ class ReadOnlyDWH:
 
 
 class RestrictedSearchTool:
-    """Enforces Top-5 BM25 search cap and prohibits raw SQLite table scanning.
-
-    Mirrors `tools/search_api.py` while automatically tracking search counts and query history.
-    """
+    """Enforces Top-5 BM25 search cap and prohibits raw SQLite table scanning."""
 
     MAX_TOP_K: int = 5
     MAX_QUERY_TOKENS: int = 12
+    DEFAULT_MAX_CALLS: int = 25
 
     def __init__(
         self,
         fts_path: Path | str,
-        max_calls: int | None = None,
+        max_calls: int | None = DEFAULT_MAX_CALLS,
         snippet_chars: int = 1200,
     ) -> None:
-        self._fts_path = Path(fts_path)
+        self._fts_path = Path(fts_path).resolve()
         if not self._fts_path.exists():
             raise FileNotFoundError(f"FTS5 corpus database not found: {self._fts_path}")
         if max_calls is not None and max_calls <= 0:
             raise ValueError("max_calls must be > 0 when specified.")
+        if int(snippet_chars) <= 0:
+            raise ValueError("snippet_chars must be > 0.")
         self.max_calls = max_calls
         self.snippet_chars = int(snippet_chars)
         self._query_history: list[dict[str, Any]] = []
@@ -351,7 +467,6 @@ class RestrictedSearchTool:
         tokens = [t for t in re.findall(r"[A-Za-z0-9_]+", stripped) if len(t) > 1]
         if not tokens:
             raise SearchRestrictionError("Search query must contain at least one 2+ character keyword token.")
-        # Quote each token to prevent FTS5 operator injection (e.g., column filters or wildcard scans).
         deduped = list(dict.fromkeys(tokens))[: self.MAX_QUERY_TOKENS]
         return " OR ".join(f'"{t}"' for t in deduped)
 
@@ -366,9 +481,10 @@ class RestrictedSearchTool:
 
         effective_top_k = min(int(top_k), self.MAX_TOP_K)
         fts_query = self._build_safe_fts_query(query)
+        ro_uri = f"{self._fts_path.as_uri()}?mode=ro"
 
         t0 = time.perf_counter()
-        conn = sqlite3.connect(f"file:{self._fts_path}?mode=ro", uri=True)
+        conn = sqlite3.connect(ro_uri, uri=True)
         try:
             rows = conn.execute(
                 "SELECT doc_id, source_type, timestamp, title, content, bm25(docs_fts) "
@@ -408,7 +524,11 @@ class RestrictedSearchTool:
 
 
 class BenchmarkEnv:
-    """Unified read-only environment passed to `BaseAgent.solve(task, env)`."""
+    """Unified read-only environment passed to `BaseAgent.solve(task, env)`.
+
+    Note: For untrusted third-party agent evaluation, execute agents inside a separate container
+    or OS process boundary (e.g., `Dockerfile`) in addition to these Python wrappers.
+    """
 
     def __init__(
         self,
@@ -431,19 +551,35 @@ class BenchmarkEnv:
         split: str = "dev",
         timeout_sec: float = 10.0,
         max_rows: int = 1000,
-        max_search_calls: int | None = None,
+        max_search_calls: int | None = RestrictedSearchTool.DEFAULT_MAX_CALLS,
     ) -> BenchmarkEnv:
         dwh = ReadOnlyDWH(db_path, timeout_sec=timeout_sec, max_rows=max_rows) if db_path else None
-        search = (
-            RestrictedSearchTool(fts_path, max_calls=max_search_calls) if fts_path else None
-        )
-        context_graph = None
-        if context_graph_path is not None:
-            cg_path = Path(context_graph_path)
-            lower_name = cg_path.name.lower()
-            if "private" in lower_name or "ground_truth" in lower_name:
-                raise ValueError(f"Refusing to load forbidden private file as context graph: {cg_path}")
-            context_graph = json.loads(cg_path.read_text(encoding="utf-8"))
+        try:
+            search = (
+                RestrictedSearchTool(fts_path, max_calls=max_search_calls) if fts_path else None
+            )
+            context_graph = None
+            if context_graph_path is not None:
+                cg_resolved = Path(context_graph_path).resolve()
+                lower_parts = [part.lower() for part in cg_resolved.parts]
+                if any(bad in part for part in lower_parts for bad in _FORBIDDEN_PATH_SUBSTRINGS):
+                    raise ValueError(
+                        f"Refusing to load forbidden private file as context graph: {cg_resolved}"
+                    )
+                raw_text = cg_resolved.read_text(encoding="utf-8")
+                # Enforce zero Private Test leakage on any loaded context graph
+                from enterprise2sql.evaluator import FORBIDDEN_PRIVATE_TEST_TOKENS
+
+                leaked = [tok for tok in FORBIDDEN_PRIVATE_TEST_TOKENS if tok in raw_text]
+                if leaked:
+                    raise ValueError(
+                        f"Refusing to load context graph containing Private Test token(s): {leaked[:5]}"
+                    )
+                context_graph = json.loads(raw_text)
+        except Exception:
+            if dwh is not None:
+                dwh.close()
+            raise
         return cls(dwh=dwh, search=search, context_graph=context_graph, split=split)
 
     def get_tool_trace(self) -> list[dict[str, Any]]:

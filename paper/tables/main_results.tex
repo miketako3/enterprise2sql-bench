@@ -2,16 +2,12 @@
 \begin{table}[t]
 \centering
 \small
-\caption{Enterprise2SQL-Bench Quantitative Evaluation (95\% Bootstrap CI, $n=10,000$, seed=42).}
+\caption{Enterprise2SQL-Bench Quantitative Evaluation ($N=30$; 95\% Bootstrap CI, $B=10,000$, seed=42).}
 \label{tab:main_results}
 \begin{tabular}{lrrrrrrr}
 \toprule
 System & Overall (95\% CI) & Dev & Test & $\Delta_{\text{OOD}}$ & $\text{EX}_{\text{sql}}$ & Clarify F1 & Med/P90 Err \\
 \midrule
-1\_gemini\_pure\_nl2sql & 10.0\% [0.0, 20.0] & 16.7\% & 0.0\% & +16.7 & 0.0\% & 0.316 & 22.6\% / 25.0\% \\
-2\_gemini\_naive\_search & 30.0\% [13.3, 46.7] & 16.7\% & 50.0\% & -33.3 & 16.0\% & 1.000 & 6.6\% / 21.9\% \\
-3\_static\_dev\_graph\_only & 60.0\% [43.3, 76.7] & 100.0\% & 0.0\% & +100.0 & 60.0\% & 0.500 & 4.4\% / 8.2\% \\
-4\_adaptive\_graph\_plus\_search & 100.0\% [100.0, 100.0] & 100.0\% & 100.0\% & +0.0 & 100.0\% & 1.000 & -- \\
 preds\_v3\_1\_adaptive\_axiom2 & 80.0\% [63.3, 93.3] & 100.0\% & 50.0\% & +50.0 & 76.0\% & 1.000 & 4.4\% / 9.8\% \\
 \bottomrule
 \end{tabular}
@@ -26,34 +22,7 @@ preds\_v3\_1\_adaptive\_axiom2 & 80.0\% [63.3, 93.3] & 100.0\% & 50.0\% & +50.0 
 \toprule
 System & Ax.1 & Ax.2 & Ax.3 & Ax.4 & M\&A Divest. & FX Hedge & DevRel Hack. \\
 \midrule
-1\_gemini\_pure\_nl2sql & 0.0\% & 0.0\% & 0.0\% & 60.0\% & 0.0\% & 0.0\% & 0.0\% \\
-2\_gemini\_naive\_search & 16.0\% & 20.0\% & 20.0\% & 100.0\% & 0.0\% & 100.0\% & 0.0\% \\
-3\_static\_dev\_graph\_only & 60.0\% & 60.0\% & 60.0\% & 60.0\% & 0.0\% & 0.0\% & 0.0\% \\
-4\_adaptive\_graph\_plus\_search & 100.0\% & 100.0\% & 100.0\% & 100.0\% & 100.0\% & 100.0\% & 100.0\% \\
 preds\_v3\_1\_adaptive\_axiom2 & 76.0\% & 80.0\% & 80.0\% & 100.0\% & 0.0\% & 100.0\% & 0.0\% \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[t]
-\centering
-\small
-\caption{Pairwise Exact McNemar's Tests Across Evaluated Architectures.}
-\label{tab:main_results_mcnemar}
-\begin{tabular}{llrrrr}
-\toprule
-System A & System B & $n_{10}$ & $n_{01}$ & Exact $p$ & $\chi^2_{\text{cc}}$ \\
-\midrule
-1\_gemini\_pure\_nl2sql & 2\_gemini\_naive\_search & 0 & 6 & 0.03125$^{*}$ & 4.167 \\
-1\_gemini\_pure\_nl2sql & 3\_static\_dev\_graph\_only & 0 & 15 & 6.104e-05$^{*}$ & 13.067 \\
-1\_gemini\_pure\_nl2sql & 4\_adaptive\_graph\_plus\_search & 0 & 27 & 1.49e-08$^{*}$ & 25.037 \\
-1\_gemini\_pure\_nl2sql & preds\_v3\_1\_adaptive\_axiom2 & 0 & 21 & 9.537e-07$^{*}$ & 19.048 \\
-2\_gemini\_naive\_search & 3\_static\_dev\_graph\_only & 6 & 15 & 0.07835 & 3.048 \\
-2\_gemini\_naive\_search & 4\_adaptive\_graph\_plus\_search & 0 & 21 & 9.537e-07$^{*}$ & 19.048 \\
-2\_gemini\_naive\_search & preds\_v3\_1\_adaptive\_axiom2 & 0 & 15 & 6.104e-05$^{*}$ & 13.067 \\
-3\_static\_dev\_graph\_only & 4\_adaptive\_graph\_plus\_search & 0 & 12 & 0.0004883$^{*}$ & 10.083 \\
-3\_static\_dev\_graph\_only & preds\_v3\_1\_adaptive\_axiom2 & 0 & 6 & 0.03125$^{*}$ & 4.167 \\
-4\_adaptive\_graph\_plus\_search & preds\_v3\_1\_adaptive\_axiom2 & 6 & 0 & 0.03125$^{*}$ & 4.167 \\
 \bottomrule
 \end{tabular}
 \end{table}

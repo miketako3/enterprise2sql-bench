@@ -16,14 +16,15 @@ WORKDIR /workspace
 
 # Install pinned runtime + dev dependencies first for layer caching
 COPY requirements-lock.txt ./
-RUN pip install --upgrade pip && pip install -r requirements-lock.txt
+RUN pip install -r requirements-lock.txt
 
-# Copy public benchmark repository files
+# Copy public benchmark repository files (including paper/ for test_paper.py)
 COPY pyproject.toml LICENSE NOTICE SHA256SUMS Makefile README.md README.ja.md REPRODUCIBILITY.md ./
 COPY src/ ./src/
 COPY data/ ./data/
 COPY assets/ ./assets/
 COPY docs/ ./docs/
+COPY paper/ ./paper/
 COPY scripts/ ./scripts/
 COPY tests/ ./tests/
 COPY tools/ ./tools/
@@ -34,7 +35,7 @@ RUN pip install --no-deps -e .
 RUN useradd -m -u 1000 benchuser && chown -R benchuser:benchuser /workspace
 USER benchuser
 
-# Verify integrity checksums at build time
-RUN python3 scripts/verify_checksums.py
+# Verify integrity checksums and static paper checks at build time
+RUN python3 scripts/verify_checksums.py && python3 paper/check_latex.py
 
 CMD ["pytest", "-v"]

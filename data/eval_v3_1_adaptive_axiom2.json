@@ -49,40 +49,46 @@
   },
   "failures": [
     {
-      "question_id": "test_0001",
+      "sample_id": "s30_test_01",
       "category": "1_unknown_side_letter",
       "split": "test",
-      "reason": "mismatch(pred=10322255.99,gold=9888327.97,err=4.4%)"
+      "reason": "mismatch(err=4.4%)",
+      "err_pct": 4.4
     },
     {
-      "question_id": "test_0026",
+      "sample_id": "s30_test_02",
       "category": "1_unknown_side_letter",
       "split": "test",
-      "reason": "mismatch(pred=10322255.99,gold=9888327.97,err=4.4%)"
+      "reason": "mismatch(err=4.4%)",
+      "err_pct": 4.4
     },
     {
-      "question_id": "test_0051",
+      "sample_id": "s30_test_03",
       "category": "2_unsynced_reorg_multihop",
       "split": "test",
-      "reason": "mismatch(pred=26743584.00,gold=29600255.00,err=9.7%)"
+      "reason": "mismatch(err=9.7%)",
+      "err_pct": 9.7
     },
     {
-      "question_id": "test_0076",
+      "sample_id": "s30_test_04",
       "category": "2_unsynced_reorg_multihop",
       "split": "test",
-      "reason": "mismatch(pred=27821953.00,gold=30911663.00,err=10.0%)"
+      "reason": "mismatch(err=10.0%)",
+      "err_pct": 10.0
     },
     {
-      "question_id": "test_0101",
+      "sample_id": "s30_test_05",
       "category": "3_false_recency_diff_chain",
       "split": "test",
-      "reason": "mismatch(pred=10322255.99,gold=9888327.97,err=4.4%)"
+      "reason": "mismatch(err=4.4%)",
+      "err_pct": 4.4
     },
     {
-      "question_id": "test_0126",
+      "sample_id": "s30_test_06",
       "category": "3_false_recency_diff_chain",
       "split": "test",
-      "reason": "mismatch(pred=10322255.99,gold=9888327.97,err=4.4%)"
+      "reason": "mismatch(err=4.4%)",
+      "err_pct": 4.4
     }
   ]
 }

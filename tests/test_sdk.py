@@ -26,7 +26,7 @@ from enterprise2sql import (
     validate_submission,
 )
 from enterprise2sql.cli import main as cli_main
-from enterprise2sql.evaluator import FORBIDDEN_BLIND_KEYS
+from enterprise2sql.evaluator import ALLOWED_AGENT_TASK_KEYS, FORBIDDEN_BLIND_KEYS
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
@@ -148,6 +148,13 @@ def test_prediction_schema_and_validation():
         Prediction(task_id="dev_0001", action="invalid")  # type: ignore[arg-type]
     with pytest.raises(ValueError):
         Prediction(task_id="dev_0001", action="sql", latency_sec=-1.0)
+    with pytest.raises(ValueError):
+        Prediction(task_id="dev_0001", action="sql", latency_sec=float("nan"))
+
+    # None latency & None tool_calls handled cleanly
+    p_none = Prediction.from_dict({"task_id": "dev_0003", "action": "sql", "sql": "SELECT 1", "latency_sec": None})
+    assert p_none.latency_sec == 0.0
+    assert p_none.tool_calls == []
 
 
 def test_readonly_dwh_safety_row_limit_and_timeout(tmp_path: Path):
@@ -157,10 +164,11 @@ def test_readonly_dwh_safety_row_limit_and_timeout(tmp_path: Path):
         tables = set(dwh.list_tables())
         assert {"dim_acct", "tbl_inv_hdr"} <= tables
 
-        # Valid query with literal containing forbidden-looking word ("delete") succeeds
-        res = dwh.execute("SELECT acct_cd, note FROM dim_acct WHERE note LIKE '%delete%'")
+        # Valid query with literal containing forbidden-looking word ("delete") and scalar REPLACE() succeeds
+        res = dwh.execute("SELECT acct_cd, REPLACE(note, 'delete', 'keep') FROM dim_acct WHERE note LIKE '%delete%'")
         assert res.row_count == 1
         assert res.rows[0][0] == "AC_002"
+        assert res.rows[0][1] == "keep later"
         assert res.truncated is False
 
         # Row-limit truncation
@@ -168,27 +176,41 @@ def test_readonly_dwh_safety_row_limit_and_timeout(tmp_path: Path):
         assert trunc.row_count == 2
         assert trunc.truncated is True
 
-        # Mutating / DDL / external I/O / stacked queries must be blocked
+        # Mutating / DDL / external I/O / stacked / comment-inside-string bypass queries must be blocked
+        pwn_csv = tmp_path / "pwned.csv"
         for bad_sql in [
             "INSERT INTO dim_acct VALUES ('X', 0, 'US', '')",
             "DELETE FROM dim_acct",
             "DROP TABLE dim_acct",
             "CREATE TABLE evil (x INT)",
             "ATTACH 'other.db' AS other",
-            "COPY dim_acct TO '/tmp/out.csv'",
+            f"COPY dim_acct TO '{pwn_csv}'",
             "SELECT * FROM read_csv_auto('/etc/passwd')",
+            "SELECT * FROM read_ndjson_auto('/etc/passwd')",
+            "SELECT * FROM '/etc/passwd'",
             "SELECT 1; DROP TABLE dim_acct",
+            f"SELECT '/*' AS a; COPY (SELECT 1) TO '{pwn_csv}'; SELECT '*/' AS b",
+            "SELECT '--' AS a; DROP TABLE dim_acct",
         ]:
             with pytest.raises(ReadOnlyViolationError):
                 dwh.execute(bad_sql)
+        assert not pwn_csv.exists()
 
         assert dwh.query_count >= 3
 
-        # Timeout enforcement via DuckDB interrupt()
+        # Timeout enforcement via DuckDB interrupt() (and caller cannot disable timeout with 1e9)
         with pytest.raises(QueryTimeoutError):
             dwh.execute(
                 "SELECT SUM(a.range + b.range) FROM range(20000000) a, range(50) b",
                 timeout_sec=0.05,
+            )
+
+    # Verify caller timeout_sec > instance timeout_sec is clamped
+    with ReadOnlyDWH(db_path, timeout_sec=0.05, max_rows=2) as tight_dwh:
+        with pytest.raises(QueryTimeoutError):
+            tight_dwh.execute(
+                "SELECT SUM(a.range + b.range) FROM range(20000000) a, range(50) b",
+                timeout_sec=1e9,
             )
 
 
@@ -273,8 +295,9 @@ def test_e2e_dummy_agent_run_and_evaluate(tmp_path: Path):
 
     assert len(preds) == 2
     assert pred_out.exists()
-    # Ground-truth fields must NEVER be visible to agent.solve()
+    # Ground-truth & metadata fields must NEVER be visible to agent.solve() (strict allowlist)
     for key_set in agent.seen_task_keys:
+        assert key_set == ALLOWED_AGENT_TASK_KEYS
         assert not (key_set & FORBIDDEN_BLIND_KEYS)
 
     # Tool trace & latency auto-populated
@@ -325,10 +348,10 @@ def test_validate_submission_valid_and_invalid_cases(tmp_path: Path):
     assert res["duplicate_ids"] == []
     assert res["errors"] == []
 
-    # Invalid submission: wrong count, duplicate ID, extra ID, missing sql/reason, leaked gold_sql
+    # Invalid submission: wrong count, duplicate ID, extra ID, non-numeric answer, missing reason, leaked gold_sql
     invalid_path = tmp_path / "invalid_submission.jsonl"
     bad_rows = [
-        {"task_id": "test_0001", "action": "sql"},  # missing sql & answer_value
+        {"task_id": "test_0001", "action": "sql", "answer_value": "not_a_number"},
         {"task_id": "test_0001", "action": "clarify"},  # duplicate + missing clarify_reason
         {"task_id": "test_9999", "action": "sql", "sql": "SELECT 1", "gold_sql": "LEAK"},
     ]
@@ -341,7 +364,7 @@ def test_validate_submission_valid_and_invalid_cases(tmp_path: Path):
     assert "test_0001" in bad_res["duplicate_ids"]
     assert "test_9999" in bad_res["extra_ids"]
     assert len(bad_res["missing_ids"]) == 299
-    assert any("forbidden ground-truth key" in e for e in bad_res["errors"])
+    assert any("forbidden ground-truth" in e for e in bad_res["errors"])
 
 
 def test_cli_subcommands_audit_eval_validate_and_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]):

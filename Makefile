@@ -1,6 +1,7 @@
 .PHONY: help install test audit checksums reproduce reproduce-quick report paper paper-anon paper-check docker-build docker-test clean
 
 PYTHON ?= python3
+ABS_PYTHON := $(if $(findstring /,$(PYTHON)),$(abspath $(PYTHON)),$(PYTHON))
 SEED ?= 42
 ERB_REVISION ?= 69916e31c68aa5963c00248fd7f0bc12d04fd235
 WORK_DIR ?= artifacts
@@ -26,15 +27,15 @@ install:
 	$(PYTHON) -m pip install -e ".[dev]"
 
 test:
-	pytest -v
+	$(PYTHON) -m pytest -v
 
 checksums:
 	$(PYTHON) scripts/verify_checksums.py
 
-audit: checksums
-	e2s-bench audit
-	@leaks=$$(find . -maxdepth 4 \( -iname "*private*" -o -iname "*ground_truth*" \)); \
-	if [ -n "$$leaks" ]; then echo "ERROR: Forbidden private files detected: $$leaks" >&2; exit 1; fi
+audit: checksums paper-check
+	$(PYTHON) -m enterprise2sql.cli audit
+	@leaks=$$(find . \( -path './.git' -o -path './.venv' -o -path './.cache' \) -prune -o \( -iname "*private*" -o -iname "*ground_truth*" -o -iname "*sample30_truth*" -o -name ".env" -o -name ".env.*" \) -print); \
+	if [ -n "$$leaks" ]; then echo "ERROR: Forbidden private/secret files detected: $$leaks" >&2; exit 1; fi
 	@echo "Zero-leakage filesystem check: PASS"
 
 reproduce:
@@ -44,9 +45,7 @@ reproduce-quick:
 	$(PYTHON) scripts/reproduce.py --mode quick --seed $(SEED) --work-dir $(WORK_DIR)
 
 report:
-	e2s-bench report data/eval_v2_1_4way.json data/eval_v3_1_adaptive_axiom2.json --format markdown
-
-ABS_PYTHON := $(if $(findstring /,$(PYTHON)),$(abspath $(PYTHON)),$(PYTHON))
+	$(PYTHON) -m enterprise2sql.cli report data/eval_v2_1_4way.json --format markdown
 
 paper:
 	$(MAKE) -C paper PYTHON="$(ABS_PYTHON)" paper

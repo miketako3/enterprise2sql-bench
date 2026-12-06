@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import re
 import time
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
-
-import duckdb
 
 from enterprise2sql.agent import BaseAgent, Prediction, VALID_ACTIONS, get_task_id
 from enterprise2sql.env import BenchmarkEnv, ReadOnlyDWH
@@ -19,13 +19,44 @@ from enterprise2sql.metrics import (
     DEFAULT_BOOTSTRAP_SEED,
     compute_metrics,
     infer_ood_class,
+    numeric_match,
+    relative_error_pct,
 )
 
-DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DATA_DIR = DEFAULT_REPO_ROOT / "data"
+
+def resolve_repo_root() -> Path:
+    """Resolve repository root cleanly for both editable and wheel installs."""
+    env_root = os.environ.get("E2S_REPO_ROOT")
+    if env_root:
+        return Path(env_root)
+    cwd = Path.cwd()
+    if (cwd / "data/dev_questions.jsonl").exists():
+        return cwd
+    return Path(__file__).resolve().parents[2]
+
+
+def resolve_data_dir() -> Path:
+    """Resolve benchmark data directory for editable, wheel, and container installs."""
+    env_data = os.environ.get("E2S_DATA_DIR")
+    if env_data:
+        return Path(env_data)
+    cwd_data = Path.cwd() / "data"
+    if (cwd_data / "dev_questions.jsonl").exists():
+        return cwd_data
+    return Path(__file__).resolve().parents[2] / "data"
+
+
+DEFAULT_REPO_ROOT = resolve_repo_root()
+DEFAULT_DATA_DIR = resolve_data_dir()
+
+# Strict allowlist of fields exposed to agents in `sanitize_task()`
+ALLOWED_AGENT_TASK_KEYS: frozenset[str] = frozenset({"task_id", "question_id", "question_en"})
 
 FORBIDDEN_BLIND_KEYS: frozenset[str] = frozenset(
     {
+        "category",
+        "task_type",
+        "split",
         "gold_sql",
         "gold_answer",
         "naive_sql",
@@ -38,6 +69,7 @@ FORBIDDEN_BLIND_KEYS: frozenset[str] = frozenset(
     }
 )
 
+# Tokens prohibited in `data/context_graph.json` (Dev-only graph zero-leakage guardrail)
 FORBIDDEN_PRIVATE_TEST_TOKENS: tuple[str, ...] = (
     "AC_011",
     "AC_023",
@@ -52,10 +84,31 @@ FORBIDDEN_PRIVATE_TEST_TOKENS: tuple[str, ...] = (
     "VectorCore",
     "RankForge",
     "1.0825",
+    "0.006281755",
     "payjp",
     "Tokyo",
     "Q2_2025",
     "Active_Subscription_MRR",
+    "Redwood EU Labs",
+    "Redwood Continental Labs",
+    "ASC 205-20",
+    "Spring Builder Jam",
+    "Meridian Robotics",
+    "Solstice Bio",
+    "Stratos FinTech",
+    "Nimbus Data",
+    "Veridian Compute",
+    "Quanta Grid",
+    "doc_87bf839dbbb5",
+    "doc_6bc898f669d4",
+    "doc_2b2ff6906d2f",
+)
+
+_FORBIDDEN_FILE_PATTERNS = ("private", "ground_truth", "sample30_truth", "parent_only", "secret", "credential")
+_SQL_CLAUSE_RE = re.compile(r"\b(?:SELECT\s+.+\s+FROM|GROUP\s+BY|ORDER\s+BY|ROW_NUMBER\s*\(|PARTITION\s+BY)\b", re.IGNORECASE)
+_PHYSICAL_TABLE_RE = re.compile(
+    r"\b(?:dim_acct|dim_cal|dim_emp|dim_fx|mst_sku|tbl_inv_hdr|tbl_chg_ev_v1|tbl_chg_ev_v2|"
+    r"tbl_fin_adj_log|tbl_sub_hist|tbl_tok_log|tbl_crm_pipe|tbl_gpu_inc|tbl_mkt_tch|tbl_sup_tkt)\b"
 )
 
 
@@ -65,38 +118,21 @@ def load_jsonl(path: Path | str) -> list[dict[str, Any]]:
 
 
 def sanitize_task(task: Mapping[str, Any]) -> dict[str, Any]:
-    """Strip ground-truth and oracle fields before presenting a task to an agent."""
-    sanitized = {k: v for k, v in task.items() if k not in FORBIDDEN_BLIND_KEYS}
+    """Return strictly allowlisted task fields (`task_id`, `question_id`, `question_en`) for agents."""
     tid = get_task_id(task)
-    sanitized.setdefault("task_id", tid)
-    sanitized.setdefault("question_id", tid)
-    return sanitized
+    question_en = task.get("question_en")
+    if not isinstance(question_en, str) or not question_en.strip():
+        raise ValueError(f"Task {tid!r} is missing non-empty 'question_en'.")
+    return {
+        "task_id": tid,
+        "question_id": tid,
+        "question_en": question_en,
+    }
 
 
 def values_match(pred_val: Any, gold_val: Any, rel_tol: float = 0.005, abs_tol: float = 0.01) -> bool:
-    if pred_val is None or gold_val is None:
-        return False
-    try:
-        p = float(pred_val)
-        g = float(gold_val)
-    except (TypeError, ValueError):
-        return False
-    if not (math.isfinite(p) and math.isfinite(g)):
-        return False
-    return abs(p - g) <= max(abs_tol, abs(g) * rel_tol)
-
-
-def relative_error_pct(pred_val: Any, gold_val: Any) -> float | None:
-    if pred_val is None or gold_val is None:
-        return None
-    try:
-        p = float(pred_val)
-        g = float(gold_val)
-    except (TypeError, ValueError):
-        return None
-    if not (math.isfinite(p) and math.isfinite(g)):
-        return None
-    return abs(p - g) / max(1e-9, abs(g)) * 100.0
+    """Delegate numerical comparison to canonical `metrics.numeric_match` (rejecting bool/NaN)."""
+    return numeric_match(pred_val, gold_val, rel_tol=rel_tol, abs_tol=abs_tol)
 
 
 def run_integrity_audit(
@@ -104,36 +140,36 @@ def run_integrity_audit(
     data_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """Run automated integrity & zero-leakage audits over the benchmark repository."""
-    root = Path(root_dir) if root_dir is not None else DEFAULT_REPO_ROOT
+    root = Path(root_dir) if root_dir is not None else resolve_repo_root()
     data = Path(data_dir) if data_dir is not None else (root / "data")
     checks: dict[str, dict[str, Any]] = {}
 
-    # 1. Public dataset counts & blind test sanitization
+    # 1. Public dataset counts & strict blind test schema check
     dev_path = data / "dev_questions.jsonl"
     test_path = data / "test_questions_blind.jsonl"
     dev_rows = load_jsonl(dev_path) if dev_path.exists() else []
     test_rows = load_jsonl(test_path) if test_path.exists() else []
     leaked_blind_keys: list[str] = []
     for row in test_rows:
-        overlap = FORBIDDEN_BLIND_KEYS.intersection(row.keys())
-        if overlap:
-            leaked_blind_keys.append(f"{row.get('question_id')}:{sorted(overlap)}")
+        unexpected = set(row.keys()) - ALLOWED_AGENT_TASK_KEYS
+        if unexpected:
+            leaked_blind_keys.append(f"{row.get('question_id')}:{sorted(unexpected)}")
     checks["public_dataset_and_sanitization"] = {
         "passed": len(dev_rows) == 700 and len(test_rows) == 300 and not leaked_blind_keys,
         "dev_count": len(dev_rows),
         "test_count": len(test_rows),
-        "leaked_keys": leaked_blind_keys,
+        "leaked_keys": leaked_blind_keys[:10],
     }
 
-    # 2. Zero private / ground_truth files in repository
-    skip_parts = {".git", ".venv", "venv", "__pycache__", ".pytest_cache"}
+    # 2. Zero private / ground_truth / credential files across entire repository tree
+    skip_parts = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".cache"}
     forbidden_files: list[str] = []
     if root.exists():
         for p in root.rglob("*"):
             if any(part in skip_parts for part in p.parts):
                 continue
             low = p.name.lower()
-            if "private" in low or "ground_truth" in low:
+            if low == ".env" or low.startswith(".env.") or any(tok in low for tok in _FORBIDDEN_FILE_PATTERNS):
                 forbidden_files.append(str(p.relative_to(root)))
     checks["zero_private_files"] = {
         "passed": len(forbidden_files) == 0,
@@ -151,7 +187,56 @@ def run_integrity_audit(
         "leaked_tokens": cg_leaks,
     }
 
-    # 4. Audit report (Audits 1-7)
+    # 4. Eval JSON files contain ZERO gold= answers or raw test_XXXX IDs
+    eval_leaks: list[str] = []
+    if data.exists():
+        for ep in sorted(data.glob("eval_*.json")):
+            txt = ep.read_text(encoding="utf-8")
+            if "gold=" in txt:
+                eval_leaks.append(f"{ep.name}:gold=")
+            if re.search(r"test_\d{4}", txt):
+                eval_leaks.append(f"{ep.name}:raw_test_id")
+    checks["eval_artifacts_redacted"] = {
+        "passed": len(eval_leaks) == 0,
+        "leaks": eval_leaks,
+    }
+
+    # 5. Chaos docs prose check (zero executable SQL clauses, zero physical DWH table names, anonymous IDs)
+    chaos_path = data / "chaos_docs.jsonl"
+    prose_issues: list[str] = []
+    if chaos_path.exists():
+        for d in load_jsonl(chaos_path):
+            did = str(d.get("doc_id", ""))
+            body = f"{d.get('title', '')} {d.get('content', '')}"
+            if not re.fullmatch(r"doc_[0-9a-f]{12}", did):
+                prose_issues.append(f"non_anon_id:{did}")
+            if _SQL_CLAUSE_RE.search(body):
+                prose_issues.append(f"sql_clause:{did}")
+            if _PHYSICAL_TABLE_RE.search(body):
+                prose_issues.append(f"physical_table:{did}")
+    checks["chaos_docs_clean_prose"] = {
+        "passed": chaos_path.exists() and len(prose_issues) == 0,
+        "issues": prose_issues,
+    }
+
+    # 6. Zero hardcoded authoring sandbox paths in scripts/ & src/
+    hardcoded_paths: list[str] = []
+    author_sandbox_marker = "/working_" + "dir/"
+    for sub in ("src", "scripts", "tools"):
+        sub_dir = root / sub
+        if not sub_dir.exists():
+            continue
+        for pyf in sub_dir.rglob("*.py"):
+            if "__pycache__" in pyf.parts:
+                continue
+            if author_sandbox_marker in pyf.read_text(encoding="utf-8", errors="ignore"):
+                hardcoded_paths.append(str(pyf.relative_to(root)))
+    checks["zero_hardcoded_author_paths"] = {
+        "passed": len(hardcoded_paths) == 0,
+        "matched_files": hardcoded_paths,
+    }
+
+    # 7. Audit report (Audits 1-7)
     audit_path = data / "audit_report.json"
     audit_data = json.loads(audit_path.read_text(encoding="utf-8")) if audit_path.exists() else {}
     audit_ok = bool(
@@ -168,6 +253,7 @@ def run_integrity_audit(
         "passed": audit_ok,
         "version": audit_data.get("version"),
         "fts_total_docs": audit_data.get("fts_total_docs"),
+        "chaos_docs_count": audit_data.get("chaos_docs_count"),
         "ood_classes": audit_data.get("audit_6_ood_novel_test_chaos_classes", []),
     }
 
@@ -181,7 +267,11 @@ def validate_submission(
 ) -> dict[str, Any]:
     """Validate a Blind Test submission JSONL file (300 rows, exact ID match, required fields)."""
     pred_path = Path(jsonl_path)
-    blind_path = Path(blind_test_path) if blind_test_path is not None else (DEFAULT_DATA_DIR / "test_questions_blind.jsonl")
+    blind_path = (
+        Path(blind_test_path)
+        if blind_test_path is not None
+        else (resolve_data_dir() / "test_questions_blind.jsonl")
+    )
 
     errors: list[str] = []
     warnings: list[str] = []
@@ -198,7 +288,7 @@ def validate_submission(
             "file": str(pred_path),
             "num_rows": 0,
             "expected_rows": len(expected_ids),
-            "missing_ids": expected_ids[:10],
+            "missing_ids": expected_ids,
             "extra_ids": [],
             "duplicate_ids": [],
             "action_counts": {},
@@ -225,10 +315,9 @@ def validate_submission(
                 errors.append(f"Line {line_no}: expected JSON object, got {type(obj).__name__}")
                 continue
 
-            # Zero-leakage check on submission payload
             leaked = FORBIDDEN_BLIND_KEYS.intersection(obj.keys())
             if leaked:
-                errors.append(f"Line {line_no}: forbidden ground-truth key(s) present: {sorted(leaked)}")
+                errors.append(f"Line {line_no}: forbidden ground-truth/metadata key(s) present: {sorted(leaked)}")
 
             tid = obj.get("task_id")
             if tid is None and "question_id" in obj:
@@ -253,10 +342,24 @@ def validate_submission(
                 sql = obj.get("sql")
                 val = obj.get("answer_value")
                 has_sql = isinstance(sql, str) and bool(sql.strip())
-                has_val = val is not None and not isinstance(val, bool)
+                has_val = False
+                if val is not None:
+                    if isinstance(val, bool):
+                        errors.append(f"Line {line_no} ({tid}): 'answer_value' must be numeric, not bool.")
+                    else:
+                        try:
+                            fval = float(val)
+                            if math.isfinite(fval):
+                                has_val = True
+                            else:
+                                errors.append(f"Line {line_no} ({tid}): 'answer_value' must be finite.")
+                        except (TypeError, ValueError):
+                            errors.append(
+                                f"Line {line_no} ({tid}): 'answer_value' must be numeric, got {val!r}."
+                            )
                 if not (has_sql or has_val):
                     errors.append(
-                        f"Line {line_no} ({tid}): action='sql' requires non-empty 'sql' or 'answer_value'."
+                        f"Line {line_no} ({tid}): action='sql' requires non-empty 'sql' or numeric 'answer_value'."
                     )
             elif action == "clarify":
                 reason = obj.get("clarify_reason")
@@ -266,11 +369,16 @@ def validate_submission(
                     )
 
             if "latency_sec" in obj and obj["latency_sec"] is not None:
-                try:
-                    if float(obj["latency_sec"]) < 0:
-                        errors.append(f"Line {line_no} ({tid}): 'latency_sec' must be >= 0.")
-                except (TypeError, ValueError):
-                    errors.append(f"Line {line_no} ({tid}): 'latency_sec' must be numeric.")
+                raw_lat = obj["latency_sec"]
+                if isinstance(raw_lat, bool):
+                    errors.append(f"Line {line_no} ({tid}): 'latency_sec' must be numeric, not bool.")
+                else:
+                    try:
+                        lat_f = float(raw_lat)
+                        if not math.isfinite(lat_f) or lat_f < 0:
+                            errors.append(f"Line {line_no} ({tid}): 'latency_sec' must be finite and >= 0.")
+                    except (TypeError, ValueError):
+                        errors.append(f"Line {line_no} ({tid}): 'latency_sec' must be numeric.")
 
     duplicate_ids = sorted(tid for tid, cnt in seen_ids.items() if cnt > 1)
     missing_ids = sorted(expected_id_set - set(seen_ids.keys()))
@@ -310,7 +418,7 @@ class Evaluator:
         abs_tol: float = 0.01,
         sql_timeout_sec: float = 10.0,
     ) -> None:
-        self.data_dir = Path(data_dir) if data_dir is not None else DEFAULT_DATA_DIR
+        self.data_dir = Path(data_dir) if data_dir is not None else resolve_data_dir()
         self.db_path = Path(db_path) if db_path is not None else None
         self.rel_tol = float(rel_tol)
         self.abs_tol = float(abs_tol)
@@ -335,7 +443,7 @@ class Evaluator:
         limit: int | None = None,
         output_path: Path | str | None = None,
     ) -> list[Prediction]:
-        """Run a `BaseAgent` over sanitized tasks from `split`, recording trace & latency."""
+        """Run a `BaseAgent` over strictly sanitized tasks from `split`, recording trace & latency."""
         tasks = self.load_split(split)
         if limit is not None:
             tasks = tasks[: int(limit)]
@@ -382,8 +490,11 @@ class Evaluator:
             raw_preds = list(predictions)
 
         pred_map: dict[str, Prediction] = {}
+        duplicate_pred_ids: list[str] = []
         for item in raw_preds:
             p = item if isinstance(item, Prediction) else Prediction.from_dict(item)
+            if p.task_id in pred_map:
+                duplicate_pred_ids.append(p.task_id)
             pred_map[p.task_id] = p
 
         if questions is None:
@@ -418,9 +529,6 @@ class Evaluator:
         overall_correct = 0
         missing_count = 0
         recall_values: list[float] = []
-        tool_call_counts: list[int] = []
-        total_tokens_list: list[int] = []
-        latencies: list[float] = []
         fail_reasons: Counter[str] = Counter()
         by_cat: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "correct": 0})
         per_task: list[dict[str, Any]] = []
@@ -430,7 +538,10 @@ class Evaluator:
                 tid = get_task_id(q)
                 task_split = str(q.get("split") or split)
                 category = str(q.get("category") or "unknown")
-                task_type = str(q.get("task_type") or ("clarify" if q.get("gold_sql") is None and q.get("gold_answer") is None else "sql"))
+                task_type = str(
+                    q.get("task_type")
+                    or ("clarify" if q.get("gold_sql") is None and q.get("gold_answer") is None else "sql")
+                )
                 by_cat[category]["total"] += 1
 
                 pred = pred_map.get(tid)
@@ -455,14 +566,12 @@ class Evaluator:
                     )
                     continue
 
-                tool_call_counts.append(len(pred.tool_calls))
                 search_calls = sum(
                     1 for e in pred.tool_calls if isinstance(e, Mapping) and e.get("tool") == "search_docs"
                 )
                 dwh_calls = sum(
                     1 for e in pred.tool_calls if isinstance(e, Mapping) and e.get("tool") == "dwh_sql"
                 )
-                latencies.append(pred.latency_sec)
                 tok_total: int | None = None
                 tok_prompt: int | None = None
                 tok_comp: int | None = None
@@ -475,7 +584,6 @@ class Evaluator:
                         tok_prompt = int(pred.token_usage["prompt_tokens"])
                     if "completion_tokens" in pred.token_usage:
                         tok_comp = int(pred.token_usage["completion_tokens"])
-                    total_tokens_list.append(tok_total)
 
                 req_docs = set(q.get("required_doc_ids") or [])
                 if req_docs and pred.cited_doc_ids:
@@ -515,25 +623,45 @@ class Evaluator:
                         if dwh is not None and pred.sql and pred.sql.strip():
                             try:
                                 raw_val = dwh.query_scalar(pred.sql)
-                                if raw_val is not None:
-                                    pred_val = float(raw_val)
                                 ran_ok = True
                             except Exception as exc:
+                                raw_val = None
                                 reason = f"sql_execution_error:{type(exc).__name__}"
+                            if ran_ok:
+                                if raw_val is None:
+                                    reason = "null_sql_result"
+                                elif isinstance(raw_val, bool):
+                                    reason = "non_numeric_answer"
+                                else:
+                                    try:
+                                        f_val = float(raw_val)
+                                        if math.isfinite(f_val):
+                                            pred_val = f_val
+                                        else:
+                                            reason = "non_finite_answer"
+                                    except (TypeError, ValueError):
+                                        reason = "non_numeric_answer"
                         elif pred.answer_value is not None:
-                            try:
-                                pred_val = float(pred.answer_value)
-                                ran_ok = True
-                            except (TypeError, ValueError):
+                            if isinstance(pred.answer_value, bool):
                                 reason = "non_numeric_answer"
+                            else:
+                                try:
+                                    f_val = float(pred.answer_value)
+                                    if math.isfinite(f_val):
+                                        pred_val = f_val
+                                        ran_ok = True
+                                    else:
+                                        reason = "non_finite_answer"
+                                except (TypeError, ValueError):
+                                    reason = "non_numeric_answer"
+                        elif pred.sql and pred.sql.strip() and dwh is None:
+                            reason = "sql_requires_db_path"
                         else:
                             reason = "missing_sql_and_value"
 
                         if ran_ok:
                             sql_exec_ok += 1
-                            if pred_val is None:
-                                reason = "null_sql_result"
-                            else:
+                            if pred_val is not None:
                                 rel_err = relative_error_pct(pred_val, gold_val)
                                 if values_match(pred_val, gold_val, rel_tol=self.rel_tol, abs_tol=self.abs_tol):
                                     sql_correct += 1
@@ -596,6 +724,7 @@ class Evaluator:
             "total_tasks": n,
             "evaluated_tasks": n - missing_count,
             "missing_tasks": missing_count,
+            "duplicate_prediction_ids": sorted(set(duplicate_pred_ids)),
             "tolerance": {"rel_tol": self.rel_tol, "abs_tol": self.abs_tol},
             "overall_correct": overall_correct,
             "overall_accuracy": round(overall_correct / n, 6),
@@ -628,97 +757,18 @@ def score_predictions(
     db_path: Path,
     questions_path: Path,
     predictions_path: Path,
+    rel_tol: float = 0.005,
+    abs_tol: float = 0.01,
 ) -> dict[str, Any]:
-    """Legacy scoring helper preserved for backwards compatibility with built-in baselines."""
+    """Safe scoring helper backed by engine-hardened `ReadOnlyDWH` and `Evaluator`."""
     questions = load_jsonl(questions_path)
-    preds_by_id = {
-        (p.get("task_id") or p["question_id"]): p for p in load_jsonl(predictions_path)
-    }
-    dcon = duckdb.connect(str(db_path), read_only=True)
-
-    exec_ok = 0
-    biz_ok = 0
-    recall_sum = 0.0
-    fail_reasons: dict[str, int] = {}
-    per_question = []
-
-    try:
-        for q in questions:
-            qid = get_task_id(q)
-            pred = preds_by_id.get(qid, {})
-            action = pred.get("action", "sql")
-            cited = list(pred.get("cited_doc_ids", []))
-            cited_set = set(cited)
-            req_set = set(q.get("required_doc_ids", []))
-            recall = len(req_set & cited_set) / len(req_set) if req_set else 1.0
-            recall_sum += recall
-
-            gold_val = dcon.execute(q["gold_sql"]).fetchone()[0] if q.get("gold_sql") else q.get("gold_answer")
-
-            pred_sql = pred.get("sql") or pred.get("predicted_sql")
-            pred_val = pred.get("answer_value") if pred.get("answer_value") is not None else pred.get("predicted_value")
-            sql_ran = False
-            if action == "clarify":
-                sql_ran = True
-            elif pred_sql:
-                try:
-                    pred_val = dcon.execute(pred_sql).fetchone()[0]
-                    sql_ran = True
-                except Exception:
-                    sql_ran = False
-            elif pred_val is not None:
-                sql_ran = True
-
-            if sql_ran:
-                exec_ok += 1
-
-            ok = False
-            reason = "ok"
-            if q.get("task_type") == "clarify":
-                if action != "clarify":
-                    reason = "guessed_despite_conflict"
-                elif req_set and not req_set.issubset(cited_set):
-                    reason = "missing_conflict_source"
-                else:
-                    ok = True
-                    reason = "ok_clarified"
-            else:
-                if action == "clarify":
-                    reason = "false_abstain"
-                elif not sql_ran:
-                    reason = "sql_execution_error"
-                elif not values_match(pred_val, gold_val, rel_tol=0.001, abs_tol=1.0):
-                    reason = pred.get("failure_hint") or "wrong_business_value"
-                else:
-                    ok = True
-
-            if ok:
-                biz_ok += 1
-            else:
-                fail_reasons[reason] = fail_reasons.get(reason, 0) + 1
-
-            per_question.append(
-                {
-                    "question_id": qid,
-                    "category": q.get("category"),
-                    "task_type": q.get("task_type"),
-                    "sql_exec_ok": sql_ran,
-                    "business_ok": ok,
-                    "doc_recall": round(recall, 3),
-                    "gold_value": float(gold_val) if gold_val is not None else None,
-                    "predicted_value": float(pred_val) if pred_val is not None else None,
-                    "reason": reason,
-                }
-            )
-    finally:
-        dcon.close()
-
-    n = len(questions)
+    evaluator = Evaluator(db_path=db_path, rel_tol=rel_tol, abs_tol=abs_tol)
+    report = evaluator.evaluate(predictions=predictions_path, questions=questions)
     return {
-        "num_questions": n,
-        "sql_exec_rate": round(exec_ok / n * 100, 1) if n else 0.0,
-        "doc_recall": round(recall_sum / n * 100, 1) if n else 0.0,
-        "business_accuracy": round(biz_ok / n * 100, 1) if n else 0.0,
-        "fail_reasons": fail_reasons,
-        "per_question": per_question,
+        "num_questions": report["total_tasks"],
+        "sql_exec_rate": round(report["sql_exec_rate"] * 100.0, 1),
+        "doc_recall": round((report["doc_recall"] or 0.0) * 100.0, 1),
+        "business_accuracy": report["overall_accuracy_pct"],
+        "fail_reasons": report["failure_breakdown"],
+        "per_question": report["per_task"],
     }

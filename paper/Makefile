@@ -42,7 +42,9 @@ figures:
 
 tables:
 	@mkdir -p tables
-	e2s-bench report ../data/eval_v2_1_4way.json ../data/eval_v3_1_adaptive_axiom2.json \
+	$(PYTHON) -m enterprise2sql.cli report ../data/eval_v2_1_4way.json \
+		--format latex --label tab:v21_ablation --output tables/v21_4way.tex
+	$(PYTHON) -m enterprise2sql.cli report ../data/eval_v3_1_adaptive_axiom2.json \
 		--format latex --label tab:main_results --output tables/main_results.tex
 
 check:

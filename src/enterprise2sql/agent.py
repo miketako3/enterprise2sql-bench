@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -49,17 +50,28 @@ class Prediction:
             raise ValueError(f"Prediction.action must be 'sql' or 'clarify', got {self.action!r}.")
         self.action = act  # type: ignore[assignment]
 
-        if self.latency_sec < 0:
-            raise ValueError(f"Prediction.latency_sec must be >= 0, got {self.latency_sec!r}.")
-        self.latency_sec = float(self.latency_sec)
+        if self.latency_sec is None:
+            self.latency_sec = 0.0
+        elif isinstance(self.latency_sec, bool):
+            raise ValueError("Prediction.latency_sec must be a finite non-negative float, not bool.")
+        else:
+            lat = float(self.latency_sec)
+            if not math.isfinite(lat) or lat < 0.0:
+                raise ValueError(
+                    f"Prediction.latency_sec must be finite and >= 0, got {self.latency_sec!r}."
+                )
+            self.latency_sec = lat
+
+        if isinstance(self.answer_value, float) and not math.isfinite(self.answer_value):
+            raise ValueError(f"Prediction.answer_value must be finite, got {self.answer_value!r}.")
 
         if self.sql is not None:
             self.sql = str(self.sql)
         if self.clarify_reason is not None:
             self.clarify_reason = str(self.clarify_reason)
-        self.tool_calls = list(self.tool_calls)
-        self.token_usage = {str(k): int(v) for k, v in self.token_usage.items()}
-        self.cited_doc_ids = [str(doc_id) for doc_id in self.cited_doc_ids]
+        self.tool_calls = list(self.tool_calls or [])
+        self.token_usage = {str(k): int(v) for k, v in (self.token_usage or {}).items()}
+        self.cited_doc_ids = [str(doc_id) for doc_id in (self.cited_doc_ids or [])]
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to canonical JSON-compatible dictionary."""
@@ -76,8 +88,8 @@ class Prediction:
         }
 
     def to_json(self) -> str:
-        """Serialize to a single JSON line."""
-        return json.dumps(self.to_dict(), ensure_ascii=False)
+        """Serialize to a single strict JSON line (disallowing NaN/Infinity)."""
+        return json.dumps(self.to_dict(), ensure_ascii=False, allow_nan=False)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Prediction:
@@ -104,7 +116,8 @@ class Prediction:
         clarify_reason = data.get("clarify_reason") or data.get("reason")
         tool_calls = data.get("tool_calls") or []
         token_usage = data.get("token_usage") or {}
-        latency_sec = data.get("latency_sec", 0.0)
+        raw_lat = data.get("latency_sec", 0.0)
+        latency_sec = 0.0 if raw_lat is None else raw_lat
         cited_doc_ids = data.get("cited_doc_ids") or []
 
         return cls(
@@ -115,7 +128,7 @@ class Prediction:
             clarify_reason=clarify_reason,
             tool_calls=list(tool_calls),
             token_usage=dict(token_usage),
-            latency_sec=float(latency_sec),
+            latency_sec=latency_sec,  # type: ignore[arg-type]
             cited_doc_ids=list(cited_doc_ids),
         )
 
@@ -139,7 +152,7 @@ class BaseAgent(ABC):
         """Solve a single benchmark task using the provided read-only environment.
 
         Args:
-            task: Sanitized task dict containing at least `question_id`/`task_id` and `question_en`.
+            task: Sanitized task dict containing strictly `task_id`, `question_id`, and `question_en`.
             env: BenchmarkEnv providing `env.dwh`, `env.search`, and optional `env.context_graph`.
 
         Returns:

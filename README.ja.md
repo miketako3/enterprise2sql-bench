@@ -2,22 +2,24 @@
 
 [English README](./README.md) | [論文形式レポート (JA: `docs/PAPER.ja.md`)](./docs/PAPER.ja.md) | [Technical Paper (EN: `docs/PAPER.md`)](./docs/PAPER.md) | [ベンチマーク仕様・監査レポート (`docs/BENCHMARK_SPEC.md`)](./docs/BENCHMARK_SPEC.md)
 
-**Enterprise2SQL-Bench**（`v0.0.1`）は、「**Pure NL2SQL だけでなく、ナイーブな LLM＋検索（RAG）も現実の企業カオスでは破綻し、構造化された組織コンテキスト層（Context Graph）が不可欠である**」ことを実証するための **1,000タスク規模（公開 Dev 700問 + 非公開 Entity-Disjoint Test 300問）** のオープンベンチマークです。
+**Enterprise2SQL-Bench**（`v0.1.0` / ベンチマーク仕様 v3.1）は、「**Pure NL2SQL だけでなく、ナイーブな LLM＋検索（RAG）も現実の企業カオスでは破綻し、構造化された組織コンテキスト層（Context Graph）が不可欠である**」ことを実証するための **1,000タスク規模（公開 Dev 700問 + 非公開 Entity-Disjoint Test 300問）** のオープンベンチマークです。
 
-Onyx 社公開の [EnterpriseRAG-Bench](https://github.com/onyx-dot-app/EnterpriseRAG-Bench)（MIT ライセンス）から抽出した **50,040+ 文書**（完全匿名 SHA-1 ID 化・文書内 SQL 断片ゼロ）と、15テーブルの不透明レガシー DuckDB DWH を統合しています。
+Onyx 社公開の [EnterpriseRAG-Bench](https://github.com/onyx-dot-app/EnterpriseRAG-Bench)（MIT ライセンス・固定コミット `69916e31c68a`）由来の **50,040 文書**（背景 49,997 件＋ドメイン/罠 43 件、匿名 SHA-1 ID、本文内実行可能 SQL・物理テーブル名ゼロ）と、決定論的 15 テーブル不透明レガシー DuckDB DWH（**14,686 行**、`--seed 42`）を統合しています。
 
-## 主な実測結果（Dev 既知領域 vs 未知 OOD Test の4アーキテクチャ比較）
+## 主な実測結果（層化抽出 $N=30$：公開 Dev 18 問 vs 未知 Test 12 問）
 
-`context_graph.json` から Private Test 300問の情報を 100% 排除（CI でゼロリーク自動検証）し、Private Test に Dev 未出の新種カオス文書 3 件（M&A 売却 ASC 205-20、財務部 Yen カラー遡及レート、DevRel スプリングハッカソン特例）を質問文との語彙重複ゼロで配置した条件での 4 アーキテクチャ盲検比較結果は以下の通りです。
+`context_graph.json` から Private Test 300 問の情報を 100% 排除（CI でゼロリーク自動検証）し、Private Test に Dev 未出の新種カオス文書 3 件（M&A 売却 ASC 205-20、財務部 Yen カラー遡及レート、DevRel スプリングハッカソン特例）を FTS5 Porter 語幹重複ゼロ（Audit 7 PASS）で配置した評価結果は以下の通りです。
 
 ![Enterprise2SQL-Bench OOD Evaluation Results](./assets/e2s_v3_1_final_ood_results.png)
 
-| アーキテクチャ（同一 LLM: Gemini） | 全体 (30問) | 公開 Dev (18問) | 未知 OOD Test (12問) | $\Delta_{\text{OOD}}$ |
-|---|---:|---:|---:|---:|
-| **1. Pure NL2SQL**（DBのみ） | 10.0% | 16.7% | **0.0%** | +16.7 pt |
-| **2. Naive Gemini + Search**（Top-5 検索） | 30.0% | 16.7% | **50.0%** | — |
-| **3. Static Dev-Only Context Graph** | 60.0% | **100.0%** | **0.0%** | **+100.0 pt** |
-| **4. Adaptive Graph + Live Search** | **80.0%** | **100.0%** | **50.0%** | **+50.0 pt** |
+| アーキテクチャ（同一 LLM: Gemini, $N=30$） | 評価コーパス | 全体 (95% CI) | 公開 Dev (18問) | 未知 Test (12問) | $\Delta_{\text{OOD}}$ (pt) |
+|---|---|---:|---:|---:|---:|
+| **1. Pure NL2SQL**（DBのみ） | v2.0/v2.1 | 10.0% `[0.0, 20.0]` | 16.7% | **0.0%** | +16.7 |
+| **2. Naive LLM + Search**（Top-5 検索） | v2.0/v2.1 | 30.0% `[13.3, 46.7]` | 16.7% | 50.0% | -33.3 |
+| **3. Static Dev-Only Context Graph** | v2.1 | 60.0% `[43.3, 76.7]` | **100.0%** | **0.0%** | **+100.0** |
+| **4. Adaptive Graph + Live Search (v3.1 OOD)** | **v3.1 OOD** | **80.0%** `[63.3, 93.3]` | **100.0%** | **50.0%** `[25.0, 75.0]` | **+50.0** |
+
+> **透明性注記**: 初期スナップショット（$N=30$、重複除去後 27 ユニーク質問）では 1〜3 は v2.0/v2.1 コーパス、4 は v3.1 厳密公理 2 OOD コーパスで評価しています（同一コーパス統制表と統計的限界の詳細は [`docs/PAPER.ja.md`](./docs/PAPER.ja.md) §6・§7 を参照）。任意の LLM での全 700 Dev / 300 Test 評価は `enterprise2sql` SDK から実行可能です。
 
 - **結果の要点**: Adaptive Agent は Dev で既知の領域（18/18）は 100% 解けた一方、未知 OOD Test では **M&A 子会社売却除外（0/4問・誤差 4.4%）** と **DevRel ハッカソン特例コホート（0/2問・誤差 9.7%〜10.0%）** を取りこぼしました（全体 80.0%、OOD 汎化ギャップ $\Delta_{\text{OOD}} = +50.0\text{ pt}$）。語彙重複ゼロの未知組織イベントに対しては、都度検索だけでなく **継続的に自動更新される組織コンテキスト基盤（Living Context Graph）** が不可欠であることを示しています。
 

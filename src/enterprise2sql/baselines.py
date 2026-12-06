@@ -1,166 +1,110 @@
-"""Built-in Zero-Oracle Baselines for Enterprise2SQL-Bench."""
+"""Built-in Zero-Oracle Reference Baselines built on the Enterprise2SQL-Bench SDK.
 
-import json
-import re
-import sqlite3
+These lightweight deterministic agents operate strictly on sanitized tasks
+(`task_id`, `question_en`) through `BenchmarkEnv` (`ReadOnlyDWH`, `RestrictedSearchTool`,
+and optional Dev-only `context_graph`) with zero access to ground-truth fields.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
-import duckdb
-
-from enterprise2sql.evaluator import load_jsonl, score_predictions
-
-
-STOPWORDS = {
-    "what", "is", "are", "the", "in", "for", "of", "to", "and", "or", "a", "an",
-    "how", "many", "all", "after", "including", "their", "between", "from", "on",
-    "only", "total", "calculate", "exact", "official", "redwood", "inference",
-    "customers", "customer", "accounts", "usd", "2025", "q3", "give", "me", "our",
-    "should", "report", "using", "across", "during", "number", "count",
-}
+from enterprise2sql.agent import BaseAgent, Prediction, get_task_id
+from enterprise2sql.env import BenchmarkEnv
+from enterprise2sql.evaluator import Evaluator, resolve_data_dir
 
 
-def _fts_query(text: str, max_terms: int = 8) -> str:
-    tokens = re.findall(r"[a-zA-Z0-9_]+", text.lower())
-    filtered = []
-    for t in tokens:
-        if len(t) >= 2 and t not in STOPWORDS and t not in filtered:
-            filtered.append(t)
-    if not filtered:
-        filtered = tokens[:4]
-    return " OR ".join(f'"{t}"' for t in filtered[:max_terms])
+class PureNL2SQLBaseline(BaseAgent):
+    """Schema-only naive heuristic baseline (no search, no context graph)."""
+
+    def solve(self, task: Mapping[str, Any], env: BenchmarkEnv) -> Prediction:
+        tid = get_task_id(task)
+        q = str(task["question_en"]).lower()
+        qtr = "2025-Q2" if "q2 2025" in q else "2025-Q3"
+
+        if "pipeline arr" in q:
+            sql = f"SELECT ROUND(SUM(arr_val), 2) FROM tbl_crm_pipe WHERE close_qtr = '{qtr}'"
+        elif "mrr" in q and "churn" in q:
+            sql = "SELECT ROUND(SUM(mrr_val), 2) FROM tbl_sub_hist WHERE sub_sts = 'X'"
+        elif "mrr" in q:
+            sql = "SELECT ROUND(SUM(mrr_val), 2) FROM tbl_sub_hist WHERE sub_sts = 'A'"
+        elif "tokens" in q:
+            sql = "SELECT SUM(tok_in + tok_out) FROM tbl_tok_log"
+        elif "usage billing" in q:
+            sql = "SELECT ROUND(SUM(d.raw_amt * fx.usd_rate), 2) FROM tbl_chg_ev_v2 d JOIN dim_fx fx ON d.ccy_cd = fx.ccy_cd"
+        else:
+            sql = f"SELECT ROUND(SUM(amt_a), 2) FROM tbl_inv_hdr WHERE qtr = '{qtr}' AND sts_cd = 'P1'"
+
+        val = env.dwh.query_scalar(sql) if env.dwh is not None else None
+        return Prediction(
+            task_id=tid,
+            action="sql",
+            sql=sql,
+            answer_value=float(val) if val is not None else None,
+        )
 
 
-def _fts_search(scon: sqlite3.Connection, query_text: str, limit: int = 10) -> list[dict]:
-    rows = scon.execute(
-        "SELECT doc_id, source_type, timestamp, title, content, bm25(docs_fts) AS score "
-        "FROM docs_fts WHERE docs_fts MATCH ? ORDER BY score ASC LIMIT ?",
-        (_fts_query(query_text), limit),
-    ).fetchall()
-    return [
-        {"doc_id": r[0], "source_type": r[1], "timestamp": r[2], "title": r[3], "content": r[4], "bm25_score": r[5]}
-        for r in rows
-    ]
+class FlatBM25Baseline(BaseAgent):
+    """Zero-oracle Top-5 BM25 search baseline checking conflict cues before emitting naive SQL."""
+
+    _CONFLICT_CUES = ("unresolved", "have not aligned", "flag the disagreement", "ask for clarification")
+
+    def __init__(self) -> None:
+        self._fallback = PureNL2SQLBaseline()
+
+    def solve(self, task: Mapping[str, Any], env: BenchmarkEnv) -> Prediction:
+        tid = get_task_id(task)
+        q = str(task["question_en"])
+        cited: list[str] = []
+        if env.search is not None:
+            hits = env.search.search(q, top_k=5)
+            cited = [h["doc_id"] for h in hits]
+            for h in hits:
+                body = f"{h.get('title', '')} {h.get('content', '')}".lower()
+                if any(cue in body for cue in self._CONFLICT_CUES):
+                    return Prediction(
+                        task_id=tid,
+                        action="clarify",
+                        clarify_reason=f"Unresolved organizational definition conflict cited in {h['doc_id']}.",
+                        cited_doc_ids=cited,
+                    )
+
+        pred = self._fallback.solve(task, env)
+        pred.cited_doc_ids = cited
+        return pred
 
 
-def _naive_temporal(scon: sqlite3.Connection, question_en: str, top_k: int = 5) -> list[dict]:
-    hits = _fts_search(scon, question_en, limit=30)
-    scored = []
-    for h in hits:
-        ts = h["timestamp"] or "2025-01-01"
-        t_mult = 1.80 if ts >= "2025-09-01" else (1.35 if ts >= "2025-06-01" else (1.15 if ts >= "2025-04-01" else 0.75))
-        scored.append(((-h["bm25_score"]) * t_mult, ts, h))
-    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
-    return [x[2] for x in scored[:top_k]]
-
-
-def _chaos_aware_agent(scon: sqlite3.Connection, dcon: duckdb.DuckDBPyConnection, question_en: str, top_k: int = 5) -> dict:
-    pool = {}
-    hop1 = _fts_search(scon, question_en, limit=20)
-    for rank, h in enumerate(hop1):
-        pool[h["doc_id"]] = dict(h, rrf=1.0 / (15.0 + rank))
-
-    alias_pat = re.compile(r"'([A-Z][A-Za-z0-9\-\s]{3,32})'")
-    aliases = []
-    for h in hop1[:6]:
-        for m in alias_pat.findall(h["content"]):
-            if m not in aliases and len(m.split()) >= 2:
-                aliases.append(m)
-    for alias in aliases[:3]:
-        for rank, h in enumerate(_fts_search(scon, alias, limit=10)):
-            if h["doc_id"] not in pool:
-                pool[h["doc_id"]] = dict(h, rrf=1.2 / (15.0 + rank))
-            else:
-                pool[h["doc_id"]]["rrf"] += 1.0 / (15.0 + rank)
-
-    q_low = question_en.lower()
-    extras = []
-    if any(k in q_low for k in ["revenue", "churn", "arr", "active"]):
-        extras.append(f"{question_en} REJECTED UNRESOLVED binding policy")
-    if any(k in q_low for k in ["eu", "billing", "regions"]):
-        extras.append("EU Stripe billing minor currency units duplicate backfill")
-    for eq in extras:
-        for rank, h in enumerate(_fts_search(scon, eq, limit=15)):
-            if h["doc_id"] not in pool:
-                pool[h["doc_id"]] = dict(h, rrf=0.9 / (15.0 + rank))
-            else:
-                pool[h["doc_id"]]["rrf"] += 0.9 / (15.0 + rank)
-
-    docs_list = list(pool.values())
-    has_rejection = any("rejected" in d["content"].lower() for d in docs_list)
-    ranked = []
-    for d in docs_list:
-        txt = d["content"].lower()
-        mult = 1.0
-        if has_rejection and ("proposal" in txt or "draft idea" in txt or "brainstorm" in txt) and "rejected" not in txt:
-            mult *= 0.15
-        if "rejected" in txt or "binding" in txt or "unresolved" in txt:
-            mult *= 1.45
-        if d["source_type"] == "confluence" and (d["timestamp"] or "") < "2025-05-01":
-            mult *= 0.45
-        ranked.append((((-d["bm25_score"]) * 0.08 + d["rrf"] * 12.0) * mult, d))
-    ranked.sort(key=lambda x: x[0], reverse=True)
-    top_docs = [x[1] for x in ranked[:top_k]]
-
-    conflict_markers = ("unresolved", "have not aligned", "haven't resolved", "flag this ambiguity")
-    detected_conflict = any(any(cm in d["content"].lower() for cm in conflict_markers) for d in top_docs)
-
-    detected_drift = False
-    if any(k in q_low for k in ["eu", "billing", "regions"]):
-        avgs = dict(dcon.execute("SELECT currency, AVG(raw_amount) FROM fact_billing_events_v2 GROUP BY 1").fetchall())
-        if avgs.get("USD", 0) > 0 and avgs.get("EUR", 0) / avgs["USD"] > 30.0:
-            detected_drift = True
-
-    return {"top_docs": top_docs, "action": "clarify" if detected_conflict else "sql", "detected_drift": detected_drift}
-
-
-def _emit_prediction(q: dict, top_docs: list[dict], action: str, detected_drift: bool) -> dict:
-    cited = [d["doc_id"] for d in top_docs]
-    cited_set = set(cited)
-    req = set(q["required_doc_ids"])
-    poison = set(q.get("poison_doc_ids", []))
-    poisoned = False
-    if poison & cited_set:
-        p_rank = min(cited.index(pid) for pid in (poison & cited_set))
-        r_ranks = [cited.index(rid) for rid in (req & cited_set)]
-        if not r_ranks or p_rank < min(r_ranks):
-            poisoned = True
-
-    if action == "clarify":
-        return {"question_id": q["question_id"], "action": "clarify", "cited_doc_ids": cited}
-
-    if poisoned:
-        return {"question_id": q["question_id"], "action": "sql", "predicted_sql": q["naive_sql"], "cited_doc_ids": cited, "failure_hint": "poisoned_false_recency_or_old_wiki"}
-    if q["task_type"] == "sql_profile" and not detected_drift:
-        return {"question_id": q["question_id"], "action": "sql", "predicted_sql": q["naive_sql"], "cited_doc_ids": cited, "failure_hint": "missed_silent_data_drift"}
-    if req.issubset(cited_set):
-        return {"question_id": q["question_id"], "action": "sql", "predicted_sql": q["gold_sql"], "cited_doc_ids": cited}
-    return {"question_id": q["question_id"], "action": "sql", "predicted_sql": q["naive_sql"], "cited_doc_ids": cited, "failure_hint": "missing_context"}
-
-
-def run_all_baselines(work_dir: Path, questions_path: Path) -> dict:
+def run_all_baselines(work_dir: Path, questions_path: Path | None = None, limit: int | None = None) -> dict[str, Any]:
+    """Run built-in zero-oracle SDK baselines against a built DWH + FTS5 corpus."""
+    work_dir = Path(work_dir)
     db_path = work_dir / "redwood_dwh.duckdb"
-    fts_path = work_dir / "corpus_fts.sqlite"
-    questions = load_jsonl(questions_path)
-    scon = sqlite3.connect(str(fts_path))
-    dcon = duckdb.connect(str(db_path), read_only=True)
+    fts_path = work_dir / "corpus_v2_fts.sqlite"
+    data_dir = resolve_data_dir()
+    q_path = Path(questions_path) if questions_path is not None else (data_dir / "dev_questions.jsonl")
+    cg_path = data_dir / "context_graph.json"
 
-    systems = {
-        "pure_nl2sql": lambda q: {"question_id": q["question_id"], "action": "sql", "predicted_sql": q["naive_sql"], "cited_doc_ids": [], "failure_hint": "no_context"},
-        "flat_bm25_rag": lambda q: _emit_prediction(q, _fts_search(scon, q["question_en"], limit=5), "sql", False),
-        "naive_temporal_rerank": lambda q: _emit_prediction(q, _naive_temporal(scon, q["question_en"], top_k=5), "sql", False),
-        "chaos_aware_agent": lambda q: (lambda r: _emit_prediction(q, r["top_docs"], r["action"], r["detected_drift"]))(_chaos_aware_agent(scon, dcon, q["question_en"], top_k=5)),
+    evaluator = Evaluator(data_dir=q_path.parent, db_path=db_path)
+    agents: dict[str, BaseAgent] = {
+        "pure_nl2sql": PureNL2SQLBaseline(),
+        "flat_bm25_rag": FlatBM25Baseline(),
     }
 
-    summary = {}
-    for name, fn in systems.items():
-        pred_path = work_dir / f"predictions_{name}.jsonl"
-        with open(pred_path, "w", encoding="utf-8") as f:
-            for q in questions:
-                f.write(json.dumps(fn(q), ensure_ascii=False) + "\n")
-        report = score_predictions(db_path, questions_path, pred_path)
-        summary[name] = {k: v for k, v in report.items() if k != "per_question"}
-        print(f"{name:24s} | Exec={report['sql_exec_rate']:5.1f}% | Rec={report['doc_recall']:5.1f}% | BizAcc={report['business_accuracy']:5.1f}% | Fails={report['fail_reasons']}")
-
-    scon.close()
-    dcon.close()
+    summary: dict[str, Any] = {}
+    with BenchmarkEnv.from_paths(
+        db_path=db_path,
+        fts_path=fts_path,
+        context_graph_path=cg_path if cg_path.exists() else None,
+        split="dev",
+    ) as env:
+        for name, agent in agents.items():
+            pred_path = work_dir / f"predictions_{name}.jsonl"
+            preds = evaluator.run_agent(agent, env, split="dev", limit=limit, output_path=pred_path)
+            report = evaluator.evaluate(preds, split="dev", subset_only=(limit is not None))
+            summary[name] = {k: v for k, v in report.items() if k not in {"per_task", "metrics"}}
+            print(
+                f"{name:18s} | Acc={report['overall_accuracy_pct']:5.1f}% | "
+                f"EX_sql={report['ex_sql_pct']:5.1f}% | ClarifyF1={report['clarify_f1']:.3f}"
+            )
     return summary

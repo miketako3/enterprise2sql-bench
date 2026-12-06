@@ -35,9 +35,10 @@ def test_numeric_match_strict_and_standard_tolerances():
     # 0.2% error fails strict 1e-4, but passes standard 5e-3 (0.5%)
     assert numeric_match(10020.0, 10000.0, rel_tol=STRICT_REL_TOL, abs_tol=1e-2) is False
     assert numeric_match(10020.0, 10000.0, rel_tol=5e-3, abs_tol=1e-2) is True
-    # NaN / None rejected
+    # NaN / None / bool rejected
     assert numeric_match(float("nan"), 100.0) is False
     assert numeric_match(None, 100.0) is False
+    assert numeric_match(True, 1.0) is False
     assert relative_error_pct(110.0, 100.0) == pytest.approx(10.0)
 
 

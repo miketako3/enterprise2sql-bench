@@ -13,7 +13,7 @@ For any SQL task $\tau_i \in \mathcal{T}_{\text{sql}}$ with predicted action $\h
 
 $$\mathbb{I}_{\text{match}}(\hat{y}_i, y^*_i; \tau_{\text{rel}}, \tau_{\text{abs}}) = \mathbb{I}\!\left[\,|\hat{y}_i - y^*_i| \le \max\!\left(\tau_{\text{abs}},\; \tau_{\text{rel}} \cdot |y^*_i|\right)\,\right]$$
 
-- **Strict numerical tolerance (`ex_sql_strict_1e4`)**: $\tau_{\text{rel}} = 10^{-4}$ ($0.01\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STRICT_REL_TOL = 1e-4`). Guards against rounding drift while remaining invariant to cent-level floating-point representation differences.
+- **Strict numerical tolerance (`ex_sql_strict_1e4`)**: $\tau_{\text{rel}} = 10^{-4}$ ($0.01\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STRICT_REL_TOL = 1e-4`). Computed whenever exact predicted scalar values or relative errors are recorded (returns `None` on legacy summary snapshots that did not archive passing predictions).
 - **Standard benchmark tolerance (`ex_sql`)**: $\tau_{\text{rel}} = 5 \times 10^{-3}$ ($0.5\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STANDARD_REL_TOL = 5e-3`), matching the official benchmark audit criterion (where all naive SQL baselines diverge by $>0.5\%$, median $37.85\%$).
 
 SQL Execution Accuracy is:

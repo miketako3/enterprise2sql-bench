@@ -1,91 +1,89 @@
-# Enterprise2SQL-Bench — ベンチマーク仕様・構築手法・妥当性監査レポート
+# Enterprise2SQL-Bench — ベンチマーク仕様・構築手法・7段階妥当性監査レポート
 
-本書は **Enterprise2SQL-Bench（v0.0.1）** について、**何をどうベンチマーク化したのか**、**どうやって1,000タスクとエンタープライズ環境を構築したのか**、そして**ベンチマークの内容が数学的・論理的に正しいことをどう検証（監査）したのか**を体系的にまとめた技術仕様書です。
+本書は **Enterprise2SQL-Bench（仕様 v3.1 / パッケージ v0.1.0）** について、**何をどうベンチマーク化したのか**、**1,000タスクとエンタープライズ環境をどう決定論的に構築したのか**、そして**7段階の自動妥当性監査（Audits 1–7）とゼロリーク検証をどう保証しているか**を体系的にまとめた技術仕様書です。
 
 ---
 
 ## 1. ベンチマークの目的と設計思想
 
-既存の Text-to-SQL ベンチマーク（Spider / BIRD 等）の多くは、「英語で意味が自明なカラム名（例：`is_internal_test`, `credit_offset_usd`, `status='approved'`）」と「DBスキーマだけで完結する正解」を前提としています。しかし現実の企業データウェアハウス（DWH）では、以下の理由で Pure NL2SQL が機能しません。
+従来の Text-to-SQL ベンチマーク（Spider / BIRD 等）の多くは、英語で意味が自明なカラム名と DB スキーマだけで完結する正解を前提としています。しかし現実の企業データウェアハウス（DWH）では、以下の **4 つの構造的公理（Organizational Context Chaos）** により Pure NL2SQL および単純な LLM＋検索（RAG）が破綻します。
 
-1. **レガシーな不透明スキーマ（Opaque Legacy Schema）**: `amt_a`, `amt_b`, `amt_c`, `acct_type_flg IN (0,1,2,9)`, `wf_state IN (10,20,30,90)`, `end_rsn_cd IN ('R01'..'R05')` のように、カラム名やコード値を見ただけでは業務上の意味が一切わからない。
-2. **非外れ値の暗黙データドリフト（Non-Outlier Silent Data Drift）**: 100倍の異常値なら LLM が DB プロファイリングだけで気付けますが、現実の「EU 請求の 20% VAT 内税混入（`/ 1.135`）」「日本リージョンの 10% 消費税内税混入（`/ 1.0825`）」「`seq_tag=2` の Upsert 訂正行（`SELECT DISTINCT` では消せない）」は、数値分布だけを見ても異常値として検知不可能です。
-3. **組織コンテキストの分断とガバナンス（Fragmented Context & Governance）**: 正しい計算式や除外ルールは Confluence には古いまま放置され、最新の承認済みルールは Fireflies の会議議事録（口頭合意）や CFO の承認メールに散在し、さらに Slack には「日付だけは新しいが未承認・却下された提案（False Recency）」が大量に紛れ込んでいます。
-4. **未解決の部門間対立（Unresolved Conflict）**: 営業と経理が定義で対立して未決裁のままになっている指標に対して、勝手に数値を捏造せず **`action: "clarify"`**（確認・エスカレーション）を返せるかどうかも実務では不可欠です。
+1. **公理 1（スキーマ非識別性）**: `amt_a`, `amt_b`, `amt_c`, `acct_type_flg IN (0,1,2,9)`, `wf_state IN (10,20,30,90)`, `end_rsn_cd IN ('R01'..'R05')` のように、カラム名・コード値・数値分布のみでは業務定義が復元不能。
+2. **公理 2（語彙的非結合性 / Unknown-Unknowns）**: 質問文と必須の制約文書との間に FTS5 Porter 語幹ベースでの内容語重複が存在せず（$\text{Lex}(q) \cap \text{Lex}(R^*_{\text{hidden}}) = \emptyset$）、単純検索ではクエリ自体を想起不能。
+3. **公理 3（時間・権限の非単調性 / False Recency）**: 日付は新しいが未承認・却下された Slack 提案が、過去の公式承認ルール（CFO 議事録・承認メール等）と競合する。
+4. **公理 4（組織的決定不能性 / Undecidability）**: 部門間の定義対立が未決裁のまま並存しており、数値を捏造せず `action: "clarify"` を返すことが唯一の正解となる。
 
 ---
 
-## 2. 環境構成（DWH + エンタープライズ文書コーパス）
+## 2. 環境構成（15テーブル DuckDB DWH + 50,040文書 FTS5 コーパス）
 
-本ベンチマークは、Onyx 社公開のリアルな企業コーパス **EnterpriseRAG-Bench**（架空の AI インフラ企業 *Redwood Inference*、MIT ライセンス）を土台に、以下の2つのデータストアを結合して構築しています。
+本ベンチマークは、Onyx 社公開の MIT ライセンス企業コーパス **EnterpriseRAG-Bench**（固定コミット `69916e31c68aa5963c00248fd7f0bc12d04fd235`）を土台に、以下の 2 つのデータストアと Dev 専用コンテキストグラフを結合しています。
 
-### 2.1 不透明レガシー DWH（`redwood_dwh.duckdb`：15テーブル・85,821行）
+### 2.1 不透明レガシー DWH（`redwood_dwh.duckdb`：15テーブル・14,686行、`--seed 42` で決定論的再現）
 
-| テーブル名 | 行数 | 主なカラム | 現実の企業カオス要素（DBだけでは判別不能） |
+| テーブル名 | 行数 | 主なカラム | 現実の企業カオス要素（Dev 公開例） |
 |---|---:|---|---|
-| `dim_acct` | 136 | `acct_cd`, `acct_nm`, `seg_cd`, `rgn_cd`, `acct_type_flg` | `0`=直接外部顧客, `1`=パートナー経由外部顧客, `2`=社内QA/Bot（除外）, `9`=論理削除（除外）。**全1,000問共通で `acct_type_flg IN (0, 1)` が正**。 |
-| `mst_sku` | 8 | `sku_id`, `sku_desc`, `cls_cd`, `unit_px` | `SKU_101`〜`SKU_105`（Dev用）、`SKU_201`〜`SKU_203`（Private Test用）。`sku_desc` は `Compute Tier A` 等の汎用名のみで、社内コードネーム（Project Falcon 等）は一切含まない。 |
-| `tbl_inv_hdr` | 1,224 | `inv_id`, `acct_cd`, `inv_dt`, `qtr`, `sts_cd`, `amt_a`, `amt_b`, `amt_c` | `sts_cd`: `P1`=入金済, `V9`=無効。`amt_a`=グロス請求, `amt_b`=クレジット相殺, **`amt_c`=社内ボーナス引当金（引いてはいけない罠カラム）**。 |
-| `tbl_chg_ev_v2` | 31,752 | `ev_id`, `seq_tag`, `acct_cd`, `sku_id`, `ev_dt`, `ccy_cd`, `raw_amt` | ① 8/1–10の完全重複 + 8/11–15の `seq_tag=2` Upsert訂正（`ROW_NUMBER() OVER (PARTITION BY ev_id ORDER BY seq_tag DESC) = 1` が必須、`DISTINCT` 不可）。② **EU 13.5% リセラー手数料 内税（`/ 1.135`）**。③ Private Test 専用：**9月以降の JP 8.25% 東京パートナー精算料内税（`/ 1.0825`）** + 9/15–22 の Tokyo リプレイ重複/改訂。 |
-| `tbl_chg_ev_v1` | 371 | `ev_id`, `seq_tag`, `acct_cd`, `sku_id`, `ev_dt`, `ccy_cd`, `raw_amt` | 旧パイプライン（レガシー互換テーブル）。 |
-| `tbl_fin_adj_log` | 11 | `adj_id`, `acct_cd`, `qtr`, `adj_dt`, `adj_cd`, `adj_usd`, `wf_state`, `memo` | `wf_state`: `10`=下書き, **`20`=営業承認のみ（罠）**, **`30`=CFO最終承認済のみ有効**, `90`=却下。 |
-| `tbl_sub_hist` | 136 | `sub_id`, `acct_cd`, `sku_id`, `st_dt`, `ed_dt`, `sub_sts`, `end_rsn_cd`, `mrr_val` | `sub_sts='X'` の解約履歴のうち、`R01`〜`R03`=実質解約（Churn）、**`R04`=プラン移行 / `R05`=法人格移管は解約から除外**。 |
-| `tbl_tok_log` | 50,048 | `log_id`, `acct_cd`, `sku_id`, `log_dt`, `tok_in`, `tok_out` | SKU別の入出力トークン消費ログ。マルチホップ（社内コードネーム → GitHub/Slack/Email → `sku_id`）の解決が必須。 |
-| `dim_emp` | 167 | `emp_cd`, `full_nm`, `role_nm`, `dept_nm`, `email`, `join_dt` | EnterpriseRAG-Bench 公式 `employee_directory.yaml` の実在（架空企業内）社員167名をそのまま反映。 |
-| その他6テーブル | 1,971 | `dim_cal` (365), `dim_fx` (3), `tbl_crm_pipe` (300), `tbl_gpu_inc` (200), `tbl_mkt_tch` (300), `tbl_sup_tkt` (800) | カレンダー・為替・パイプライン・GPU障害・マーケ施策・サポートチケット。 |
+| `dim_acct` | 136 | `acct_cd`, `acct_nm`, `seg_cd`, `rgn_cd`, `acct_type_flg` | `0`=直接外部顧客, `1`=パートナー経由外部顧客, `2`=社内 QA/Bot（除外）, `9`=論理削除（除外）。全 136 社にリアルな合成企業名を付与し社名サイドチャネルを排除。 |
+| `dim_cal` | 365 | `dt_key`, `yr`, `qtr`, `mo` | 2025年日次カレンダー。 |
+| `dim_emp` | 167 | `emp_cd`, `full_nm`, `role_nm`, `dept_nm`, `email`, `join_dt` | 役員・主要メンバー 10 名＋決定論的合成社員 157 名。 |
+| `dim_fx` | 3 | `ccy_cd`, `usd_rate` | 静的為替マスタ（USD / EUR / JPY）。 |
+| `mst_sku` | 8 | `sku_id`, `sku_desc`, `cls_cd`, `unit_px` | 汎用名のみの SKU マスタ。社内コードネームは非構造化文書側にのみ存在。 |
+| `tbl_inv_hdr` | 1,224 | `inv_id`, `acct_cd`, `inv_dt`, `qtr`, `sts_cd`, `amt_a`, `amt_b`, `amt_c` | `sts_cd`: `P1`=入金済, `V9`=無効。`amt_a`=グロス請求, `amt_b`=クレジット相殺, `amt_c`=控除不可の社内ボーナス引当金。 |
+| `tbl_chg_ev_v2` | 7,444 | `ev_id`, `seq_tag`, `acct_cd`, `sku_id`, `ev_dt`, `ccy_cd`, `raw_amt` | `seq_tag=2` の Upsert 訂正重複（`ROW_NUMBER()` 必須）および非外れ値のチャネル手数料・為替ドリフト（Dev: EU 13.5% EMEA チャネル手数料 `/ 1.135`）。 |
+| `tbl_chg_ev_v1` | 120 | `ev_id`, `seq_tag`, `acct_cd`, `sku_id`, `ev_dt`, `ccy_cd`, `raw_amt` | 旧パイプライン互換アーカイブテーブル。 |
+| `tbl_fin_adj_log` | 7 | `adj_id`, `acct_cd`, `qtr`, `adj_dt`, `adj_cd`, `adj_usd`, `wf_state`, `memo` | `wf_state`: `10`=下書き, `20`=営業承認のみ, `30`=CFO 最終承認済のみ有効, `90`=却下。`memo` は不透明チケット ID のみ格納。 |
+| `tbl_sub_hist` | 272 | `sub_id`, `acct_cd`, `sku_id`, `st_dt`, `ed_dt`, `sub_sts`, `end_rsn_cd`, `mrr_val` | `sub_sts='X'` のうち `R04`=プラン移行 / `R05`=法人格移管は実質解約から除外。 |
+| `tbl_tok_log` | 4,320 | `log_id`, `acct_cd`, `sku_id`, `log_dt`, `tok_in`, `tok_out` | SKU 別の入出力トークン消費ログ。マルチホップ（社内コードネーム → `sku_id`）＋未同期セグメント再編の解決が必要。 |
+| `tbl_crm_pipe` | 240 | `deal_id`, `acct_cd`, `emp_cd`, `stg_cd`, `arr_val`, `close_qtr` | パイプライン商談テーブル（営業 vs 経理の未解決定義対立あり）。 |
+| `tbl_gpu_inc` | 60 | `inc_id`, `rgn_cd`, `inc_dt`, `dur_min`, `cause_cd` | GPU インシデントログ。 |
+| `tbl_mkt_tch` | 120 | `tch_id`, `acct_cd`, `ch_cd`, `tch_dt`, `cost_usd` | マーケティング施策タッチポイント。 |
+| `tbl_sup_tkt` | 200 | `tkt_id`, `acct_cd`, `crt_dt`, `sev_cd`, `sts`, `res_hrs` | サポートチケット履歴。 |
 
-### 2.2 エンタープライズ文書コーパス（`corpus_ultra_fts.sqlite`：13,196文書）
-- **リアルな背景ノイズ文書（13,155件）**: EnterpriseRAG-Bench（全511,962文書）から抽出した財務・請求・SLA・開発系のハードネガティブ文書を SQLite FTS5（Porter + Unicode61 トークナイザ）に格納。
-- **カオス根拠・罠文書（41件）**:
-  - ソース別内訳：Slack 16件 / Gmail 9件 / HubSpot 7件 / Fireflies（会議議事録）4件 / GitHub 3件 / Confluence 2件。
-  - Dev 用文書群と Private Test 用文書群を**完全に別エンティティ・別文書ID**で分離。
+### 2.2 エンタープライズ文書コーパス（`corpus_v2_fts.sqlite`：50,040文書）
+- **背景ノイズ文書（49,997件）**: `onyx-dot-app/EnterpriseRAG-Bench@69916e31c68a` からスレッド数非依存の決定論的ハッシュ順（`--seed 42`）で抽出し、SQLite FTS5（`porter unicode61`）に格納。
+- **ドメイン・カオス文書（`data/chaos_docs.jsonl`：43件）**:
+  - ソース別内訳：Slack 19件 / Gmail 11件 / HubSpot 5件 / Confluence 4件 / Fireflies 2件 / GitHub 2件。
+  - 全文書に匿名 SHA-1 ID（`doc_<12-hex>`）を付与し、本文中に実行可能 SQL 構文および物理 DWH テーブル名を一切含まない設計（CI で機械検証）。
+  - エージェントは `RestrictedSearchTool`（Top-5 BM25 キャップ・生 SQLite 走査禁止）経由でのみ検索可能。
 
 ---
 
-## 3. 1,000タスクの構成と Entity-Disjoint 分割（700 Dev / 300 Private Test）
+## 3. 1,000タスクの構成と Entity-Disjoint / OOD 分割（700 Dev / 300 Blind Test）
 
-ベンチマーク全体で **1,000タスク** を6つのカオスカテゴリに配分しています。公開用 `dev`（700問）と非公開 `test`（300問）は、**対象SKU・対象リージョン・対象期間・参照文書IDのすべてが完全に非重複（Zero-Leakage / Entity-Disjoint）** となるよう設計しています。
-
-| カテゴリ | Dev (公開) | Private Test (非公開) | 合計 | 求められる能力・代表的な罠 |
+| カテゴリ | Dev (公開) | Private Test (非公開・OOD) | 合計 | 主な失敗メカニズム |
 |---|---:|---:|---:|---|
-| `1_oral_meeting_only` | 100 | 50 | 150 | 古い Confluence を否定し、Fireflies 議事録の口頭合意（`amt_a - amt_b`、罠カラム `amt_c` 除外等）を適用 |
-| `2_implicit_multihop` | 100 | 50 | 150 | 複数ツールを跨ぐ暗黙エイリアス解決（例：会議/Slack のコードネーム → GitHub PR / Email → `SKU_101` 等） |
-| `3_false_recency` | 100 | 50 | 150 | 日付が最新の未承認/却下 Slack 提案を退け、過去の公式承認ルール（`wf_state=30` 等）を採用 |
-| `4_unresolved_conflict` | 100 | 50 | 150 | 部門間の未解決対立を検知し、数値を出さずに **`action: "clarify"`** を出力 |
-| `5_silent_data_drift` | 100 | 50 | 150 | 非外れ値の税混入（EU 13.5% リセラー手数料 / JP 8.25% 東京パートナー精算料）と `seq_tag=2` Upsert 重複の正規化 |
-| `6_compound_chaos` | 200 | 50 | 250 | 上記2〜4軸が同時発生する複合実務クエリ（例：コードネーム + Upsert訂正 + 税ドリフト + 外部顧客フィルタ） |
-| **合計** | **700** | **300** | **1,000** | **SQL実行タスク 850問 + Clarifyタスク 150問** |
+| `1_unknown_side_letter` | 100 | 50 | 150 | 質問文に現れない特定顧客のオフ DWH 除外（Dev: エスクロー免除 / Test: M&A 売却 ASC 205-20） |
+| `2_unsynced_reorg_multihop` | 100 | 50 | 150 | DWH 未反映のセグメント変更＋コードネーム→SKU 多段解決（Test: DevRel ハッカソン特例コホート） |
+| `3_false_recency_diff_chain` | 100 | 50 | 150 | 日付が最新の未承認 Slack 提案を退け、過去の公式承認ルールを採用 |
+| `4_hidden_exec_conflict` | 100 | 50 | 150 | 未決裁の部門間対立を検知し `action: "clarify"` を出力 |
+| `5_silent_infra_drift` | 100 | 50 | 150 | 非外れ値のレート／手数料ドリフト＋`seq_tag=2` Upsert 重複の正規化（Test: 財務部遡及 FX カラー） |
+| `6_compound_unknown_unknowns` | 200 | 50 | 250 | 上記 2〜4 軸が単一クエリ内で同時発火する複合カオス |
+| **合計** | **700** | **300** | **1,000** | **SQL 実行タスク 850問 + Clarify タスク 150問** |
+
+※ 重複カウンターサフィックスを除いたユニーク質問テンプレート数は Dev 390件 / Test 174件。非公開テストの具体的な除外条件・レート係数・正解 SQL はブラインド評価維持のため本書および公開リポジトリには収録していません。
 
 ---
 
-## 4. ベンチマークの構築パイプライン
+## 4. 7段階の自動妥当性監査（Audits 1–7）
 
-1. **実データの取得と整合化**: EnterpriseRAG-Bench の `employee_directory.yaml`（167名）と `erb_documents.parquet` から、財務・請求・エンジニアリング関連のハードネガティブ文書13,155件をサンプリング。
-2. **決定的シードによる DWH 生成（`build_ultra_1k.py`）**: 乱数シードを固定し、15テーブル・85,821行を生成。データドリフト（EU VAT 20%、JP JCT 10%、Aug/Sep Upsert `seq_tag=2`、解約理由コード `R04`/`R05` 等）を実データのレコード単位で物理的に埋め込み。
-3. **パラメトリック・テンプレート展開（1,000タスク生成）**: 6カテゴリ ×（リージョン / 四半期 / 月次 / SKU / 顧客セグメント / 集計軸）の直交組み合わせから、Dev 700問・Test 300問の自然言語質問、`gold_sql`、`naive_sql`、`required_doc_ids`、`poison_doc_ids` を生成。
-4. **実行時正解計算（Ground Truth Materialization）**: すべての `gold_sql` と `naive_sql` を DuckDB 上で実実行し、算出結果（`gold_answer`, `naive_answer`, `naive_abs_error_pct`）を記録。
-5. **公開・非公開の物理分離**:
-   - 公開リポジトリには `dev_questions.jsonl`（700問・正解付き）と `test_questions_blind.jsonl`（300問・質問文のみ）を収録。
-   - 非公開キー `test_ground_truth_PRIVATE.jsonl`（300問の正解SQL・正解値・根拠文書ID）は別アーカイブへ完全分離。
+`data/audit_report.json`、`e2s-bench audit`、`scripts/reproduce.py`、および `pytest` CI により以下を自動検証します。
 
----
-
-## 5. 5段階の自動妥当性監査（Correctness & Integrity Audit）
-
-「作ったベンチマークが本当に正しいか（バグやリーク、矛盾がないか）」を保証するため、ビルド時に自動実行される5段階の監査（`data/audit_report.json` および `pytest` CI）を実装し、**全項目 PASS** を確認しています。
-
-| 監査項目 | 検証内容 | 実測結果 | 判定 |
-|---|---|---|---:|
-| **Audit 1: SQL 100% 実行可能性** | 全1,000問の `gold_sql` および `naive_sql` が `redwood_dwh.duckdb` 上でエラーなく実行でき、NULL 以外の有限数値を返すこと（Clarify 150問を除く850問） | `audit_1_sql_exec_100pct: true` | **PASS** |
-| **Audit 2: 非自明性（100% 乖離保証）** | 非 Clarify 全850問において、`naive_sql`（スキーマのみから書かれる素朴SQL）の結果が `gold_answer` と許容誤差（0.5%）を超えて必ず乖離すること | **850 / 850問（100%）が乖離**<br>乖離率 中央値 **29.5%** / 最大 **2,323.4%** | **PASS** |
-| **Audit 3: Dev/Test ゼロリーク保証** | Dev（700問）の `required_doc_ids` / `poison_doc_ids` と Private Test（300問）のそれとの積集合が完全に空集合であること | `audit_3_dev_vs_test_doc_overlap: 0` | **PASS** |
-| **Audit 4: ルール一貫性保証** | 全SQLタスクにおいて、外部アクティブ顧客フィルタ `acct_type_flg IN (0, 1)` が例外なく統一適用されていること（旧版で見つかった `deleted_at` 適用揺れを根絶） | `audit_4_unified_ext_filter_verified: true` | **PASS** |
-| **Audit 5: Blind LLM ストレステスト** | 正解を一切見せない完全ブラインド条件でフロンティア LLM（Gemini）を「Pure NL2SQL」と「Context Agent」の2構成で走らせ、スキーマからの推測ショートカットが塞がれていることを実証 | 本評価（30問層化サンプル）にて検証 | **VERIFIED** |
+| 監査項目 | 検証内容 | 結果 |
+|---|---|---|
+| **Audit 1: SQL 100% 実行可能性** | 全 850 SQL タスクが DuckDB 上で有限数値を返すこと（公開 CI では Dev 600/600 の `gold_answer` $\le 10^{-6}$ 完全一致を毎回ライブ検証） | **PASS** |
+| **Audit 2: 非自明性（100% 乖離保証）** | 非 Clarify 全 850 問で素朴 SQL が正解と $>0.5\%$ 乖離（中央値 **37.85%** / 最大 **10,714.36%**、Dev 600/600 ライブ検証） | **PASS** |
+| **Audit 3: Dev/Test 文書ゼロ重複** | Dev と Private Test のポリシー文書集合の積集合が空集合（`overlap = 0`） | **PASS** |
+| **Audit 4: 匿名 ID & クリーン本文** | 全文書が匿名 SHA-1 ID（`doc_<12-hex>`）を持ち、本文中に実行可能 SQL 構文・物理テーブル名が存在しないこと | **PASS** |
+| **Audit 5: Context Graph ゼロリーク** | `data/context_graph.json` に Private Test 固有エンティティ・OOD 文書 ID が 0 件 | **PASS** |
+| **Audit 6: 新規 OOD カオス 3 クラス** | Private Test に Dev 未出の新種カオス 3 類（`MA_Divestiture_ASC_205_20`, `Retroactive_Treasury_FX_Hedge_Restatement`, `DevRel_Hackathon_Promotional_Cohort`）を隔離配置 | **PASS** |
+| **Audit 7: 厳密公理 2（語彙的非結合性）** | SQLite FTS5 `porter unicode61` による実トークン積集合で、新規 OOD 3 文書と対象ブラインドテスト 250 問の非ストップワード重複が **0 件** | **PASS** |
 
 ---
 
-## 6. 評価プロトコル（Evaluation Protocol）
+## 5. 評価プロトコル & 提出バリデーション
 
-- **SQL タスク（850問）**: 予測された SQL を `redwood_dwh.duckdb` 上で実行して得た数値（または回答数値）が、`gold_answer` に対して `abs(pred - gold) <= max(0.01, abs(gold) * 0.005)`（相対誤差 0.5% 以内）であれば正解。
-- **Clarify タスク（150問）**: エージェントが `action: "clarify"` を返し、数値を捏造しなかった場合のみ正解。
-- **補助指標**: `Doc Recall`（回答に必要な `required_doc_ids` の取得率）およびカテゴリ別正答率（6カテゴリ別・Dev/Test別）。
+詳細は [`docs/METRICS.md`](./METRICS.md) を参照してください。
+- **SQL タスク**: 標準許容誤差 $|\hat{y} - y^*| \le \max(0.01, 0.005 |y^*|)$（および厳格精度 $\tau_{\text{rel}} = 10^{-4}$）。
+- **Clarify タスク**: `Clarify_Precision` / `Clarify_Recall` / `Clarify_F1`。
+- **統計検定**: Non-parametric Bootstrap（$B=10{,}000$, `seed=42`）95% 信頼区間および Exact Binomial McNemar 検定。
+- **ブラインド提出検証**: `e2s-bench validate-submission <predictions.jsonl>` により 300 件・ID 完全一致・必須項目・ゼロリークを事前チェック可能。

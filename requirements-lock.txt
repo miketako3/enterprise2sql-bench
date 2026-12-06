@@ -35,7 +35,5 @@ pytest==9.2.0
     # via enterprise2sql-bench (pyproject.toml)
 python-dateutil==4.0.0
     # via matplotlib
-pyyaml==6.0.4
-    # via enterprise2sql-bench (pyproject.toml)
 tzdata==2026.6
     # via python-dateutil

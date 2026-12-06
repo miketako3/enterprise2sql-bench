@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import re
 import sqlite3
 import urllib.request
 from datetime import date, timedelta
@@ -27,7 +28,9 @@ DEFAULT_SEED = 42
 CANONICAL_DWH_SEED = 20250930
 TARGET_FULL_FTS_DOCS = 50_040
 
-SPECIAL_ACCOUNTS: dict[str, tuple[str, str, str, int]] = {
+_SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
+
+NAMED_ACCOUNTS: dict[str, tuple[str, str, str, int]] = {
     "AC_007": ("Northstar Cloud", "ENT", "US", 0),
     "AC_019": ("Kestrel Labs", "ENT", "US", 0),
     "AC_034": ("Boreal Systems", "MID", "EU", 1),
@@ -42,6 +45,24 @@ SPECIAL_ACCOUNTS: dict[str, tuple[str, str, str, int]] = {
     "AC_038": ("Quanta Grid", "SMB", "JP", 1),
     "AC_041": ("Streamly AI", "ENT", "EU", 0),
 }
+
+# Realistic synthetic company name pools so all 136 accounts have realistic names
+# (prevents `WHERE acct_nm NOT LIKE 'Org_%'` naming side-channel).
+_NAME_PREFIXES: tuple[str, ...] = (
+    "Aether", "Alpen", "Amber", "Arbor", "Arcadia", "Argon", "Aspen", "Atlas",
+    "Banyan", "Beacon", "Birch", "Caldera", "Canyon", "Cedar", "Cinder", "Citadel",
+    "Clarity", "Crest", "Cygnus", "Delta", "Ember", "Equinox", "Everest", "Fjord",
+    "Frontier", "Glacier", "Granite", "Harbor", "Helios", "Horizon", "Indigo", "Ironwood",
+    "Juniper", "Keystone", "Larkspur", "Lattice", "Lumen", "Mariner", "Mesa", "Monarch",
+    "Mosaic", "Oakhaven", "Obsidian", "Opal", "Pacific", "Palisade", "Pinnacle", "Polaris",
+    "Prairie", "Quartz", "Redstone", "Ridgeway", "Riverbend", "Saffron", "Sequoia", "Sierra",
+    "Silverline", "Summit", "Terrace", "Timber", "Vanguard", "Vesper", "Waverly", "Zenith",
+)
+_NAME_SUFFIXES: tuple[str, ...] = (
+    "Analytics", "BioLabs", "Cloud", "Compute", "Dataworks", "Dynamics", "Energy",
+    "FinTech", "Foundry", "Genomics", "Health", "Industries", "Logistics", "Networks",
+    "Robotics", "Sciences", "Security", "Semiconductors", "Software", "Systems", "Tech", "Ventures",
+)
 
 CORE_EMPLOYEES: tuple[tuple[str, str, str, str, str, str], ...] = (
     ("EMP_001", "Laura Bennett", "Chief Financial Officer", "Finance", "laura.bennett@redwoodinference.com", "2022-02-01"),
@@ -68,8 +89,17 @@ SKUS: tuple[tuple[str, str, str, float], ...] = (
 )
 
 
+def validate_revision_sha(revision: str) -> str:
+    if not isinstance(revision, str) or not _SHA40_RE.fullmatch(revision):
+        raise ValueError(
+            f"Revision must be a 40-character lowercase hex commit SHA, got {revision!r}."
+        )
+    return revision
+
+
 def erb_parquet_url(revision: str = ERB_HF_REVISION) -> str:
-    return f"https://huggingface.co/datasets/{ERB_HF_REPO}/resolve/{revision}/{ERB_PARQUET_RELPATH}"
+    rev = validate_revision_sha(revision)
+    return f"https://huggingface.co/datasets/{ERB_HF_REPO}/resolve/{rev}/{ERB_PARQUET_RELPATH}"
 
 
 def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
@@ -83,20 +113,36 @@ def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
 def download_erb_parquet(
     cache_dir: Path,
     revision: str = ERB_HF_REVISION,
+    expected_sha256: str | None = None,
 ) -> Path:
     """Download pinned EnterpriseRAG-Bench parquet to cache_dir (idempotent cache hit)."""
+    rev = validate_revision_sha(revision)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cached = cache_dir / f"erb_documents_{revision[:12]}.parquet"
+    cached = cache_dir / f"erb_documents_{rev[:12]}.parquet"
     if cached.exists() and cached.stat().st_size > 1_000_000:
-        return cached
+        if expected_sha256 and sha256_file(cached) != expected_sha256:
+            cached.unlink()
+        else:
+            return cached
 
-    url = erb_parquet_url(revision)
+    url = erb_parquet_url(rev)
     tmp_part = cached.with_suffix(".parquet.part")
-    print(f"Fetching pinned {ERB_HF_REPO}@{revision[:12]} -> {cached}")
-    req = urllib.request.Request(url, headers={"User-Agent": "enterprise2sql-bench/0.1.0"})
+    print(f"Fetching pinned {ERB_HF_REPO}@{rev[:12]} -> {cached}")
+    from enterprise2sql import __version__
+
+    req = urllib.request.Request(url, headers={"User-Agent": f"enterprise2sql-bench/{__version__}"})
     with urllib.request.urlopen(req, timeout=120) as resp, open(tmp_part, "wb") as out:
+        content_len = resp.headers.get("Content-Length")
+        written = 0
         while block := resp.read(1024 * 1024):
             out.write(block)
+            written += len(block)
+    if content_len is not None and written != int(content_len):
+        tmp_part.unlink(missing_ok=True)
+        raise IOError(f"Incomplete download: expected {content_len} bytes, got {written}.")
+    if expected_sha256 and sha256_file(tmp_part) != expected_sha256:
+        tmp_part.unlink(missing_ok=True)
+        raise ValueError(f"SHA-256 mismatch on downloaded parquet {url}")
     tmp_part.replace(cached)
     return cached
 
@@ -106,11 +152,27 @@ def _effective_dwh_seed(seed: int) -> int:
     return CANONICAL_DWH_SEED if int(seed) == DEFAULT_SEED else int(seed)
 
 
+def _realistic_company_name(idx: int, used: set[str]) -> str:
+    p = _NAME_PREFIXES[(idx * 7) % len(_NAME_PREFIXES)]
+    s = _NAME_SUFFIXES[(idx * 5 + idx // len(_NAME_PREFIXES)) % len(_NAME_SUFFIXES)]
+    cand = f"{p} {s}"
+    suffix_num = 2
+    while cand.lower() in used:
+        cand = f"{p} {s} Group {suffix_num}"
+        suffix_num += 1
+    used.add(cand.lower())
+    return cand
+
+
 def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
     """Build the canonical 15-table opaque legacy DuckDB DWH deterministically."""
+    db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     if db_path.exists():
         db_path.unlink()
+    wal_path = Path(f"{db_path}.wal")
+    if wal_path.exists():
+        wal_path.unlink()
 
     con = duckdb.connect(str(db_path))
     try:
@@ -153,7 +215,7 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
             ],
         )
 
-        # Deterministic 167-employee directory (uses aux_rng so primary DWH rng sequence stays exact)
+        # Deterministic 167-employee directory
         depts = ("Engineering", "Finance", "Sales", "Product", "Customer Success", "Infrastructure & SRE")
         emp_rows: list[tuple[str, str, str, str, str, str]] = list(CORE_EMPLOYEES)
         for idx in range(len(emp_rows) + 1, 168):
@@ -171,18 +233,19 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
         con.executemany("INSERT INTO dim_emp VALUES (?, ?, ?, ?, ?, ?)", emp_rows)
         con.executemany("INSERT INTO mst_sku VALUES (?, ?, ?, ?)", list(SKUS))
 
-        # 136 accounts (direct external 0, partner external 1, internal QA 2, soft-deleted 9)
+        # 136 accounts — realistic company names across all rows (no Org_NNN naming side-channel)
         acct_rows: list[tuple[str, str, str, str, int]] = []
+        used_names = {v[0].lower() for v in NAMED_ACCOUNTS.values()}
         segs, rgns = ("ENT", "MID", "SMB"), ("US", "EU", "JP")
         for i in range(1, 137):
             acd = f"AC_{i:03d}"
-            if acd in SPECIAL_ACCOUNTS:
-                nm, sg, rg, flg = SPECIAL_ACCOUNTS[acd]
+            if acd in NAMED_ACCOUNTS:
+                nm, sg, rg, flg = NAMED_ACCOUNTS[acd]
             else:
                 sg = segs[i % 3]
                 rg = rgns[(i // 3) % 3]
                 flg = 0 if i <= 90 else (1 if i <= 112 else (2 if i <= 126 else 9))
-                nm = f"Org_{i:03d} Corp"
+                nm = _realistic_company_name(i, used_names)
             acct_rows.append((acd, nm, sg, rg, flg))
         con.executemany("INSERT INTO dim_acct VALUES (?, ?, ?, ?, ?)", acct_rows)
 
@@ -201,8 +264,7 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
                     inv_id += 1
         con.executemany("INSERT INTO tbl_inv_hdr VALUES (?, ?, ?, ?, ?, ?, ?, ?)", inv_rows)
 
-        # tbl_chg_ev_v2 (metered charge events with Kafka rewind duplicates, seq_tag=2 upserts,
-        # EU 13.5% channel gross-up, and Sep JP 1.0825 hedged rate drift)
+        # tbl_chg_ev_v2 (7,444 rows)
         all_skus = [s[0] for s in SKUS]
         ev_rows = []
         ev_id_num = 1
@@ -234,17 +296,17 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
                     ev_rows.append((eid, 1, acd, sku, ds, ccy, raw))
         con.executemany("INSERT INTO tbl_chg_ev_v2 VALUES (?, ?, ?, ?, ?, ?, ?)", ev_rows)
 
-        # tbl_fin_adj_log (wf_state: 10=draft, 20=sales-only, 30=CFO final approved, 90=rejected)
+        # tbl_fin_adj_log (opaque ticket references in memo so wf_state is not self-documented)
         con.executemany(
             "INSERT INTO tbl_fin_adj_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                ("ADJ_01", "AC_001", "2025-Q3", "2025-07-20", "REF", 42000.0, 30, "CFO approved Q3 SLA credit"),
-                ("ADJ_02", "AC_002", "2025-Q3", "2025-08-12", "REB", 31500.0, 30, "CFO approved Q3 volume rebate"),
-                ("ADJ_03", "AC_003", "2025-Q3", "2025-09-04", "REF", 28000.0, 30, "CFO approved Q3 billing adj"),
-                ("ADJ_04", "AC_004", "2025-Q3", "2025-08-25", "REB", 65000.0, 20, "Sales-only draft (not CFO)"),
-                ("ADJ_05", "AC_005", "2025-Q3", "2025-09-10", "REF", 48000.0, 90, "Rejected adjustment"),
-                ("ADJ_06", "AC_006", "2025-Q2", "2025-05-15", "REF", 35000.0, 30, "CFO approved Q2 credit"),
-                ("ADJ_07", "AC_008", "2025-Q2", "2025-06-18", "REB", 22000.0, 20, "Sales-only Q2 draft"),
+                ("ADJ_01", "AC_001", "2025-Q3", "2025-07-20", "REF", 42000.0, 30, "FIN-ADJ-2025-001"),
+                ("ADJ_02", "AC_002", "2025-Q3", "2025-08-12", "REB", 31500.0, 30, "FIN-ADJ-2025-002"),
+                ("ADJ_03", "AC_003", "2025-Q3", "2025-09-04", "REF", 28000.0, 30, "FIN-ADJ-2025-003"),
+                ("ADJ_04", "AC_004", "2025-Q3", "2025-08-25", "REB", 65000.0, 20, "FIN-ADJ-2025-004"),
+                ("ADJ_05", "AC_005", "2025-Q3", "2025-09-10", "REF", 48000.0, 90, "FIN-ADJ-2025-005"),
+                ("ADJ_06", "AC_006", "2025-Q2", "2025-05-15", "REF", 35000.0, 30, "FIN-ADJ-2025-006"),
+                ("ADJ_07", "AC_008", "2025-Q2", "2025-06-18", "REB", 22000.0, 20, "FIN-ADJ-2025-007"),
             ],
         )
 
@@ -287,7 +349,7 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
             ],
         )
 
-        # Populate legacy archive & auxiliary operational tables deterministically via aux_rng
+        # Legacy archive & auxiliary operational tables (deterministic via aux_rng)
         con.executemany(
             "INSERT INTO tbl_chg_ev_v1 VALUES (?, ?, ?, ?, ?, ?, ?)",
             [
@@ -333,7 +395,8 @@ def build_fts_corpus(
     seed: int = DEFAULT_SEED,
     target_total_docs: int = TARGET_FULL_FTS_DOCS,
 ) -> int:
-    """Build deterministic SQLite FTS5 corpus (`porter unicode61`)."""
+    """Build deterministic SQLite FTS5 corpus (`porter unicode61`) using parameterized SQL."""
+    fts_path = Path(fts_path)
     fts_path.parent.mkdir(parents=True, exist_ok=True)
     if fts_path.exists():
         fts_path.unlink()
@@ -359,19 +422,22 @@ def build_fts_corpus(
             """
         )
 
-        if erb_parquet is not None and Path(erb_parquet).exists():
+        if erb_parquet is not None:
+            pq_path = Path(erb_parquet)
+            if not pq_path.is_file():
+                raise FileNotFoundError(f"EnterpriseRAG-Bench parquet file not found: {pq_path}")
             bg_needed = max(0, int(target_total_docs) - len(chaos_docs))
             dcon = duckdb.connect()
             try:
-                # Deterministic hash-ordered selection (invariant to DuckDB thread count)
                 rows = dcon.execute(
-                    f"""
-                    SELECT doc_id, source_type, '2025-06-01T00:00:00Z', COALESCE(title, ''), COALESCE(content, '')
-                    FROM read_parquet('{Path(erb_parquet).as_posix()}')
-                    WHERE content IS NOT NULL AND length(content) > 40
-                    ORDER BY md5(CAST(doc_id AS VARCHAR) || '_{int(seed)}')
-                    LIMIT {bg_needed}
                     """
+                    SELECT doc_id, source_type, '2025-06-01T00:00:00Z', COALESCE(title, ''), COALESCE(content, '')
+                    FROM read_parquet(?)
+                    WHERE content IS NOT NULL AND length(content) > 40
+                    ORDER BY md5(CAST(doc_id AS VARCHAR) || ?)
+                    LIMIT ?
+                    """,
+                    [pq_path.as_posix(), f"_{int(seed)}", bg_needed],
                 ).fetchall()
             finally:
                 dcon.close()
@@ -407,9 +473,15 @@ def build_benchmark(
     """Build DuckDB DWH (15 tables) + FTS5 SQLite corpus deterministically."""
     work_dir = Path(work_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
+    validate_revision_sha(revision)
 
-    resolved_parquet: Path | None = Path(erb_parquet) if erb_parquet else None
-    if full and resolved_parquet is None:
+    resolved_parquet: Path | None = None
+    if erb_parquet is not None:
+        resolved_parquet = Path(erb_parquet)
+        if not resolved_parquet.is_file():
+            raise FileNotFoundError(f"Specified --erb-parquet does not exist: {resolved_parquet}")
+        full = True
+    elif full:
         cdir = Path(cache_dir) if cache_dir is not None else (work_dir / ".cache")
         resolved_parquet = download_erb_parquet(cdir, revision=revision)
 

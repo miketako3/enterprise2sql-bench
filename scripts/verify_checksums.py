@@ -61,6 +61,7 @@ def verify_checksums(root: Path = REPO_ROOT, sums_file: Path = DEFAULT_SUMS_FILE
 
     errors: list[str] = []
     checked = 0
+    root_resolved = root.resolve()
     for line_no, raw in enumerate(sums_file.read_text(encoding="utf-8").splitlines(), start=1):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -73,7 +74,14 @@ def verify_checksums(root: Path = REPO_ROOT, sums_file: Path = DEFAULT_SUMS_FILE
         if "private" in rel_path.lower() or "ground_truth" in rel_path.lower():
             errors.append(f"Line {line_no}: forbidden private path in SHA256SUMS: {rel_path}")
             continue
-        target = root / rel_path
+        rel_obj = Path(rel_path)
+        if rel_obj.is_absolute():
+            errors.append(f"Line {line_no}: absolute path prohibited in SHA256SUMS: {rel_path}")
+            continue
+        target = (root_resolved / rel_obj).resolve()
+        if not target.is_relative_to(root_resolved):
+            errors.append(f"Line {line_no}: path traversal prohibited in SHA256SUMS: {rel_path}")
+            continue
         checked += 1
         if not target.exists():
             errors.append(f"MISSING: {rel_path}")

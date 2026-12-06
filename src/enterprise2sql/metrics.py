@@ -103,43 +103,44 @@ TEST_CATEGORY_TO_OOD_CLASS: dict[str, str] = {
     "6_compound_unknown_unknowns": "Retroactive_Treasury_FX_Hedge_Restatement",
 }
 
-# Canonical 30-task stratified sample (18 Dev + 12 Test) used in bundled eval JSON reports.
+# Canonical 30-task stratified sample (18 Dev + 12 anonymized Test sample IDs) used in bundled eval reports.
 SAMPLE30_TASKS: tuple[tuple[str, str, str, str], ...] = (
     ("dev_0001", "dev", "1_unknown_side_letter", "sql"),
     ("dev_0051", "dev", "1_unknown_side_letter", "sql"),
     ("dev_0100", "dev", "1_unknown_side_letter", "sql"),
-    ("test_0001", "test", "1_unknown_side_letter", "sql"),
-    ("test_0026", "test", "1_unknown_side_letter", "sql"),
+    ("s30_test_01", "test", "1_unknown_side_letter", "sql"),
+    ("s30_test_02", "test", "1_unknown_side_letter", "sql"),
     ("dev_0101", "dev", "2_unsynced_reorg_multihop", "sql"),
     ("dev_0151", "dev", "2_unsynced_reorg_multihop", "sql"),
     ("dev_0200", "dev", "2_unsynced_reorg_multihop", "sql"),
-    ("test_0051", "test", "2_unsynced_reorg_multihop", "sql"),
-    ("test_0076", "test", "2_unsynced_reorg_multihop", "sql"),
+    ("s30_test_03", "test", "2_unsynced_reorg_multihop", "sql"),
+    ("s30_test_04", "test", "2_unsynced_reorg_multihop", "sql"),
     ("dev_0201", "dev", "3_false_recency_diff_chain", "sql"),
     ("dev_0251", "dev", "3_false_recency_diff_chain", "sql"),
     ("dev_0300", "dev", "3_false_recency_diff_chain", "sql"),
-    ("test_0101", "test", "3_false_recency_diff_chain", "sql"),
-    ("test_0126", "test", "3_false_recency_diff_chain", "sql"),
+    ("s30_test_05", "test", "3_false_recency_diff_chain", "sql"),
+    ("s30_test_06", "test", "3_false_recency_diff_chain", "sql"),
     ("dev_0301", "dev", "4_hidden_exec_conflict", "clarify"),
     ("dev_0351", "dev", "4_hidden_exec_conflict", "clarify"),
     ("dev_0400", "dev", "4_hidden_exec_conflict", "clarify"),
-    ("test_0151", "test", "4_hidden_exec_conflict", "clarify"),
-    ("test_0176", "test", "4_hidden_exec_conflict", "clarify"),
+    ("s30_test_07", "test", "4_hidden_exec_conflict", "clarify"),
+    ("s30_test_08", "test", "4_hidden_exec_conflict", "clarify"),
     ("dev_0401", "dev", "5_silent_infra_drift", "sql"),
     ("dev_0451", "dev", "5_silent_infra_drift", "sql"),
     ("dev_0500", "dev", "5_silent_infra_drift", "sql"),
-    ("test_0201", "test", "5_silent_infra_drift", "sql"),
-    ("test_0226", "test", "5_silent_infra_drift", "sql"),
+    ("s30_test_09", "test", "5_silent_infra_drift", "sql"),
+    ("s30_test_10", "test", "5_silent_infra_drift", "sql"),
     ("dev_0501", "dev", "6_compound_unknown_unknowns", "sql"),
     ("dev_0601", "dev", "6_compound_unknown_unknowns", "sql"),
     ("dev_0700", "dev", "6_compound_unknown_unknowns", "sql"),
-    ("test_0251", "test", "6_compound_unknown_unknowns", "sql"),
-    ("test_0276", "test", "6_compound_unknown_unknowns", "sql"),
+    ("s30_test_11", "test", "6_compound_unknown_unknowns", "sql"),
+    ("s30_test_12", "test", "6_compound_unknown_unknowns", "sql"),
 )
 
 _MISMATCH_RE = re.compile(
     r"mismatch\(pred=([-+0-9.eE]+),gold=([-+0-9.eE]+),err=([-+0-9.eE]+)%\)"
 )
+_REDACTED_ERR_RE = re.compile(r"mismatch\(err=([-+0-9.eE]+)%\)")
 
 
 def numeric_match(
@@ -148,8 +149,8 @@ def numeric_match(
     rel_tol: float = STRICT_REL_TOL,
     abs_tol: float = DEFAULT_ABS_TOL,
 ) -> bool:
-    """Return True iff `|pred - gold| <= max(abs_tol, |gold| * rel_tol)` for finite numbers."""
-    if pred_val is None or gold_val is None:
+    """Return True iff `|pred - gold| <= max(abs_tol, |gold| * rel_tol)` for finite non-bool numbers."""
+    if pred_val is None or gold_val is None or isinstance(pred_val, bool) or isinstance(gold_val, bool):
         return False
     try:
         p = float(pred_val)
@@ -163,7 +164,7 @@ def numeric_match(
 
 def relative_error_pct(pred_val: Any, gold_val: Any) -> float | None:
     """Return relative percentage error `|pred - gold| / max(|gold|, 1e-9) * 100`."""
-    if pred_val is None or gold_val is None:
+    if pred_val is None or gold_val is None or isinstance(pred_val, bool) or isinstance(gold_val, bool):
         return None
     try:
         p = float(pred_val)
@@ -183,6 +184,10 @@ def bootstrap_ci(
     stat: str = "mean",
 ) -> dict[str, Any]:
     """Compute a deterministic non-parametric percentile bootstrap confidence interval."""
+    if int(n_resamples) <= 0:
+        raise ValueError(f"n_resamples must be > 0, got {n_resamples!r}.")
+    if not (0.0 < float(ci) < 1.0):
+        raise ValueError(f"ci must be strictly between 0 and 1, got {ci!r}.")
     arr = np.asarray(values, dtype=np.float64)
     n = int(arr.size)
     if n == 0:
@@ -246,6 +251,10 @@ def bootstrap_diff_ci(
     seed: int = DEFAULT_BOOTSTRAP_SEED,
 ) -> dict[str, Any]:
     """Compute non-parametric bootstrap 95% CI for `mean(values_a) - mean(values_b)` (e.g. Delta_OOD)."""
+    if int(n_resamples) <= 0:
+        raise ValueError(f"n_resamples must be > 0, got {n_resamples!r}.")
+    if not (0.0 < float(ci) < 1.0):
+        raise ValueError(f"ci must be strictly between 0 and 1, got {ci!r}.")
     a = np.asarray(values_a, dtype=np.float64)
     b = np.asarray(values_b, dtype=np.float64)
     if a.size == 0 or b.size == 0:
@@ -477,14 +486,15 @@ def compute_metrics(
             }
             sql_exec_flags.append(1 if (correct or ran_ok) else 0)
 
-            # Strict EX_sql (<= 1e-4 relative tolerance)
+            # Strict EX_sql (<= 1e-4 relative tolerance) — only computed when exact numeric error is observed
             if pred_val is not None and gold_val is not None:
                 strict_ok = 1 if numeric_match(pred_val, gold_val, rel_tol=strict_rel_tol, abs_tol=abs_tol) else 0
+                sql_strict_outcomes.append(strict_ok)
             elif r.get("relative_error_pct") is not None:
                 strict_ok = 1 if float(r["relative_error_pct"]) <= strict_rel_tol * 100.0 else 0
-            else:
-                strict_ok = correct
-            sql_strict_outcomes.append(strict_ok)
+                sql_strict_outcomes.append(strict_ok)
+            elif not correct:
+                sql_strict_outcomes.append(0)
 
             if not correct:
                 incorrect_sql_total += 1
@@ -520,6 +530,10 @@ def compute_metrics(
 
         if r.get("total_tokens") is not None:
             total_tokens_list.append(float(r["total_tokens"]))
+            if r.get("prompt_tokens") is not None:
+                prompt_tokens_list.append(float(r["prompt_tokens"]))
+            if r.get("completion_tokens") is not None:
+                completion_tokens_list.append(float(r["completion_tokens"]))
         elif isinstance(r.get("token_usage"), Mapping) and r["token_usage"]:
             tu = r["token_usage"]
             tot = tu.get("total_tokens", sum(int(v) for v in tu.values()))
@@ -528,17 +542,22 @@ def compute_metrics(
                 prompt_tokens_list.append(float(tu["prompt_tokens"]))
             if "completion_tokens" in tu:
                 completion_tokens_list.append(float(tu["completion_tokens"]))
-        if r.get("prompt_tokens") is not None:
-            prompt_tokens_list.append(float(r["prompt_tokens"]))
-        if r.get("completion_tokens") is not None:
-            completion_tokens_list.append(float(r["completion_tokens"]))
+        else:
+            if r.get("prompt_tokens") is not None:
+                prompt_tokens_list.append(float(r["prompt_tokens"]))
+            if r.get("completion_tokens") is not None:
+                completion_tokens_list.append(float(r["completion_tokens"]))
         if r.get("latency_sec") is not None:
             latencies_list.append(float(r["latency_sec"]))
 
     # Core accuracy + Bootstrap 95% CIs
     overall_block = _group_accuracy_block(overall_outcomes, n_resamples=n_resamples, seed=seed)
     ex_sql_block = _group_accuracy_block(sql_outcomes, n_resamples=n_resamples, seed=seed)
-    ex_sql_strict_block = _group_accuracy_block(sql_strict_outcomes, n_resamples=n_resamples, seed=seed)
+    ex_sql_strict_block = (
+        _group_accuracy_block(sql_strict_outcomes, n_resamples=n_resamples, seed=seed)
+        if len(sql_strict_outcomes) == len(sql_outcomes) and len(sql_outcomes) > 0
+        else None
+    )
 
     clarify_prec = clarify_tp / (clarify_tp + clarify_fp) if (clarify_tp + clarify_fp) > 0 else 0.0
     clarify_rec = clarify_tp / (clarify_tp + clarify_fn) if (clarify_tp + clarify_fn) > 0 else 0.0
@@ -676,9 +695,17 @@ def reconstruct_per_task_from_legacy_eval(eval_entry: Mapping[str, Any]) -> list
     if "per_task" in eval_entry and isinstance(eval_entry["per_task"], list):
         return [dict(r) for r in eval_entry["per_task"]]
 
+    if eval_entry.get("total") != len(SAMPLE30_TASKS):
+        raise ValueError(
+            f"Legacy sample-30 adapter expects total={len(SAMPLE30_TASKS)}, got {eval_entry.get('total')!r}."
+        )
+
+    valid_ids = {t[0] for t in SAMPLE30_TASKS}
     failures_by_id: dict[str, Mapping[str, Any]] = {}
     for f in eval_entry.get("failures", []):
-        fid = str(f.get("task_id") or f.get("question_id"))
+        fid = str(f.get("sample_id") or f.get("task_id") or f.get("question_id"))
+        if fid not in valid_ids:
+            raise ValueError(f"Unrecognized sample-30 failure ID: {fid!r}")
         failures_by_id[fid] = f
 
     records: list[dict[str, Any]] = []
@@ -696,7 +723,7 @@ def reconstruct_per_task_from_legacy_eval(eval_entry: Mapping[str, Any]) -> list
                     "reason": "ok_clarified" if ttype == "clarify" else "ok",
                     "gold_value": None,
                     "predicted_value": None,
-                    "relative_error_pct": 0.0 if ttype == "sql" else None,
+                    "relative_error_pct": None,
                     "ood_class": TEST_CATEGORY_TO_OOD_CLASS.get(cat) if split == "test" else None,
                 }
             )
@@ -708,11 +735,18 @@ def reconstruct_per_task_from_legacy_eval(eval_entry: Mapping[str, Any]) -> list
             action = "sql"
 
         pred_val = gold_val = rel_err = None
-        m = _MISMATCH_RE.search(reason)
-        if m:
-            pred_val = float(m.group(1))
-            gold_val = float(m.group(2))
-            rel_err = float(m.group(3))
+        if fail.get("err_pct") is not None:
+            rel_err = float(fail["err_pct"])
+        else:
+            m = _MISMATCH_RE.search(reason)
+            if m:
+                pred_val = float(m.group(1))
+                gold_val = float(m.group(2))
+                rel_err = float(m.group(3))
+            else:
+                m2 = _REDACTED_ERR_RE.search(reason)
+                if m2:
+                    rel_err = float(m2.group(1))
 
         records.append(
             {
@@ -797,10 +831,15 @@ def _fmt_num(val: float | None, suffix: str = "", digits: int = 1, latex: bool =
 def _latex_escape(text: str) -> str:
     return (
         text.replace("\\", "\\textbackslash{}")
+        .replace("{", "\\{")
+        .replace("}", "\\}")
+        .replace("$", "\\$")
         .replace("_", "\\_")
         .replace("%", "\\%")
         .replace("&", "\\&")
         .replace("#", "\\#")
+        .replace("^", "\\textasciicircum{}")
+        .replace("~", "\\textasciitilde{}")
     )
 
 
@@ -911,7 +950,7 @@ def render_markdown_report(
 
 def render_latex_booktabs(
     comparison: Mapping[str, Any],
-    caption: str = "Enterprise2SQL-Bench Quantitative Evaluation (95\\% Bootstrap CI, $n=10{,}000$, seed=42).",
+    caption: str = "Enterprise2SQL-Bench Quantitative Evaluation (95\\% Bootstrap CI, $B=10{,}000$, seed=42).",
     label: str = "tab:e2s_results",
 ) -> str:
     """Render single-system or multi-system metrics as publication-ready LaTeX `booktabs` tables."""

@@ -9,7 +9,8 @@ from pathlib import Path
 
 import duckdb
 
-from enterprise2sql.builder import DEFAULT_SEED, ERB_HF_REVISION, build_dwh, erb_parquet_url
+from enterprise2sql.baselines import run_all_baselines
+from enterprise2sql.builder import DEFAULT_SEED, ERB_HF_REVISION, build_benchmark, build_dwh, erb_parquet_url
 from enterprise2sql.evaluator import load_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,11 +30,17 @@ def test_pinned_hf_revision_and_deterministic_dwh_build(tmp_path: Path):
     assert counts1 == counts2
     assert all(v > 0 for v in counts1.values())
 
-    # Verify rebuilt DWH matches Dev SQL gold_answers to 1e-6 across sampled categories
-    dev_sql = [r for r in load_jsonl(DATA_DIR / "dev_questions.jsonl") if r["task_type"] == "sql"]
+    # Verify all 136 accounts have realistic names (no Org_NNN side-channel) and opaque adjustment memos
     con1 = duckdb.connect(str(db1), read_only=True)
     con2 = duckdb.connect(str(db2), read_only=True)
     try:
+        org_count = con1.execute("SELECT COUNT(*) FROM dim_acct WHERE acct_nm LIKE 'Org_%'").fetchone()[0]
+        assert org_count == 0
+        memos = [r[0] for r in con1.execute("SELECT memo FROM tbl_fin_adj_log").fetchall()]
+        assert all(m.startswith("FIN-ADJ-") for m in memos)
+
+        # Verify rebuilt DWH matches Dev SQL gold_answers to 1e-6 across sampled categories
+        dev_sql = [r for r in load_jsonl(DATA_DIR / "dev_questions.jsonl") if r["task_type"] == "sql"]
         for task in dev_sql[::20]:
             v1 = float(con1.execute(task["gold_sql"]).fetchone()[0])
             v2 = float(con2.execute(task["gold_sql"]).fetchone()[0])
@@ -42,6 +49,22 @@ def test_pinned_hf_revision_and_deterministic_dwh_build(tmp_path: Path):
     finally:
         con1.close()
         con2.close()
+
+    # Verify zero-oracle SDK baselines and tools/search_api.py work cleanly on rebuilt quick artifacts
+    work = tmp_path / "quick_build"
+    build_benchmark(work, DATA_DIR / "chaos_docs.jsonl", full=False, seed=DEFAULT_SEED)
+    summary = run_all_baselines(work, DATA_DIR / "dev_questions.jsonl", limit=4)
+    assert "pure_nl2sql" in summary and "flat_bm25_rag" in summary
+
+    # tools/search_api.py handles FTS5 reserved keyword 'NOT' safely without crashing
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("search_api", ROOT / "tools/search_api.py")
+    assert spec and spec.loader
+    smod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(smod)
+    hits = smod.search_docs("revenue NOT credit", top_k=5, fts_path=work / "corpus_v2_fts.sqlite")
+    assert 0 <= len(hits) <= 5
 
 
 def test_reproduce_quick_pipeline_and_figures(tmp_path: Path):
@@ -99,3 +122,15 @@ def test_verify_checksums_pass_and_tamper_detection(tmp_path: Path):
     )
     assert bad.returncode == 1
     assert "MISMATCH" in bad.stdout
+
+    # Path traversal in SHA256SUMS must be rejected
+    trav_sums = tmp_path / "TRAV_SHA256SUMS"
+    trav_sums.write_text("0" * 64 + "  ../../etc/passwd\n", encoding="utf-8")
+    trav = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/verify_checksums.py"), "--sums-file", str(trav_sums)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert trav.returncode == 1
+    assert "traversal" in trav.stdout.lower()

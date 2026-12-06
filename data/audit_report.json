@@ -9,7 +9,7 @@
   "dev_tasks": 700,
   "private_test_tasks": 300,
   "fts_total_docs": 50040,
-  "chaos_docs_count": 46,
+  "chaos_docs_count": 43,
   "audit_5_context_graph_zero_test_leakage": true,
   "context_graph_scope": "DEV_ONLY",
   "version": "3.1_strict_axiom2_ood",

@@ -2,19 +2,43 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "release/*" ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, "release/*" ]
 
 jobs:
-  integrity-check:
+  integrity-and-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [ "3.11", "3.12" ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package & dev dependencies
+        run: pip install -e ".[dev]"
+      - name: Verify SHA256SUMS checksums
+        run: python3 scripts/verify_checksums.py
+      - name: Run integrity & zero-leakage CLI audit
+        run: e2s-bench audit
+      - name: Run static LaTeX, BibTeX & anonymity checks
+        run: python3 paper/check_latex.py
+      - name: Run full pytest suite
+        run: pytest -v
+
+  runtime-wheel-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install package & dev dependencies
-        run: pip install -e ".[dev]"
-      - name: Run benchmark integrity & evaluator tests
-        run: pytest -v
+      - name: Clean non-editable runtime-only install (no [dev])
+        run: pip install .
+      - name: Verify SDK import and CLI work without [dev] extras
+        run: |
+          python3 -c "import enterprise2sql; print(enterprise2sql.__version__)"
+          e2s-bench --help
+          e2s-bench audit
