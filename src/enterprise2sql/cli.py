@@ -13,7 +13,6 @@ from enterprise2sql.builder import DEFAULT_SEED, ERB_HF_REVISION, build_benchmar
 from enterprise2sql.evaluator import (
     Evaluator,
     resolve_data_dir,
-    resolve_repo_root,
     run_integrity_audit,
     score_predictions,
     validate_submission,
@@ -58,7 +57,6 @@ def _load_systems_for_report(input_paths: list[str]) -> dict[str, list[dict[str,
 
 def build_parser() -> argparse.ArgumentParser:
     data_dir = resolve_data_dir()
-    repo_root = resolve_repo_root()
 
     parser = argparse.ArgumentParser(prog="e2s-bench", description="Enterprise2SQL-Bench CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -89,8 +87,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     # audit
     p_audit = sub.add_parser("audit", help="Run automated benchmark integrity & zero-leakage audits")
-    p_audit.add_argument("--root-dir", default=str(repo_root), help="Repository root directory")
-    p_audit.add_argument("--data-dir", default=None, help="Override data directory (defaults to <root-dir>/data)")
+    p_audit.add_argument("--root-dir", default=None, help="Optional repository root directory override")
+    p_audit.add_argument("--data-dir", default=None, help="Optional data directory override (honors E2S_DATA_DIR)")
     p_audit.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
 
     # eval
@@ -143,9 +141,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "build":
+        chaos_path = Path(args.data_dir) / "chaos_docs.jsonl"
+        if not chaos_path.exists():
+            raise FileNotFoundError(
+                f"chaos_docs.jsonl not found at {chaos_path}. "
+                "Run inside a repository checkout or set E2S_DATA_DIR / --data-dir."
+            )
         build_benchmark(
             work_dir=Path(args.work_dir),
-            chaos_docs_path=Path(args.data_dir) / "chaos_docs.jsonl",
+            chaos_docs_path=chaos_path,
             full=bool(args.full),
             erb_parquet=Path(args.erb_parquet) if args.erb_parquet else None,
             seed=args.seed,
@@ -230,9 +234,10 @@ def main(argv: list[str] | None = None) -> int:
             rendered = json.dumps(comparison, indent=2, ensure_ascii=False) + "\n"
         elif args.fmt == "latex":
             sample_n = next(iter(comparison["systems"].values()))["n_tasks"]
+            b_tex = f"{args.n_bootstrap:,}".replace(",", "{,}")
             caption = args.title or (
                 f"Enterprise2SQL-Bench Quantitative Evaluation "
-                f"($N={sample_n}$; 95\\% Bootstrap CI, $B={args.n_bootstrap:,}$, seed={args.seed})."
+                f"($N={sample_n}$; 95\\% Bootstrap CI, $B={b_tex}$, seed={args.seed})."
             )
             rendered = render_latex_booktabs(comparison, caption=caption, label=args.label)
         else:

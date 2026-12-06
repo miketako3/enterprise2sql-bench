@@ -139,9 +139,26 @@ def run_integrity_audit(
     root_dir: Path | str | None = None,
     data_dir: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Run automated integrity & zero-leakage audits over the benchmark repository."""
-    root = Path(root_dir) if root_dir is not None else resolve_repo_root()
-    data = Path(data_dir) if data_dir is not None else (root / "data")
+    """Run automated integrity & zero-leakage audits over the benchmark repository or E2S_DATA_DIR."""
+    if data_dir is not None:
+        data = Path(data_dir)
+    elif root_dir is not None:
+        data = Path(root_dir) / "data"
+    else:
+        data = resolve_data_dir()
+
+    root: Path | None
+    if root_dir is not None:
+        root = Path(root_dir)
+    elif os.environ.get("E2S_REPO_ROOT"):
+        root = Path(os.environ["E2S_REPO_ROOT"])
+    elif data.exists() and (data.parent / "pyproject.toml").exists() and (data.parent / "data").resolve() == data.resolve():
+        root = data.parent
+    elif (Path.cwd() / "pyproject.toml").exists() and (Path.cwd() / "data").exists():
+        root = Path.cwd()
+    else:
+        root = None
+
     checks: dict[str, dict[str, Any]] = {}
 
     # 1. Public dataset counts & strict blind test schema check
@@ -158,30 +175,37 @@ def run_integrity_audit(
         "passed": len(dev_rows) == 700 and len(test_rows) == 300 and not leaked_blind_keys,
         "dev_count": len(dev_rows),
         "test_count": len(test_rows),
+        "data_dir": str(data),
         "leaked_keys": leaked_blind_keys[:10],
     }
 
-    # 2. Zero private / ground_truth / credential files across entire repository tree
-    skip_parts = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".cache"}
+    # 2. Zero private / ground_truth / credential files across repository tree (or data_dir in wheel-only mode)
+    skip_parts = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".cache", "site-packages", "dist-packages"}
+    scan_root = root if (root is not None and root.exists()) else (data if data.exists() else None)
     forbidden_files: list[str] = []
-    if root.exists():
-        for p in root.rglob("*"):
-            if any(part in skip_parts for part in p.parts):
+    scanned_count = 0
+    if scan_root is not None:
+        for p in scan_root.rglob("*"):
+            rel_parts = p.relative_to(scan_root).parts
+            if any(part in skip_parts for part in rel_parts):
                 continue
+            scanned_count += 1
             low = p.name.lower()
             if low == ".env" or low.startswith(".env.") or any(tok in low for tok in _FORBIDDEN_FILE_PATTERNS):
-                forbidden_files.append(str(p.relative_to(root)))
+                forbidden_files.append(str(p.relative_to(scan_root)))
     checks["zero_private_files"] = {
-        "passed": len(forbidden_files) == 0,
+        "passed": scan_root is not None and scanned_count > 0 and len(forbidden_files) == 0,
+        "scan_root": str(scan_root) if scan_root is not None else None,
+        "scanned_entries": scanned_count,
         "matched_files": forbidden_files,
     }
 
-    # 3. Context graph zero private test leakage
+    # 3. Context graph zero private test leakage (case-insensitive)
     cg_path = data / "context_graph.json"
     cg_leaks: list[str] = []
     if cg_path.exists():
-        cg_text = cg_path.read_text(encoding="utf-8")
-        cg_leaks = [tok for tok in FORBIDDEN_PRIVATE_TEST_TOKENS if tok in cg_text]
+        cg_lower = cg_path.read_text(encoding="utf-8").lower()
+        cg_leaks = [tok for tok in FORBIDDEN_PRIVATE_TEST_TOKENS if tok.lower() in cg_lower]
     checks["context_graph_zero_leakage"] = {
         "passed": cg_path.exists() and len(cg_leaks) == 0,
         "leaked_tokens": cg_leaks,
@@ -189,15 +213,16 @@ def run_integrity_audit(
 
     # 4. Eval JSON files contain ZERO gold= answers or raw test_XXXX IDs
     eval_leaks: list[str] = []
-    if data.exists():
-        for ep in sorted(data.glob("eval_*.json")):
-            txt = ep.read_text(encoding="utf-8")
-            if "gold=" in txt:
-                eval_leaks.append(f"{ep.name}:gold=")
-            if re.search(r"test_\d{4}", txt):
-                eval_leaks.append(f"{ep.name}:raw_test_id")
+    eval_files = sorted(data.glob("eval_*.json")) if data.exists() else []
+    for ep in eval_files:
+        txt = ep.read_text(encoding="utf-8")
+        if "gold=" in txt:
+            eval_leaks.append(f"{ep.name}:gold=")
+        if re.search(r"test_\d{4}", txt):
+            eval_leaks.append(f"{ep.name}:raw_test_id")
     checks["eval_artifacts_redacted"] = {
-        "passed": len(eval_leaks) == 0,
+        "passed": data.exists() and len(eval_leaks) == 0,
+        "checked_files": len(eval_files),
         "leaks": eval_leaks,
     }
 
@@ -221,18 +246,23 @@ def run_integrity_audit(
 
     # 6. Zero hardcoded authoring sandbox paths in scripts/ & src/
     hardcoded_paths: list[str] = []
+    checked_py = 0
     author_sandbox_marker = "/working_" + "dir/"
-    for sub in ("src", "scripts", "tools"):
-        sub_dir = root / sub
-        if not sub_dir.exists():
-            continue
-        for pyf in sub_dir.rglob("*.py"):
-            if "__pycache__" in pyf.parts:
+    if root is not None:
+        for sub in ("src", "scripts", "tools"):
+            sub_dir = root / sub
+            if not sub_dir.exists():
                 continue
-            if author_sandbox_marker in pyf.read_text(encoding="utf-8", errors="ignore"):
-                hardcoded_paths.append(str(pyf.relative_to(root)))
+            for pyf in sub_dir.rglob("*.py"):
+                if "__pycache__" in pyf.parts:
+                    continue
+                checked_py += 1
+                if author_sandbox_marker in pyf.read_text(encoding="utf-8", errors="ignore"):
+                    hardcoded_paths.append(str(pyf.relative_to(root)))
     checks["zero_hardcoded_author_paths"] = {
-        "passed": len(hardcoded_paths) == 0,
+        "passed": (len(hardcoded_paths) == 0) and (root is None or checked_py > 0),
+        "checked_py_files": checked_py,
+        "wheel_only_mode": root is None,
         "matched_files": hardcoded_paths,
     }
 
@@ -442,9 +472,10 @@ class Evaluator:
         split: str = "dev",
         limit: int | None = None,
         output_path: Path | str | None = None,
+        questions: Sequence[Mapping[str, Any]] | None = None,
     ) -> list[Prediction]:
-        """Run a `BaseAgent` over strictly sanitized tasks from `split`, recording trace & latency."""
-        tasks = self.load_split(split)
+        """Run a `BaseAgent` over strictly sanitized tasks from `split` (or custom `questions`), recording trace & latency."""
+        tasks = [dict(q) for q in questions] if questions is not None else self.load_split(split)
         if limit is not None:
             tasks = tasks[: int(limit)]
 

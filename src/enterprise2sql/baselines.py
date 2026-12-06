@@ -13,7 +13,7 @@ from typing import Any
 
 from enterprise2sql.agent import BaseAgent, Prediction, get_task_id
 from enterprise2sql.env import BenchmarkEnv
-from enterprise2sql.evaluator import Evaluator, resolve_data_dir
+from enterprise2sql.evaluator import Evaluator, load_jsonl, resolve_data_dir
 
 
 class PureNL2SQLBaseline(BaseAgent):
@@ -83,7 +83,14 @@ def run_all_baselines(work_dir: Path, questions_path: Path | None = None, limit:
     fts_path = work_dir / "corpus_v2_fts.sqlite"
     data_dir = resolve_data_dir()
     q_path = Path(questions_path) if questions_path is not None else (data_dir / "dev_questions.jsonl")
-    cg_path = data_dir / "context_graph.json"
+    if not q_path.exists():
+        raise FileNotFoundError(
+            f"Questions file not found at {q_path}. Pass --questions or set E2S_DATA_DIR."
+        )
+    tasks = load_jsonl(q_path)
+    cg_path = q_path.parent / "context_graph.json"
+    if not cg_path.exists():
+        cg_path = data_dir / "context_graph.json"
 
     evaluator = Evaluator(data_dir=q_path.parent, db_path=db_path)
     agents: dict[str, BaseAgent] = {
@@ -100,8 +107,20 @@ def run_all_baselines(work_dir: Path, questions_path: Path | None = None, limit:
     ) as env:
         for name, agent in agents.items():
             pred_path = work_dir / f"predictions_{name}.jsonl"
-            preds = evaluator.run_agent(agent, env, split="dev", limit=limit, output_path=pred_path)
-            report = evaluator.evaluate(preds, split="dev", subset_only=(limit is not None))
+            preds = evaluator.run_agent(
+                agent,
+                env,
+                split="dev",
+                limit=limit,
+                output_path=pred_path,
+                questions=tasks,
+            )
+            report = evaluator.evaluate(
+                preds,
+                split="dev",
+                questions=tasks,
+                subset_only=(limit is not None),
+            )
             summary[name] = {k: v for k, v in report.items() if k not in {"per_task", "metrics"}}
             print(
                 f"{name:18s} | Acc={report['overall_accuracy_pct']:5.1f}% | "

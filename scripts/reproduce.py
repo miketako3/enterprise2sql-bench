@@ -171,8 +171,9 @@ def main(argv: list[str] | None = None) -> int:
 
     work_dir = Path(args.work_dir)
     full_mode = args.mode == "full" or args.erb_parquet is not None
+    effective_mode = "full" if full_mode else "quick"
 
-    print(f"=== Enterprise2SQL-Bench Reproduce (mode={args.mode}, seed={args.seed}, rev={args.revision[:12]}) ===")
+    print(f"=== Enterprise2SQL-Bench Reproduce (mode={effective_mode}, seed={args.seed}, rev={args.revision[:12]}) ===")
     build_info = build_benchmark(
         work_dir=work_dir,
         chaos_docs_path=DATA_DIR / "chaos_docs.jsonl",

@@ -15,9 +15,13 @@ DEFAULT_SUMS_FILE = REPO_ROOT / "SHA256SUMS"
 TRACKED_ARTIFACT_PATTERNS: tuple[str, ...] = (
     "LICENSE",
     "NOTICE",
+    "requirements-lock.txt",
     "data/*.json",
     "data/*.jsonl",
     "assets/*.png",
+    "paper/tables/*.tex",
+    "paper/figures/*.pdf",
+    "paper/figures/*.png",
 )
 
 
@@ -55,12 +59,17 @@ def generate_checksums(root: Path = REPO_ROOT, sums_file: Path = DEFAULT_SUMS_FI
     return digests
 
 
-def verify_checksums(root: Path = REPO_ROOT, sums_file: Path = DEFAULT_SUMS_FILE) -> dict[str, Any]:
+def verify_checksums(
+    root: Path = REPO_ROOT,
+    sums_file: Path = DEFAULT_SUMS_FILE,
+    strict_completeness: bool = True,
+) -> dict[str, Any]:
     if not sums_file.exists():
         return {"passed": False, "checked": 0, "errors": [f"Checksum file not found: {sums_file}"]}
 
     errors: list[str] = []
     checked = 0
+    seen_paths: set[str] = set()
     root_resolved = root.resolve()
     for line_no, raw in enumerate(sums_file.read_text(encoding="utf-8").splitlines(), start=1):
         line = raw.strip()
@@ -82,6 +91,11 @@ def verify_checksums(root: Path = REPO_ROOT, sums_file: Path = DEFAULT_SUMS_FILE
         if not target.is_relative_to(root_resolved):
             errors.append(f"Line {line_no}: path traversal prohibited in SHA256SUMS: {rel_path}")
             continue
+        norm_rel = target.relative_to(root_resolved).as_posix()
+        if norm_rel in seen_paths:
+            errors.append(f"Line {line_no}: duplicate SHA256SUMS entry: {norm_rel}")
+            continue
+        seen_paths.add(norm_rel)
         checked += 1
         if not target.exists():
             errors.append(f"MISSING: {rel_path}")
@@ -89,6 +103,12 @@ def verify_checksums(root: Path = REPO_ROOT, sums_file: Path = DEFAULT_SUMS_FILE
         actual = sha256_file(target)
         if actual != expected:
             errors.append(f"MISMATCH: {rel_path} (expected {expected[:12]}..., got {actual[:12]}...)")
+
+    if strict_completeness:
+        expected_tracked = {p.resolve().relative_to(root_resolved).as_posix() for p in collect_tracked_files(root_resolved)}
+        untracked = sorted(expected_tracked - seen_paths)
+        for rel in untracked:
+            errors.append(f"UNTRACKED: {rel} is missing from {sums_file.name}")
 
     return {
         "passed": len(errors) == 0 and checked > 0,

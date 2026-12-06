@@ -5,7 +5,7 @@ ABS_PYTHON := $(if $(findstring /,$(PYTHON)),$(abspath $(PYTHON)),$(PYTHON))
 SEED ?= 42
 ERB_REVISION ?= 69916e31c68aa5963c00248fd7f0bc12d04fd235
 WORK_DIR ?= artifacts
-DOCKER_IMAGE ?= enterprise2sql-bench:0.1.0
+DOCKER_IMAGE ?= enterprise2sql-bench:0.0.1
 
 help:
 	@echo "Enterprise2SQL-Bench Reproducibility & Verification Targets:"
@@ -34,7 +34,7 @@ checksums:
 
 audit: checksums paper-check
 	$(PYTHON) -m enterprise2sql.cli audit
-	@leaks=$$(find . \( -path './.git' -o -path './.venv' -o -path './.cache' \) -prune -o \( -iname "*private*" -o -iname "*ground_truth*" -o -iname "*sample30_truth*" -o -name ".env" -o -name ".env.*" \) -print); \
+	@leaks=$$(find . \( -path './.git' -o -path './.venv' -o -path './venv' -o -path './.cache' \) -prune -o \( -iname "*private*" -o -iname "*ground_truth*" -o -iname "*sample30_truth*" -o -name ".env" -o -name ".env.*" \) -print); \
 	if [ -n "$$leaks" ]; then echo "ERROR: Forbidden private/secret files detected: $$leaks" >&2; exit 1; fi
 	@echo "Zero-leakage filesystem check: PASS"
 

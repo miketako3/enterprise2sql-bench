@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     fonts-dejavu-core \
+    fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /workspace
@@ -29,7 +30,7 @@ COPY scripts/ ./scripts/
 COPY tests/ ./tests/
 COPY tools/ ./tools/
 
-RUN pip install --no-deps -e .
+RUN pip install --no-deps --no-build-isolation -e .
 
 # Create unprivileged user for safe execution
 RUN useradd -m -u 1000 benchuser && chown -R benchuser:benchuser /workspace

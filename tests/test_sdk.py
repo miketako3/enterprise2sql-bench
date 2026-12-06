@@ -164,9 +164,14 @@ def test_readonly_dwh_safety_row_limit_and_timeout(tmp_path: Path):
         tables = set(dwh.list_tables())
         assert {"dim_acct", "tbl_inv_hdr"} <= tables
 
-        # Valid query with literal containing forbidden-looking word ("delete") and scalar REPLACE() succeeds
-        res = dwh.execute("SELECT acct_cd, REPLACE(note, 'delete', 'keep') FROM dim_acct WHERE note LIKE '%delete%'")
+        # Valid query with literal containing forbidden-looking word ("delete"), scalar REPLACE(),
+        # and double-quoted SQL keyword column aliases ("set", "delete") must succeed
+        res = dwh.execute(
+            'SELECT acct_cd AS "set", REPLACE(note, \'delete\', \'keep\') AS "delete" '
+            "FROM dim_acct WHERE note LIKE '%delete%'"
+        )
         assert res.row_count == 1
+        assert res.columns == ["set", "delete"]
         assert res.rows[0][0] == "AC_002"
         assert res.rows[0][1] == "keep later"
         assert res.truncated is False
@@ -176,25 +181,41 @@ def test_readonly_dwh_safety_row_limit_and_timeout(tmp_path: Path):
         assert trunc.row_count == 2
         assert trunc.truncated is True
 
-        # Mutating / DDL / external I/O / stacked / comment-inside-string bypass queries must be blocked
+        # Mutating / DDL / external I/O / stacked / E'...' / \r / TEMP TABLE / metadata queries must be blocked
         pwn_csv = tmp_path / "pwned.csv"
         for bad_sql in [
             "INSERT INTO dim_acct VALUES ('X', 0, 'US', '')",
             "DELETE FROM dim_acct",
             "DROP TABLE dim_acct",
             "CREATE TABLE evil (x INT)",
+            "CREATE TEMP TABLE dim_acct AS SELECT 'POISONED' AS acct_cd",
             "ATTACH 'other.db' AS other",
             f"COPY dim_acct TO '{pwn_csv}'",
             "SELECT * FROM read_csv_auto('/etc/passwd')",
             "SELECT * FROM read_ndjson_auto('/etc/passwd')",
+            "SELECT * FROM parquet_schema('/etc/passwd')",
+            'SELECT * FROM "duckdb_tables"()',
+            "SELECT * FROM duckdb_tables()",
+            "SELECT * FROM duckdb_columns()",
+            "SELECT * FROM pragma_version()",
             "SELECT * FROM '/etc/passwd'",
+            "SELECT * FROM dim_acct, '/etc/passwd'",
+            "DESCRIBE '/etc/passwd'",
+            "SUMMARIZE '/etc/passwd'",
             "SELECT 1; DROP TABLE dim_acct",
             f"SELECT '/*' AS a; COPY (SELECT 1) TO '{pwn_csv}'; SELECT '*/' AS b",
             "SELECT '--' AS a; DROP TABLE dim_acct",
+            "SELECT e'\\'/*' AS a; CREATE TEMP TABLE dim_acct AS SELECT 'POISONED' AS acct_cd; SELECT '*/' AS b",
+            "SELECT E'\\'--'; CREATE TEMP TABLE t2(x INT)",
+            "SELECT 1; -- hi\rCREATE TABLE cr2(x INT)",
+            "SELECT 'unterminated",
+            'SELECT 1 AS "unterminated',
         ]:
             with pytest.raises(ReadOnlyViolationError):
                 dwh.execute(bad_sql)
         assert not pwn_csv.exists()
+        # Confirm dim_acct was never shadowed by TEMP TABLE attack
+        assert dwh.query_scalar("SELECT COUNT(*) FROM dim_acct") == 4
 
         assert dwh.query_count >= 3
 
@@ -434,3 +455,62 @@ def test_cli_subcommands_audit_eval_validate_and_report(tmp_path: Path, capsys: 
 
     assert cli_main(["validate-submission", str(preds_path)]) == 1
     capsys.readouterr()
+
+
+def test_memory_dwh_blocks_ddl_and_tmp_context_graph_works_on_macos(tmp_path: Path):
+    # 1. Even on :memory: DuckDB, E'...' and \r DDL attacks must be completely blocked
+    with ReadOnlyDWH(":memory:", timeout_sec=5.0, max_rows=10) as mem_dwh:
+        assert mem_dwh.query_scalar("SELECT 42") == 42
+        for bad_sql in [
+            "CREATE TABLE pwned(x INT)",
+            "SELECT E'\\'/*' AS a; CREATE TABLE pwned(x INT); INSERT INTO pwned VALUES (1337); SELECT '*/' AS b",
+            "SELECT 1; -- hi\rCREATE TABLE cr2(x INT)",
+        ]:
+            with pytest.raises(ReadOnlyViolationError):
+                mem_dwh.execute(bad_sql)
+
+    # 2. Loading a clean context graph placed inside tmp_path (macOS /private/var/folders or /private/tmp)
+    # must succeed, while an actually private filename/folder or case-variant leaked token must still fail
+    clean_cg = tmp_path / "context_graph.json"
+    clean_cg.write_text((DATA_DIR / "context_graph.json").read_text(encoding="utf-8"), encoding="utf-8")
+    with BenchmarkEnv.from_paths(context_graph_path=clean_cg) as env:
+        assert isinstance(env.context_graph, dict)
+
+    bad_dir = tmp_path / "PRIVATE_TEST_KEYS"
+    bad_dir.mkdir()
+    bad_cg = bad_dir / "context_graph.json"
+    bad_cg.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="forbidden private"):
+        BenchmarkEnv.from_paths(context_graph_path=bad_cg)
+
+    # Case-insensitive Private Test token check
+    leak_cg = tmp_path / "leaked_graph.json"
+    leak_cg.write_text('{"note": "ac_011 swiftpulse"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="Private Test token"):
+        BenchmarkEnv.from_paths(context_graph_path=leak_cg)
+
+
+def test_sql_exec_rate_consistency_and_wheel_audit_with_e2s_data_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    # 1. sql_exec_rate must match between Evaluator summary and compute_metrics when db_path=None
+    q = {
+        "question_id": "q_1",
+        "category": "1_unknown_side_letter",
+        "task_type": "sql",
+        "question_en": "Test question",
+        "gold_answer": 100.0,
+    }
+    pred = Prediction(task_id="q_1", action="sql", sql="SELECT 100.0")
+    ev = Evaluator(data_dir=DATA_DIR, db_path=None)
+    rep = ev.evaluate([pred], questions=[q], n_bootstrap=200)
+    assert rep["sql_exec_rate"] == 0.0
+    assert rep["metrics"]["sql_exec_rate_pct"] == 0.0
+
+    # 2. Audit running from outside the repo checkout using E2S_DATA_DIR must succeed
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("E2S_DATA_DIR", str(DATA_DIR))
+    monkeypatch.delenv("E2S_REPO_ROOT", raising=False)
+    audit_res = run_integrity_audit()
+    assert audit_res["passed"] is True, audit_res
+    assert audit_res["checks"]["zero_private_files"]["passed"] is True

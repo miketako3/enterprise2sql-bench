@@ -23,6 +23,7 @@ import duckdb
 ERB_HF_REPO = "onyx-dot-app/EnterpriseRAG-Bench"
 ERB_HF_REVISION = "69916e31c68aa5963c00248fd7f0bc12d04fd235"
 ERB_PARQUET_RELPATH = "data/documents/test.parquet"
+ERB_PARQUET_SHA256 = "6b0747bf160af9427b12101537d53056ac592ada9831c1a98ae01fa50a8d2a9f"
 
 DEFAULT_SEED = 42
 CANONICAL_DWH_SEED = 20250930
@@ -115,8 +116,10 @@ def download_erb_parquet(
     revision: str = ERB_HF_REVISION,
     expected_sha256: str | None = None,
 ) -> Path:
-    """Download pinned EnterpriseRAG-Bench parquet to cache_dir (idempotent cache hit)."""
+    """Download pinned EnterpriseRAG-Bench parquet to cache_dir (idempotent cache hit with SHA-256 verification)."""
     rev = validate_revision_sha(revision)
+    if expected_sha256 is None and rev == ERB_HF_REVISION:
+        expected_sha256 = ERB_PARQUET_SHA256
     cache_dir.mkdir(parents=True, exist_ok=True)
     cached = cache_dir / f"erb_documents_{rev[:12]}.parquet"
     if cached.exists() and cached.stat().st_size > 1_000_000:

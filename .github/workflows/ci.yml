@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main, "release/*" ]
+    branches: [ main, "release/*", "redesign/*" ]
   pull_request:
-    branches: [ main, "release/*" ]
+    branches: [ main, "release/*", "redesign/*" ]
 
 jobs:
   integrity-and-tests:
@@ -37,8 +37,11 @@ jobs:
           python-version: "3.11"
       - name: Clean non-editable runtime-only install (no [dev])
         run: pip install .
-      - name: Verify SDK import and CLI work without [dev] extras
+      - name: Verify SDK import and CLI work without [dev] extras (in-repo and outside-repo)
         run: |
           python3 -c "import enterprise2sql; print(enterprise2sql.__version__)"
           e2s-bench --help
           e2s-bench audit
+          (cd /tmp && E2S_DATA_DIR="$GITHUB_WORKSPACE/data" e2s-bench audit)
+          (cd /tmp && E2S_DATA_DIR="$GITHUB_WORKSPACE/data" e2s-bench build --quick --work-dir /tmp/e2s_wheel_smoke)
+          rm -rf /tmp/e2s_wheel_smoke

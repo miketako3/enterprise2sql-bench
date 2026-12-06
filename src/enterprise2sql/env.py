@@ -74,6 +74,7 @@ _FORBIDDEN_IO_FUNCTIONS: frozenset[str] = frozenset(
         "READ_BLOB",
         "PARQUET_SCAN",
         "PARQUET_METADATA",
+        "PARQUET_SCHEMA",
         "CSV_SCAN",
         "JSON_SCAN",
         "SQLITE_SCAN",
@@ -86,8 +87,63 @@ _FORBIDDEN_IO_FUNCTIONS: frozenset[str] = frozenset(
         "DUCKDB_SECRETS",
         "PRAGMA_DATABASE_LIST",
         "CURRENT_SETTING",
+        "GETENV",
     }
 )
+
+_FORBIDDEN_IO_PREFIXES: tuple[str, ...] = (
+    "DUCKDB_",
+    "PRAGMA_",
+    "PARQUET_",
+    "READ_",
+    "SQLITE_",
+    "POSTGRES_",
+    "MYSQL_",
+    "ICEBERG_",
+    "DELTA_",
+    "HTTP_",
+)
+
+_ALLOWED_STATEMENT_TYPES: frozenset[Any] = frozenset(
+    {duckdb.StatementType.SELECT, duckdb.StatementType.EXPLAIN}
+)
+
+_PARSER_LOCK = threading.Lock()
+_PARSER_CONN: duckdb.DuckDBPyConnection | None = None
+
+
+def _get_parser_conn() -> duckdb.DuckDBPyConnection:
+    global _PARSER_CONN
+    if _PARSER_CONN is None:
+        _PARSER_CONN = duckdb.connect(
+            ":memory:",
+            config={
+                "enable_external_access": False,
+                "allow_unsigned_extensions": False,
+                "autoinstall_known_extensions": False,
+                "autoload_known_extensions": False,
+                "lock_configuration": True,
+            },
+        )
+    return _PARSER_CONN
+
+
+def _is_forbidden_io_token(token: str) -> bool:
+    up = token.upper()
+    return up in _FORBIDDEN_IO_FUNCTIONS or up.startswith(_FORBIDDEN_IO_PREFIXES)
+
+
+def _effective_path_parts(resolved: Path) -> tuple[str, ...]:
+    """Return path parts stripping macOS `/private/tmp` and `/private/var` OS symlink prefixes."""
+    parts = resolved.parts
+    if (
+        len(parts) >= 3
+        and parts[0] == "/"
+        and parts[1].lower() == "private"
+        and parts[2].lower() in ("tmp", "var")
+    ):
+        return parts[2:]
+    return parts
 
 _RAW_SCAN_PATTERNS = (
     re.compile(r"\bsqlite_master\b", re.IGNORECASE),
@@ -99,39 +155,78 @@ _RAW_SCAN_PATTERNS = (
 _FORBIDDEN_PATH_SUBSTRINGS = ("private", "ground_truth", "sample30_truth", "parent_only")
 
 
-def _lex_strip_comments_and_literals(sql: str) -> str:
-    """Single-pass left-to-right SQL lexer replacing literals with `'_'` and stripping comments.
+def _lex_sql(sql: str) -> tuple[str, list[str]]:
+    """Single-pass left-to-right SQL lexer replacing literals and stripping comments.
 
-    Correctly handles single-quoted strings (`''` escapes), double-quoted identifiers,
-    dollar-quoted strings (`$tag$...$tag$`), nested block comments (`/* /* ... */ */`),
-    and line comments (`-- ...`) so comment tokens inside string literals cannot hide
-    stacked SQL statements.
+    Correctly handles:
+    - C-style escape string literals (`E'...'` / `e'...'` with `\\` and `''` escapes)
+    - Standard single-quoted string literals (`'...'` with `''` escapes)
+    - Double-quoted identifiers (`"..."` with `""` escapes, emitted as `__QIDENT__` and returned separately)
+    - Dollar-quoted string literals (`$tag$...$tag$`)
+    - Line comments (`-- ...` terminated by either `\\n` or `\\r`)
+    - Nested block comments (`/* /* ... */ */`)
+    - Strict rejection of any unterminated string, identifier, or comment
     """
     out: list[str] = []
+    quoted_idents: list[str] = []
     n = len(sql)
     i = 0
 
     while i < n:
         ch = sql[i]
 
-        # Single-quoted string literal
+        # C-style escape string literal: E'...' or e'...'
+        if (
+            ch in ("E", "e")
+            and i + 1 < n
+            and sql[i + 1] == "'"
+            and (i == 0 or not (sql[i - 1].isalnum() or sql[i - 1] == "_"))
+        ):
+            i += 2
+            closed = False
+            while i < n:
+                if sql[i] == "\\":
+                    if i + 1 >= n:
+                        break
+                    i += 2
+                    continue
+                if sql[i] == "'":
+                    if i + 1 < n and sql[i + 1] == "'":
+                        i += 2
+                        continue
+                    i += 1
+                    closed = True
+                    break
+                i += 1
+            if not closed:
+                raise ReadOnlyViolationError("Unterminated escape string literal in SQL query.")
+            out.append(" '__STR__' ")
+            continue
+
+        # Standard single-quoted string literal
         if ch == "'":
             i += 1
+            closed = False
             while i < n:
                 if sql[i] == "'":
                     if i + 1 < n and sql[i + 1] == "'":
                         i += 2
                         continue
                     i += 1
+                    closed = True
                     break
                 i += 1
+            if not closed:
+                raise ReadOnlyViolationError("Unterminated string literal in SQL query.")
             out.append(" '__STR__' ")
             continue
 
-        # Double-quoted identifier (preserve token text cleanly without quotes)
+        # Double-quoted identifier (emit safe placeholder so aliases like `"set"` don't trip keyword rules,
+        # while still inspecting the identifier separately against forbidden I/O/system functions).
         if ch == '"':
             i += 1
             ident: list[str] = []
+            closed = False
             while i < n:
                 if sql[i] == '"':
                     if i + 1 < n and sql[i + 1] == '"':
@@ -139,10 +234,14 @@ def _lex_strip_comments_and_literals(sql: str) -> str:
                         i += 2
                         continue
                     i += 1
+                    closed = True
                     break
                 ident.append(sql[i])
                 i += 1
-            out.append(" " + "".join(ident) + " ")
+            if not closed:
+                raise ReadOnlyViolationError("Unterminated double-quoted identifier in SQL query.")
+            quoted_idents.append("".join(ident))
+            out.append(" __QIDENT__ ")
             continue
 
         # Dollar-quoted string literal ($tag$...$tag$)
@@ -157,10 +256,12 @@ def _lex_strip_comments_and_literals(sql: str) -> str:
                 out.append(" '__STR__' ")
                 continue
 
-        # Line comment (-- ...)
+        # Line comment (-- ... terminated by \n or \r)
         if ch == "-" and i + 1 < n and sql[i + 1] == "-":
-            nl = sql.find("\n", i + 2)
-            i = n if nl == -1 else nl + 1
+            nl_n = sql.find("\n", i + 2)
+            nl_r = sql.find("\r", i + 2)
+            ends = [pos for pos in (nl_n, nl_r) if pos != -1]
+            i = n if not ends else min(ends) + 1
             out.append(" ")
             continue
 
@@ -185,15 +286,104 @@ def _lex_strip_comments_and_literals(sql: str) -> str:
         out.append(ch)
         i += 1
 
-    return "".join(out)
+    return "".join(out), quoted_idents
 
 
-def validate_readonly_sql(sql: str) -> str:
+def _lex_strip_comments_and_literals(sql: str) -> str:
+    """Single-pass SQL lexer returning cleaned SQL with string literals replaced and comments stripped."""
+    cleaned, _ = _lex_sql(sql)
+    return cleaned
+
+
+_FROM_END_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "WHERE",
+        "GROUP",
+        "HAVING",
+        "ORDER",
+        "LIMIT",
+        "OFFSET",
+        "UNION",
+        "EXCEPT",
+        "INTERSECT",
+        "WINDOW",
+        "QUALIFY",
+        "FETCH",
+        "FOR",
+    }
+)
+
+
+def _has_comma_join_replacement_scan(cleaned: str) -> bool:
+    """Detect `FROM tbl, '__STR__'` comma-join DuckDB file replacement scans at any paren depth."""
+    tok_re = re.compile(r"'__STR__'|[A-Za-z_][A-Za-z0-9_]*|[(),;]")
+    tokens = tok_re.findall(cleaned)
+    in_from_stack: list[bool] = [False]
+    prev_was_comma = False
+
+    for tok in tokens:
+        if tok == "(":
+            in_from_stack.append(False)
+            prev_was_comma = False
+            continue
+        if tok == ")":
+            if len(in_from_stack) > 1:
+                in_from_stack.pop()
+            prev_was_comma = False
+            continue
+        if tok == ";":
+            in_from_stack[-1] = False
+            prev_was_comma = False
+            continue
+        if tok == ",":
+            prev_was_comma = True
+            continue
+
+        up = tok.upper()
+        if up == "FROM":
+            in_from_stack[-1] = True
+            prev_was_comma = False
+            continue
+        if up in _FROM_END_KEYWORDS:
+            in_from_stack[-1] = False
+            prev_was_comma = False
+            continue
+        if tok == "'__STR__'" and in_from_stack[-1] and prev_was_comma:
+            return True
+        prev_was_comma = False
+
+    return False
+
+
+def _validate_duckdb_ast(sql: str, conn: duckdb.DuckDBPyConnection | None = None) -> None:
+    """Validate via DuckDB's own SQL parser that `sql` is a single read-only AST statement."""
+    try:
+        if conn is not None:
+            stmts = conn.extract_statements(sql)
+        else:
+            with _PARSER_LOCK:
+                stmts = _get_parser_conn().extract_statements(sql)
+    except Exception as exc:
+        raise ReadOnlyViolationError(f"SQL failed DuckDB parser validation: {exc}") from exc
+
+    if len(stmts) != 1:
+        raise ReadOnlyViolationError(
+            f"Multi-statement or empty SQL queries are prohibited (parsed {len(stmts)} statements)."
+        )
+    stmt_type = stmts[0].type
+    if stmt_type not in _ALLOWED_STATEMENT_TYPES:
+        raise ReadOnlyViolationError(
+            f"Only read-only SELECT/EXPLAIN AST statements are permitted; parsed '{stmt_type}'."
+        )
+
+
+def validate_readonly_sql(sql: str, conn: duckdb.DuckDBPyConnection | None = None) -> str:
     """Validate that SQL is a single read-only query against DWH tables only."""
     if not isinstance(sql, str) or not sql.strip():
         raise ReadOnlyViolationError("SQL query must be a non-empty string.")
 
-    cleaned = _lex_strip_comments_and_literals(sql).strip()
+    cleaned, quoted_idents = _lex_sql(sql)
+    cleaned = cleaned.strip()
     if cleaned.endswith(";"):
         cleaned = cleaned[:-1].strip()
     if not cleaned:
@@ -201,9 +391,11 @@ def validate_readonly_sql(sql: str) -> str:
     if ";" in cleaned:
         raise ReadOnlyViolationError("Multi-statement SQL queries are prohibited.")
 
-    # Reject DuckDB replacement scans (`FROM '/etc/passwd'`, `JOIN 'file.parquet'`)
-    if re.search(r"\b(?:FROM|JOIN)\s+'__STR__'", cleaned, re.IGNORECASE):
-        raise ReadOnlyViolationError("File replacement scans (string literals in FROM/JOIN) are prohibited.")
+    # Reject DuckDB replacement scans (`FROM '/etc/passwd'`, `DESCRIBE '/etc/passwd'`, comma-join scans)
+    if re.search(r"\b(?:FROM|JOIN|DESCRIBE|DESC|SUMMARIZE)\s+'__STR__'", cleaned, re.IGNORECASE):
+        raise ReadOnlyViolationError("File replacement scans (string literals in FROM/JOIN/DESCRIBE/SUMMARIZE) are prohibited.")
+    if _has_comma_join_replacement_scan(cleaned):
+        raise ReadOnlyViolationError("File replacement scans (comma-join string literal in FROM clause) are prohibited.")
 
     # Reject statement-level REPLACE while permitting scalar function REPLACE(...)
     if re.search(r"\bREPLACE\b(?!\s*\()", cleaned, re.IGNORECASE):
@@ -224,9 +416,12 @@ def validate_readonly_sql(sql: str) -> str:
     if bad_kw:
         raise ReadOnlyViolationError(f"Forbidden write/DDL/admin SQL keyword(s): {sorted(bad_kw)}")
 
-    bad_io = upper_tokens & _FORBIDDEN_IO_FUNCTIONS
+    bad_io = sorted({t.upper() for t in tokens if _is_forbidden_io_token(t)} | {q.upper() for q in quoted_idents if _is_forbidden_io_token(q)})
     if bad_io:
-        raise ReadOnlyViolationError(f"Forbidden external file I/O or system function(s): {sorted(bad_io)}")
+        raise ReadOnlyViolationError(f"Forbidden external file I/O or system function(s): {bad_io}")
+
+    # Engine-level AST verification via DuckDB's native parser (blocks E'...'/\r/TEMP TABLE smuggling)
+    _validate_duckdb_ast(sql, conn=conn)
 
     return sql.strip()
 
@@ -306,7 +501,7 @@ class ReadOnlyDWH:
         timeout_sec: float | None = None,
     ) -> QueryResult:
         """Execute a validated read-only SQL query with clamped timeout and row-limit caps."""
-        validated_sql = validate_readonly_sql(sql)
+        validated_sql = validate_readonly_sql(sql, conn=self._conn)
         row_cap = self.max_rows if max_rows is None else min(int(max_rows), self.max_rows)
         if row_cap <= 0:
             raise ValueError("max_rows must be > 0.")
@@ -561,16 +756,17 @@ class BenchmarkEnv:
             context_graph = None
             if context_graph_path is not None:
                 cg_resolved = Path(context_graph_path).resolve()
-                lower_parts = [part.lower() for part in cg_resolved.parts]
+                lower_parts = [part.lower() for part in _effective_path_parts(cg_resolved)]
                 if any(bad in part for part in lower_parts for bad in _FORBIDDEN_PATH_SUBSTRINGS):
                     raise ValueError(
                         f"Refusing to load forbidden private file as context graph: {cg_resolved}"
                     )
                 raw_text = cg_resolved.read_text(encoding="utf-8")
-                # Enforce zero Private Test leakage on any loaded context graph
+                # Enforce zero Private Test leakage on any loaded context graph (case-insensitive)
                 from enterprise2sql.evaluator import FORBIDDEN_PRIVATE_TEST_TOKENS
 
-                leaked = [tok for tok in FORBIDDEN_PRIVATE_TEST_TOKENS if tok in raw_text]
+                raw_lower = raw_text.lower()
+                leaked = [tok for tok in FORBIDDEN_PRIVATE_TEST_TOKENS if tok.lower() in raw_lower]
                 if leaked:
                     raise ValueError(
                         f"Refusing to load context graph containing Private Test token(s): {leaked[:5]}"

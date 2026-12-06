@@ -10,7 +10,14 @@ from pathlib import Path
 import duckdb
 
 from enterprise2sql.baselines import run_all_baselines
-from enterprise2sql.builder import DEFAULT_SEED, ERB_HF_REVISION, build_benchmark, build_dwh, erb_parquet_url
+from enterprise2sql.builder import (
+    DEFAULT_SEED,
+    ERB_HF_REVISION,
+    ERB_PARQUET_SHA256,
+    build_benchmark,
+    build_dwh,
+    erb_parquet_url,
+)
 from enterprise2sql.evaluator import load_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +26,7 @@ DATA_DIR = ROOT / "data"
 
 def test_pinned_hf_revision_and_deterministic_dwh_build(tmp_path: Path):
     assert len(ERB_HF_REVISION) == 40
+    assert len(ERB_PARQUET_SHA256) == 64
     assert ERB_HF_REVISION in erb_parquet_url()
 
     db1 = tmp_path / "run1.duckdb"
@@ -50,11 +58,15 @@ def test_pinned_hf_revision_and_deterministic_dwh_build(tmp_path: Path):
         con1.close()
         con2.close()
 
-    # Verify zero-oracle SDK baselines and tools/search_api.py work cleanly on rebuilt quick artifacts
+    # Verify zero-oracle SDK baselines respect custom --questions filename and work cleanly on rebuilt quick artifacts
     work = tmp_path / "quick_build"
     build_benchmark(work, DATA_DIR / "chaos_docs.jsonl", full=False, seed=DEFAULT_SEED)
-    summary = run_all_baselines(work, DATA_DIR / "dev_questions.jsonl", limit=4)
+    custom_q = tmp_path / "custom_subset.jsonl"
+    dev_subset = load_jsonl(DATA_DIR / "dev_questions.jsonl")[:3]
+    custom_q.write_text("\n".join(json.dumps(r) for r in dev_subset) + "\n", encoding="utf-8")
+    summary = run_all_baselines(work, custom_q, limit=None)
     assert "pure_nl2sql" in summary and "flat_bm25_rag" in summary
+    assert summary["pure_nl2sql"]["total_tasks"] == 3
 
     # tools/search_api.py handles FTS5 reserved keyword 'NOT' safely without crashing
     import importlib.util
@@ -122,6 +134,19 @@ def test_verify_checksums_pass_and_tamper_detection(tmp_path: Path):
     )
     assert bad.returncode == 1
     assert "MISMATCH" in bad.stdout
+
+    # Deleting an entry from SHA256SUMS must fail completeness check
+    partial_sums = tmp_path / "PARTIAL_SHA256SUMS"
+    real_lines = (ROOT / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+    partial_sums.write_text("\n".join(real_lines[:-1]) + "\n", encoding="utf-8")
+    partial = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/verify_checksums.py"), "--sums-file", str(partial_sums)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert partial.returncode == 1
+    assert "UNTRACKED" in partial.stdout
 
     # Path traversal in SHA256SUMS must be rejected
     trav_sums = tmp_path / "TRAV_SHA256SUMS"

@@ -480,7 +480,9 @@ def compute_metrics(
                 "missing_prediction",
                 "missing_sql_and_value",
                 "non_numeric_answer",
+                "non_finite_answer",
                 "null_sql_result",
+                "sql_requires_db_path",
                 "false_clarify",
                 "expected_answer_got_clarify",
             }

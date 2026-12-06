@@ -7,13 +7,13 @@ paper: figures tables
 	@mkdir -p $(BUILD_DIR)
 	@if command -v latexmk >/dev/null 2>&1; then \
 		latexmk -pdf -interaction=nonstopmode -output-directory=$(BUILD_DIR) \
-			-pdflatex='pdflatex %O "\def\anonymizeflag{0}\input{%S}"' main.tex && \
+			-pdflatex='pdflatex -jobname=%A %O "\def\anonymizeflag{0}\input{%S}"' main.tex && \
 		cp $(BUILD_DIR)/main.pdf $(BUILD_DIR)/enterprise2sql_bench.pdf; \
 	elif command -v pdflatex >/dev/null 2>&1; then \
-		pdflatex -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{0}\input{main.tex}" && \
+		pdflatex -jobname=main -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{0}\input{main.tex}" && \
 		BIBINPUTS=.: BSTINPUTS=.: bibtex $(BUILD_DIR)/main && \
-		pdflatex -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{0}\input{main.tex}" && \
-		pdflatex -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{0}\input{main.tex}" && \
+		pdflatex -jobname=main -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{0}\input{main.tex}" && \
+		pdflatex -jobname=main -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{0}\input{main.tex}" && \
 		cp $(BUILD_DIR)/main.pdf $(BUILD_DIR)/enterprise2sql_bench.pdf; \
 	else \
 		echo "ERROR: Neither latexmk nor pdflatex is installed. Run 'make check' for static LaTeX validation." >&2; \
@@ -24,13 +24,13 @@ paper-anon: figures tables
 	@mkdir -p $(BUILD_DIR)
 	@if command -v latexmk >/dev/null 2>&1; then \
 		latexmk -pdf -interaction=nonstopmode -output-directory=$(BUILD_DIR) \
-			-pdflatex='pdflatex %O "\def\anonymizeflag{1}\input{%S}"' main.tex && \
+			-pdflatex='pdflatex -jobname=%A %O "\def\anonymizeflag{1}\input{%S}"' main.tex && \
 		cp $(BUILD_DIR)/main.pdf $(BUILD_DIR)/enterprise2sql_bench_anonymous.pdf; \
 	elif command -v pdflatex >/dev/null 2>&1; then \
-		pdflatex -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{1}\input{main.tex}" && \
+		pdflatex -jobname=main -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{1}\input{main.tex}" && \
 		BIBINPUTS=.: BSTINPUTS=.: bibtex $(BUILD_DIR)/main && \
-		pdflatex -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{1}\input{main.tex}" && \
-		pdflatex -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{1}\input{main.tex}" && \
+		pdflatex -jobname=main -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{1}\input{main.tex}" && \
+		pdflatex -jobname=main -interaction=nonstopmode -output-directory=$(BUILD_DIR) "\def\anonymizeflag{1}\input{main.tex}" && \
 		cp $(BUILD_DIR)/main.pdf $(BUILD_DIR)/enterprise2sql_bench_anonymous.pdf; \
 	else \
 		echo "ERROR: Neither latexmk nor pdflatex is installed. Run 'make check' for static LaTeX validation." >&2; \
