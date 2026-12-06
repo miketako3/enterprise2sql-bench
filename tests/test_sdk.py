@@ -1,0 +1,413 @@
+"""End-to-end tests for the Enterprise2SQL-Bench SDK (`agent`, `env`, `evaluator`, `cli`)."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import duckdb
+import pytest
+
+from enterprise2sql import (
+    BaseAgent,
+    BenchmarkEnv,
+    Evaluator,
+    Prediction,
+    QueryTimeoutError,
+    ReadOnlyDWH,
+    ReadOnlyViolationError,
+    RestrictedSearchTool,
+    SearchRestrictionError,
+    load_jsonl,
+    run_integrity_audit,
+    validate_submission,
+)
+from enterprise2sql.cli import main as cli_main
+from enterprise2sql.evaluator import FORBIDDEN_BLIND_KEYS
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT / "data"
+
+
+def _build_temp_dwh(db_path: Path) -> Path:
+    con = duckdb.connect(str(db_path))
+    con.execute(
+        """
+        CREATE TABLE dim_acct (acct_cd VARCHAR, acct_type_flg INTEGER, rgn_cd VARCHAR, note VARCHAR);
+        CREATE TABLE tbl_inv_hdr (inv_id VARCHAR, acct_cd VARCHAR, qtr VARCHAR, sts_cd VARCHAR, amt_a DOUBLE, amt_b DOUBLE);
+        INSERT INTO dim_acct VALUES
+            ('AC_001', 0, 'US', 'active'),
+            ('AC_002', 1, 'EU', 'delete later'),
+            ('AC_007', 0, 'US', 'escrow hold'),
+            ('AC_999', 2, 'US', 'internal qa');
+        INSERT INTO tbl_inv_hdr VALUES
+            ('INV_1', 'AC_001', '2025-Q3', 'P1', 1000.0, 100.0),
+            ('INV_2', 'AC_002', '2025-Q3', 'P1', 2000.0, 200.0),
+            ('INV_3', 'AC_007', '2025-Q3', 'P1', 500.0, 0.0),
+            ('INV_4', 'AC_999', '2025-Q3', 'P1', 9000.0, 0.0);
+        """
+    )
+    con.close()
+    return db_path
+
+
+def _build_temp_fts(fts_path: Path) -> Path:
+    chaos_docs = load_jsonl(DATA_DIR / "chaos_docs.jsonl")
+    con = sqlite3.connect(str(fts_path))
+    con.execute(
+        """
+        CREATE VIRTUAL TABLE docs_fts USING fts5(
+            doc_id UNINDEXED, source_type UNINDEXED, timestamp UNINDEXED,
+            title, content, tokenize='porter unicode61'
+        )
+        """
+    )
+    con.executemany(
+        "INSERT INTO docs_fts VALUES (?, ?, ?, ?, ?)",
+        [(d["doc_id"], d["source_type"], d["timestamp"], d["title"], d["content"]) for d in chaos_docs],
+    )
+    con.commit()
+    con.close()
+    return fts_path
+
+
+class DummyHybridAgent(BaseAgent):
+    """Minimal dummy agent exercising RestrictedSearchTool + ReadOnlyDWH."""
+
+    def __init__(self) -> None:
+        self.seen_task_keys: list[set[str]] = []
+
+    def solve(self, task: Mapping[str, Any], env: BenchmarkEnv) -> Prediction:
+        self.seen_task_keys.append(set(task.keys()))
+        tid = str(task["task_id"])
+        q = str(task["question_en"])
+
+        cited: list[str] = []
+        if env.search is not None:
+            hits = env.search.search("legacy account revenue", top_k=5)
+            cited = [h["doc_id"] for h in hits]
+
+        if "qualified pipeline arr" in q.lower():
+            return Prediction(
+                task_id=tid,
+                action="clarify",
+                clarify_reason="Unresolved executive definition conflict between Sales and Finance.",
+                token_usage={"prompt_tokens": 120, "completion_tokens": 35, "total_tokens": 155},
+                cited_doc_ids=cited,
+            )
+
+        sql = (
+            "SELECT ROUND(SUM(i.amt_a - i.amt_b), 2) "
+            "FROM tbl_inv_hdr i JOIN dim_acct a ON i.acct_cd = a.acct_cd "
+            "WHERE i.qtr = '2025-Q3' AND i.sts_cd = 'P1' "
+            "AND a.acct_type_flg IN (0, 1) AND a.acct_cd != 'AC_007'"
+        )
+        val = env.dwh.query_scalar(sql) if env.dwh is not None else 2700.0
+        return Prediction(
+            task_id=tid,
+            action="sql",
+            sql=sql,
+            answer_value=float(val),
+            token_usage={"prompt_tokens": 200, "completion_tokens": 60, "total_tokens": 260},
+            cited_doc_ids=cited,
+        )
+
+
+def test_prediction_schema_and_validation():
+    p = Prediction(
+        task_id="dev_0001",
+        action="sql",
+        sql="SELECT 1",
+        answer_value=1.0,
+        token_usage={"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+        latency_sec=0.25,
+    )
+    d = p.to_dict()
+    assert d["task_id"] == "dev_0001"
+    assert d["action"] == "sql"
+    assert d["sql"] == "SELECT 1"
+    assert d["answer_value"] == 1.0
+    assert d["token_usage"]["total_tokens"] == 15
+    assert Prediction.from_dict(d).to_dict() == d
+
+    # Legacy alias compatibility
+    legacy = Prediction.from_dict(
+        {"question_id": "dev_0002", "action": "answer", "predicted_sql": "SELECT 2", "value": 2.0}
+    )
+    assert legacy.task_id == "dev_0002"
+    assert legacy.action == "sql"
+    assert legacy.sql == "SELECT 2"
+    assert legacy.answer_value == 2.0
+
+    with pytest.raises(ValueError):
+        Prediction(task_id="", action="sql")
+    with pytest.raises(ValueError):
+        Prediction(task_id="dev_0001", action="invalid")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        Prediction(task_id="dev_0001", action="sql", latency_sec=-1.0)
+
+
+def test_readonly_dwh_safety_row_limit_and_timeout(tmp_path: Path):
+    db_path = _build_temp_dwh(tmp_path / "mini.duckdb")
+
+    with ReadOnlyDWH(db_path, timeout_sec=5.0, max_rows=2) as dwh:
+        tables = set(dwh.list_tables())
+        assert {"dim_acct", "tbl_inv_hdr"} <= tables
+
+        # Valid query with literal containing forbidden-looking word ("delete") succeeds
+        res = dwh.execute("SELECT acct_cd, note FROM dim_acct WHERE note LIKE '%delete%'")
+        assert res.row_count == 1
+        assert res.rows[0][0] == "AC_002"
+        assert res.truncated is False
+
+        # Row-limit truncation
+        trunc = dwh.execute("SELECT acct_cd FROM dim_acct ORDER BY acct_cd")
+        assert trunc.row_count == 2
+        assert trunc.truncated is True
+
+        # Mutating / DDL / external I/O / stacked queries must be blocked
+        for bad_sql in [
+            "INSERT INTO dim_acct VALUES ('X', 0, 'US', '')",
+            "DELETE FROM dim_acct",
+            "DROP TABLE dim_acct",
+            "CREATE TABLE evil (x INT)",
+            "ATTACH 'other.db' AS other",
+            "COPY dim_acct TO '/tmp/out.csv'",
+            "SELECT * FROM read_csv_auto('/etc/passwd')",
+            "SELECT 1; DROP TABLE dim_acct",
+        ]:
+            with pytest.raises(ReadOnlyViolationError):
+                dwh.execute(bad_sql)
+
+        assert dwh.query_count >= 3
+
+        # Timeout enforcement via DuckDB interrupt()
+        with pytest.raises(QueryTimeoutError):
+            dwh.execute(
+                "SELECT SUM(a.range + b.range) FROM range(20000000) a, range(50) b",
+                timeout_sec=0.05,
+            )
+
+
+def test_restricted_search_tool_cap_and_logging(tmp_path: Path):
+    fts_path = _build_temp_fts(tmp_path / "chaos_fts.sqlite")
+    search = RestrictedSearchTool(fts_path, max_calls=3)
+
+    # Requesting top_k=50 must still be strictly capped to 5
+    hits = search.search("revenue invoice credit billing customer", top_k=50)
+    assert 1 <= len(hits) <= 5
+    assert search.call_count == 1
+    assert search.query_history[0]["requested_top_k"] == 50
+    assert search.query_history[0]["effective_top_k"] == 5
+    assert search.query_history[0]["returned_doc_ids"] == [h["doc_id"] for h in hits]
+
+    # Raw SQLite scan / wildcard dumps must be blocked
+    for forbidden_query in [
+        "*",
+        "   ",
+        "SELECT * FROM docs_fts",
+        "sqlite_master",
+        "PRAGMA table_info(docs_fts)",
+    ]:
+        with pytest.raises(SearchRestrictionError):
+            search.search(forbidden_query)
+
+    # Call budget enforcement
+    search.search("escrow waiver", top_k=3)
+    search.search("churn migration", top_k=2)
+    assert search.call_count == 3
+    with pytest.raises(SearchRestrictionError):
+        search.search("fourth call should fail", top_k=5)
+
+
+def test_e2e_dummy_agent_run_and_evaluate(tmp_path: Path):
+    db_path = _build_temp_dwh(tmp_path / "mini.duckdb")
+    fts_path = _build_temp_fts(tmp_path / "chaos_fts.sqlite")
+    pred_out = tmp_path / "preds.jsonl"
+
+    synthetic_questions = [
+        {
+            "question_id": "syn_0001",
+            "category": "1_unknown_side_letter",
+            "task_type": "sql",
+            "question_en": "What is our Q3 2025 recognized Net Revenue in USD?",
+            "required_doc_ids": ["doc_4c64547ca02b"],
+            "gold_sql": (
+                "SELECT ROUND(SUM(i.amt_a - i.amt_b), 2) "
+                "FROM tbl_inv_hdr i JOIN dim_acct a ON i.acct_cd = a.acct_cd "
+                "WHERE i.qtr = '2025-Q3' AND i.sts_cd = 'P1' "
+                "AND a.acct_type_flg IN (0, 1) AND a.acct_cd != 'AC_007'"
+            ),
+            "gold_answer": 2700.0,
+        },
+        {
+            "question_id": "syn_0002",
+            "category": "4_hidden_exec_conflict",
+            "task_type": "clarify",
+            "question_en": "What is our official Q3 2025 Qualified Pipeline ARR?",
+            "required_doc_ids": ["doc_ab3dda2b5668"],
+            "gold_sql": None,
+            "gold_answer": None,
+        },
+    ]
+
+    # Save synthetic split into temp data_dir to exercise full Evaluator.run_agent -> evaluate loop
+    temp_data = tmp_path / "data"
+    temp_data.mkdir()
+    with open(temp_data / "dev_questions.jsonl", "w", encoding="utf-8") as f:
+        for q in synthetic_questions:
+            f.write(json.dumps(q) + "\n")
+
+    agent = DummyHybridAgent()
+    evaluator = Evaluator(data_dir=temp_data, db_path=db_path)
+
+    with BenchmarkEnv.from_paths(
+        db_path=db_path,
+        fts_path=fts_path,
+        context_graph_path=DATA_DIR / "context_graph.json",
+    ) as env:
+        preds = evaluator.run_agent(agent, env, split="dev", output_path=pred_out)
+
+    assert len(preds) == 2
+    assert pred_out.exists()
+    # Ground-truth fields must NEVER be visible to agent.solve()
+    for key_set in agent.seen_task_keys:
+        assert not (key_set & FORBIDDEN_BLIND_KEYS)
+
+    # Tool trace & latency auto-populated
+    assert len(preds[0].tool_calls) >= 2
+    assert preds[0].latency_sec > 0.0
+
+    report = evaluator.evaluate(pred_out, split="dev")
+    assert report["total_tasks"] == 2
+    assert report["overall_accuracy"] == 1.0
+    assert report["ex_sql"] == 1.0
+    assert report["clarify_f1"] == 1.0
+    assert report["efficiency"]["mean_tool_calls"] >= 1.5
+    assert report["efficiency"]["mean_total_tokens"] == 207.5
+
+    # Blind test split must refuse evaluation without private ground truth
+    real_eval = Evaluator(data_dir=DATA_DIR)
+    with pytest.raises(ValueError, match="private"):
+        real_eval.evaluate([], split="test")
+
+
+def test_validate_submission_valid_and_invalid_cases(tmp_path: Path):
+    blind_rows = load_jsonl(DATA_DIR / "test_questions_blind.jsonl")
+    assert len(blind_rows) == 300
+
+    valid_path = tmp_path / "valid_submission.jsonl"
+    with open(valid_path, "w", encoding="utf-8") as f:
+        for idx, row in enumerate(blind_rows):
+            if idx % 6 == 0:
+                pred = Prediction(
+                    task_id=row["question_id"],
+                    action="clarify",
+                    clarify_reason="Unresolved metric definition conflict.",
+                )
+            else:
+                pred = Prediction(
+                    task_id=row["question_id"],
+                    action="sql",
+                    sql="SELECT 1",
+                    answer_value=1.0,
+                )
+            f.write(pred.to_json() + "\n")
+
+    res = validate_submission(valid_path)
+    assert res["valid"] is True
+    assert res["num_rows"] == 300
+    assert res["missing_ids"] == []
+    assert res["extra_ids"] == []
+    assert res["duplicate_ids"] == []
+    assert res["errors"] == []
+
+    # Invalid submission: wrong count, duplicate ID, extra ID, missing sql/reason, leaked gold_sql
+    invalid_path = tmp_path / "invalid_submission.jsonl"
+    bad_rows = [
+        {"task_id": "test_0001", "action": "sql"},  # missing sql & answer_value
+        {"task_id": "test_0001", "action": "clarify"},  # duplicate + missing clarify_reason
+        {"task_id": "test_9999", "action": "sql", "sql": "SELECT 1", "gold_sql": "LEAK"},
+    ]
+    with open(invalid_path, "w", encoding="utf-8") as f:
+        for obj in bad_rows:
+            f.write(json.dumps(obj) + "\n")
+
+    bad_res = validate_submission(invalid_path)
+    assert bad_res["valid"] is False
+    assert "test_0001" in bad_res["duplicate_ids"]
+    assert "test_9999" in bad_res["extra_ids"]
+    assert len(bad_res["missing_ids"]) == 299
+    assert any("forbidden ground-truth key" in e for e in bad_res["errors"])
+
+
+def test_cli_subcommands_audit_eval_validate_and_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    # 1. audit
+    rc = cli_main(["audit", "--json"])
+    assert rc == 0
+    audit_out = json.loads(capsys.readouterr().out)
+    assert audit_out["passed"] is True
+    assert run_integrity_audit()["passed"] is True
+
+    # 2. eval (subset of real dev_questions.jsonl using answer_value)
+    dev_sample = load_jsonl(DATA_DIR / "dev_questions.jsonl")[:5]
+    preds_path = tmp_path / "dev_preds.jsonl"
+    eval_report_path = tmp_path / "eval_report.json"
+    with open(preds_path, "w", encoding="utf-8") as f:
+        for q in dev_sample:
+            p = Prediction(
+                task_id=q["question_id"],
+                action="clarify" if q["task_type"] == "clarify" else "sql",
+                sql=q["gold_sql"],
+                answer_value=q["gold_answer"],
+                clarify_reason="conflict" if q["task_type"] == "clarify" else None,
+            )
+            f.write(p.to_json() + "\n")
+
+    rc = cli_main(
+        [
+            "eval",
+            "--predictions",
+            str(preds_path),
+            "--split",
+            "dev",
+            "--subset",
+            "--output",
+            str(eval_report_path),
+        ]
+    )
+    assert rc == 0
+    eval_summary = json.loads(capsys.readouterr().out)
+    assert eval_summary["overall_accuracy"] == 1.0
+    assert eval_report_path.exists()
+
+    # 3. report (Markdown on both Evaluator output and bundled v3.1 eval JSON)
+    md_out = tmp_path / "report.md"
+    rc = cli_main(["report", str(eval_report_path), "--format", "markdown", "--output", str(md_out)])
+    assert rc == 0
+    capsys.readouterr()
+    md_text = md_out.read_text(encoding="utf-8")
+    assert "Overall Accuracy" in md_text
+    assert "100.00%" in md_text
+
+    rc = cli_main(["report", str(DATA_DIR / "eval_v3_1_adaptive_axiom2.json"), "--format", "markdown"])
+    assert rc == 0
+    v31_md = capsys.readouterr().out
+    assert "80.00%" in v31_md
+
+    # 4. validate-submission (valid -> 0, invalid -> 1)
+    blind_rows = load_jsonl(DATA_DIR / "test_questions_blind.jsonl")
+    valid_sub = tmp_path / "sub_300.jsonl"
+    with open(valid_sub, "w", encoding="utf-8") as f:
+        for r in blind_rows:
+            f.write(Prediction(task_id=r["question_id"], action="sql", sql="SELECT 1").to_json() + "\n")
+
+    assert cli_main(["validate-submission", str(valid_sub), "--json"]) == 0
+    val_out = json.loads(capsys.readouterr().out)
+    assert val_out["valid"] is True
+
+    assert cli_main(["validate-submission", str(preds_path)]) == 1
+    capsys.readouterr()
