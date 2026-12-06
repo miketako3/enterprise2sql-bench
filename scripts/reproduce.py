@@ -25,6 +25,7 @@ from enterprise2sql.builder import (  # noqa: E402
     DEFAULT_SEED,
     ERB_HF_REVISION,
     TARGET_FULL_FTS_DOCS,
+    TARGET_OFFLINE_FTS_DOCS,
     build_benchmark,
     generate_shuffled_accounts,
     sha256_file,
@@ -86,7 +87,7 @@ def verify_live_audits(
     )
 
     repo_audit = run_integrity_audit(root_dir=REPO_ROOT, data_dir=DATA_DIR)
-    fts_ok = (fts_total_docs == TARGET_FULL_FTS_DOCS) if full_mode else (fts_total_docs == len(chaos_rows))
+    fts_ok = (fts_total_docs == TARGET_FULL_FTS_DOCS) if full_mode else (fts_total_docs == TARGET_OFFLINE_FTS_DOCS)
 
     checks = {
         "audit_1_live_sql_exec_100pct": exec_ok == len(sql_tasks) == 400,

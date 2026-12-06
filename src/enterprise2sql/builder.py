@@ -34,6 +34,7 @@ ERB_PARQUET_SHA256 = "6b0747bf160af9427b12101537d53056ac592ada9831c1a98ae01fa50a
 
 DEFAULT_SEED = 42
 CANONICAL_DWH_SEED = 20251201
+TARGET_OFFLINE_FTS_DOCS = 5_000
 TARGET_FULL_FTS_DOCS = 50_000
 NUM_ACCOUNTS = 160
 
@@ -444,10 +445,11 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
         con.executemany("INSERT INTO tbl_chg_ev_v2 VALUES (?, ?, ?, ?, ?, ?, ?)", ev_rows)
 
         # 3. tbl_fin_adj_log — all 4 wf_state codes (10=Draft, 20=Sales Reviewed, 30=CFO Approved, 90=Rejected)
-        #    populated across Q2 and Q3 and across all 4 regions & 3 segments with opaque ticket memos
+        #    populated across Q2 and Q3 on non-escrow/non-divested external accounts (zero cross-cluster ambiguity)
         adj_rows: list[tuple[Any, ...]] = []
         adj_id = 1
-        ext_accts = [r for r in acct_rows if r[4] in (0, 1)]
+        excluded_for_adj = {a["acct_cd"] for a in _cohorts["dev_escrow"]} | {a["acct_cd"] for a in _cohorts["ood_ma_divest"]}
+        ext_accts = [r for r in acct_rows if r[4] in (0, 1) and r[0] not in excluded_for_adj]
         for qtr, adj_month in (("2025-Q2", 5), ("2025-Q3", 8)):
             for idx_a, (acd, _nm, sg, _rg, _flg) in enumerate(ext_accts[:48]):
                 wf = (30, 30, 20, 10, 90, 30)[idx_a % 6]
@@ -576,14 +578,64 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
         con.close()
 
 
+def _generate_offline_background_docs(seed: int, count: int) -> list[tuple[str, str, str, str, str]]:
+    """Generate `count` deterministic realistic everyday enterprise background documents.
+
+    Provides a 5,000-document offline corporate haystack (Slack, Gmail, Confluence, GitHub,
+    HubSpot, Fireflies) with realistic operational chatter (standups, QBR scheduling, IT,
+    recruiting, CI/CD, travel, facilities, vendor renewals) without introducing conflicting
+    financial policies or breaking Red-Team constructive discoverability.
+    """
+    if count <= 0:
+        return []
+    rng = random.Random(int(seed) + 777)
+    sources = ("slack", "gmail", "confluence", "github", "hubspot", "fireflies")
+    teams = ("Platform", "Frontend", "Design", "Workplace", "Recruiting", "IT Helpdesk", "Customer Onboarding", "Field Events", "Data Infra", "Documentation")
+    cities = ("San Francisco", "London", "Dublin", "Austin", "Toronto", "Berlin", "Sydney", "Seoul", "New York", "Seattle")
+    topics = (
+        ("Weekly Sprint Standup", "Completed sprint backlog grooming for {team} in {city}. Action items: update deployment checklist, review PR lint rules, and coordinate demo slot for Friday afternoon."),
+        ("Office Facilities & Badge Access", "Reminder from {team} ({city} office): elevator maintenance runs Saturday morning; temporary visitor badges must be returned at reception before 18:00 local time."),
+        ("Quarterly QBR Scheduling", "Coordinating customer success kickoff slides and calendar invites for upcoming executive business reviews hosted by our {city} {team} specialists next week."),
+        ("CI Pipeline & Build Cache Note", "Merged dependency cache refresh for {team} unit tests; average runner queue latency dropped by {num} seconds across Linux and arm64 workers."),
+        ("Vendor Renewal & Procurement Intake", "Submitted standard annual SaaS renewal ticket #{ticket} for {team} collaboration seats in {city}; procurement lead time is {num} business days."),
+        ("Recruiting Panel Calibration", "Finalized structured interview rubric for {team} senior roles based in {city}. Please log scorecard feedback within 24 hours of candidate debrief."),
+        ("Travel & Expense Reminder", "Friendly reminder from Workplace Ops: attach itemized hotel and rail receipts for {city} offsite trips within {num} days of return."),
+        ("Documentation Style Update", "Updated internal handbook formatting templates for {team} RFCs and onboarding guides; archived outdated 2023 wikis to read-only space."),
+        ("Field Marketing Booth Logistics", "Shipping banners, lanyards, and demo monitors to the {city} developer summit venue; tracking reference #{ticket}, arrival ETA in {num} days."),
+        ("Customer Onboarding Call Notes", "Walked new technical administrators through SSO SAML setup, webhook retry headers, and sandbox API key rotation with {team} support engineers."),
+    )
+    out: list[tuple[str, str, str, str, str]] = []
+    for idx in range(count):
+        src = sources[idx % len(sources)]
+        team = teams[rng.randrange(len(teams))]
+        city = cities[rng.randrange(len(cities))]
+        title_base, body_tmpl = topics[rng.randrange(len(topics))]
+        month = rng.randint(1, 9)
+        day = rng.randint(1, 28)
+        hr = rng.randint(8, 20)
+        mn = rng.randint(0, 59)
+        ts = f"2025-{month:02d}-{day:02d}T{hr:02d}:{mn:02d}:00Z"
+        ticket = 10_000 + idx
+        num = rng.randint(3, 45)
+        did = f"doc_{hashlib.sha256(f'{seed}:offline_bg:{idx}'.encode()).hexdigest()[:12]}"
+        title = f"[{team}] {title_base} — #{ticket}"
+        body = body_tmpl.format(team=team, city=city, ticket=ticket, num=num)
+        out.append((did, src, ts, title, body))
+    return out
+
+
 def build_fts_corpus(
     fts_path: Path,
     chaos_docs_path: Path,
     erb_parquet: Path | None = None,
     seed: int = DEFAULT_SEED,
-    target_total_docs: int = TARGET_FULL_FTS_DOCS,
+    target_total_docs: int = TARGET_OFFLINE_FTS_DOCS,
 ) -> int:
-    """Build deterministic SQLite FTS5 corpus (`porter unicode61`) using parameterized SQL."""
+    """Build deterministic SQLite FTS5 corpus (`porter unicode61`) using parameterized SQL.
+
+    Uses real pinned `EnterpriseRAG-Bench` documents when `erb_parquet` is supplied (up to 50,000 docs),
+    or deterministic realistic corporate background chatter when offline (default 5,000 docs).
+    """
     fts_path = Path(fts_path)
     fts_path.parent.mkdir(parents=True, exist_ok=True)
     if fts_path.exists():
@@ -623,30 +675,31 @@ def build_fts_corpus(
             for d in chaos_docs
         ]
 
-        if erb_parquet is not None:
-            needed_bg = max(0, int(target_total_docs) - len(rows))
-            if needed_bg > 0:
-                dcon = duckdb.connect(":memory:")
-                try:
-                    bg_rows = dcon.execute(
-                        """
-                        SELECT
-                            COALESCE(CAST(id AS VARCHAR), ''),
-                            COALESCE(CAST(source_type AS VARCHAR), 'enterprise_doc'),
-                            COALESCE(CAST(timestamp AS VARCHAR), '2025-01-01T00:00:00Z'),
-                            COALESCE(CAST(title AS VARCHAR), ''),
-                            COALESCE(CAST(content AS VARCHAR), '')
-                        FROM read_parquet(?)
-                        ORDER BY id
-                        LIMIT ?
-                        """,
-                        [str(erb_parquet), needed_bg],
-                    ).fetchall()
-                finally:
-                    dcon.close()
-                for idx, (did, src, ts, title, content) in enumerate(bg_rows):
-                    anon_id = f"doc_{hashlib.sha256(f'{seed}:bg:{idx}:{did}'.encode()).hexdigest()[:12]}"
-                    rows.append((anon_id, src or "enterprise_doc", ts or "2025-01-01T00:00:00Z", title or "", content or ""))
+        needed_bg = max(0, int(target_total_docs) - len(rows))
+        if erb_parquet is not None and needed_bg > 0:
+            dcon = duckdb.connect(":memory:")
+            try:
+                bg_rows = dcon.execute(
+                    """
+                    SELECT
+                        COALESCE(CAST(id AS VARCHAR), ''),
+                        COALESCE(CAST(source_type AS VARCHAR), 'enterprise_doc'),
+                        COALESCE(CAST(timestamp AS VARCHAR), '2025-01-01T00:00:00Z'),
+                        COALESCE(CAST(title AS VARCHAR), ''),
+                        COALESCE(CAST(content AS VARCHAR), '')
+                    FROM read_parquet(?)
+                    ORDER BY id
+                    LIMIT ?
+                    """,
+                    [str(erb_parquet), needed_bg],
+                ).fetchall()
+            finally:
+                dcon.close()
+            for idx, (did, src, ts, title, content) in enumerate(bg_rows):
+                anon_id = f"doc_{hashlib.sha256(f'{seed}:bg:{idx}:{did}'.encode()).hexdigest()[:12]}"
+                rows.append((anon_id, src or "enterprise_doc", ts or "2025-01-01T00:00:00Z", title or "", content or ""))
+        elif needed_bg > 0:
+            rows.extend(_generate_offline_background_docs(seed=seed, count=needed_bg))
 
         con.executemany("INSERT INTO docs_fts VALUES (?, ?, ?, ?, ?)", rows)
         con.commit()
@@ -682,7 +735,7 @@ def build_benchmark(
         chaos_docs_path=chaos_docs_path,
         erb_parquet=parquet_path,
         seed=seed,
-        target_total_docs=TARGET_FULL_FTS_DOCS if parquet_path is not None else 0,
+        target_total_docs=TARGET_FULL_FTS_DOCS if parquet_path is not None else TARGET_OFFLINE_FTS_DOCS,
     )
 
     print(

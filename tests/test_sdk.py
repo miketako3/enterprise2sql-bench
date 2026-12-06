@@ -509,3 +509,84 @@ def test_sql_exec_rate_consistency_and_wheel_audit_with_e2s_data_dir(
     audit_res = run_integrity_audit()
     assert audit_res["passed"] is True, audit_res
     assert audit_res["checks"]["zero_private_files"]["passed"] is True
+
+
+def test_six_reference_llm_agents_e2e_with_mock_client(tmp_path: Path):
+    from enterprise2sql.agents import (
+        AdaptiveContextGraphAgent,
+        LLMClient,
+        LLMResponse,
+        MultiQueryHybridRAGAgent,
+        NaiveBM25RAGAgent,
+        PureSchemaNL2SQLAgent,
+        ReActMultiHopAgent,
+        StaticDevGraphAgent,
+    )
+
+    class _MockClient(LLMClient):
+        model_id = "mock-llm-v1"
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def complete_json(self, messages, json_schema, temperature=0.0):
+            self.calls += 1
+            if "queries" in json_schema.get("properties", {}):
+                return LLMResponse(
+                    parsed={"queries": ["invoice credit revenue", "commercial customer flag"]},
+                    token_usage={"prompt_tokens": 20, "completion_tokens": 10, "total_tokens": 30},
+                    model_id=self.model_id,
+                )
+            if "step_type" in json_schema.get("properties", {}):
+                # Multi-turn: turn 1 search_docs, turn 2 final SQL
+                if len(messages) <= 2:
+                    return LLMResponse(
+                        parsed={"step_type": "search_docs", "query": "invoice credit", "thought": "check policy"},
+                        token_usage={"prompt_tokens": 40, "completion_tokens": 15, "total_tokens": 55},
+                        model_id=self.model_id,
+                    )
+                return LLMResponse(
+                    parsed={
+                        "step_type": "final",
+                        "action": "sql",
+                        "sql": "SELECT ROUND(SUM(amt_a - amt_b), 2) FROM tbl_inv_hdr WHERE sts_cd='P1'",
+                        "cited_doc_ids": [],
+                    },
+                    token_usage={"prompt_tokens": 50, "completion_tokens": 20, "total_tokens": 70},
+                    model_id=self.model_id,
+                )
+            return LLMResponse(
+                parsed={
+                    "action": "sql",
+                    "sql": "SELECT ROUND(SUM(amt_a - amt_b), 2) FROM tbl_inv_hdr WHERE sts_cd='P1'",
+                    "cited_doc_ids": [],
+                },
+                token_usage={"prompt_tokens": 30, "completion_tokens": 15, "total_tokens": 45},
+                model_id=self.model_id,
+            )
+
+    db_path = _build_temp_dwh(tmp_path / "mini_agents.duckdb")
+    fts_path = _build_temp_fts(tmp_path / "mini_agents_fts.sqlite")
+    task = {"task_id": "t_1", "question_id": "t_1", "question_en": "What is Q3 recognized net revenue?"}
+    client = _MockClient()
+
+    agents = [
+        PureSchemaNL2SQLAgent(client),
+        NaiveBM25RAGAgent(client),
+        MultiQueryHybridRAGAgent(client),
+        StaticDevGraphAgent(client),
+        ReActMultiHopAgent(client, adaptive_discovery=False, max_steps=4),
+        AdaptiveContextGraphAgent(client, max_steps=4),
+    ]
+    with BenchmarkEnv.from_paths(
+        db_path=db_path,
+        fts_path=fts_path,
+        context_graph_path=DATA_DIR / "context_graph.json",
+    ) as env:
+        for ag in agents:
+            env.reset_trace()
+            pred = ag.solve(task, env)
+            assert pred.action == "sql"
+            assert pred.answer_value == 12200.0
+            assert pred.token_usage["total_tokens"] > 0
+            assert pred.latency_sec > 0.0

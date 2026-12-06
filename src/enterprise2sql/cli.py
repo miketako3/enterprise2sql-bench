@@ -8,8 +8,19 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from enterprise2sql.agents import (
+    AdaptiveContextGraphAgent,
+    GeminiAPIClient,
+    MultiQueryHybridRAGAgent,
+    NaiveBM25RAGAgent,
+    OpenAICompatibleClient,
+    PureSchemaNL2SQLAgent,
+    ReActMultiHopAgent,
+    StaticDevGraphAgent,
+)
 from enterprise2sql.baselines import run_all_baselines
 from enterprise2sql.builder import DEFAULT_SEED, ERB_HF_REVISION, build_benchmark, generate_shuffled_accounts
+from enterprise2sql.env import BenchmarkEnv
 from enterprise2sql.evaluator import (
     Evaluator,
     load_jsonl,
@@ -76,6 +87,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--work-dir", default="artifacts")
     p_run.add_argument("--questions", default=str(data_dir / "dev_questions.jsonl"))
     p_run.add_argument("--limit", type=int, default=None, help="Optional task limit for quick smoke runs")
+
+    # run-agent (reproducible multi-architecture LLM evaluation CLI)
+    p_agent = sub.add_parser("run-agent", help="Run a reference LLM agent architecture via standard API")
+    p_agent.add_argument(
+        "--arch",
+        required=True,
+        choices=["pure_nl2sql", "bm25_rag", "hybrid_rag", "static_dev_graph", "react_agent", "adaptive_graph"],
+    )
+    p_agent.add_argument("--provider", default="gemini", choices=["gemini", "openai"])
+    p_agent.add_argument("--model", required=True, help="Exact model ID (e.g., gemini-2.5-flash, gpt-4o-mini)")
+    p_agent.add_argument("--base-url", default="https://api.openai.com/v1", help="OpenAI-compatible base URL")
+    p_agent.add_argument("--split", default="test_ood_public", choices=["dev", "test_ood_public", "test_ood", "all"])
+    p_agent.add_argument("--work-dir", default="artifacts", help="Directory containing redwood_dwh.duckdb & corpus_v2_fts.sqlite")
+    p_agent.add_argument("--data-dir", default=str(data_dir))
+    p_agent.add_argument("--limit", type=int, default=None)
+    p_agent.add_argument("--temperature", type=float, default=0.0)
+    p_agent.add_argument("--predictions-out", required=True, help="Output path for Prediction JSONL")
+    p_agent.add_argument("--report-out", default=None, help="Optional output path for evaluated JSON report")
 
     # score
     p_score = sub.add_parser("score", help="Score a predictions.jsonl file safely via ReadOnlyDWH")
@@ -177,6 +206,44 @@ def main(argv: list[str] | None = None) -> int:
             questions_path=Path(args.questions),
             limit=args.limit,
         )
+        return 0
+
+    if args.command == "run-agent":
+        if args.provider == "gemini":
+            client = GeminiAPIClient(model_id=args.model)
+        else:
+            client = OpenAICompatibleClient(model_id=args.model, base_url=args.base_url)
+
+        arch_map = {
+            "pure_nl2sql": lambda: PureSchemaNL2SQLAgent(client, temperature=args.temperature),
+            "bm25_rag": lambda: NaiveBM25RAGAgent(client, temperature=args.temperature),
+            "hybrid_rag": lambda: MultiQueryHybridRAGAgent(client, temperature=args.temperature),
+            "static_dev_graph": lambda: StaticDevGraphAgent(client, temperature=args.temperature),
+            "react_agent": lambda: ReActMultiHopAgent(client, adaptive_discovery=False, temperature=args.temperature),
+            "adaptive_graph": lambda: AdaptiveContextGraphAgent(client, temperature=args.temperature),
+        }
+        agent = arch_map[args.arch]()
+        work_dir = Path(args.work_dir)
+        data_path = Path(args.data_dir)
+        cg_path = data_path / "context_graph.json"
+        evaluator = Evaluator(data_dir=data_path, db_path=work_dir / "redwood_dwh.duckdb")
+        with BenchmarkEnv.from_paths(
+            db_path=work_dir / "redwood_dwh.duckdb",
+            fts_path=work_dir / "corpus_v2_fts.sqlite",
+            context_graph_path=cg_path if cg_path.exists() else None,
+            split=args.split,
+        ) as env:
+            preds = evaluator.run_agent(
+                agent, env, split=args.split, limit=args.limit, output_path=Path(args.predictions_out)
+            )
+        report = evaluator.evaluate(preds, split=args.split, subset_only=(args.limit is not None))
+        report["system_name"] = f"{args.provider}_{args.arch}"
+        report["model_id"] = args.model
+        if args.report_out:
+            out_p = Path(args.report_out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(json.dumps({k: v for k, v in report.items() if k != "per_task"}, indent=2, ensure_ascii=False))
         return 0
 
     if args.command == "score":

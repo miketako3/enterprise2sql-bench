@@ -298,12 +298,12 @@ def generate_chaos_corpus_and_graph(
             "dev_c06_offledger_adj_q3",
             "gmail",
             "2025-07-24T11:00:00Z",
-            "Q3 Adjusted Net Revenue — Binding Off-Ledger Refunds & Rebates Policy",
+            "Q3 Off-Ledger Financial Adjustments — Binding Approval Policy",
             (
                 "From: Laura Bennett (Chief Financial Officer) to Finance. "
-                "For Q3 2025 Adjusted Net Revenue, subtract ONLY CFO Final Approved (workflow state 30) "
-                "off-ledger adjustments from Q3 recognized Net Revenue (after excluding Q3 custodial escrow "
-                "accounts). Exclude state 10 drafts, state 20 sales-reviewed entries, and state 90 rejections."
+                "For Q3 2025 off-ledger financial adjustments, count ONLY CFO Final Approved (workflow state 30) "
+                "entries across active external commercial accounts (flags 0 and 1). Exclude state 10 drafts, "
+                "state 20 sales-reviewed entries, and state 90 rejections."
             ),
             "EMP_002",
             "authoritative_policy",
@@ -657,12 +657,12 @@ def generate_chaos_corpus_and_graph(
             "ood_c09_offledger_adj_q2_recency",
             "gmail",
             "2025-06-27T11:30:00Z",
-            "Q2 Adjusted Net Revenue — Binding Off-Ledger Adjustments Policy",
+            "Q2 Off-Ledger Financial Adjustments — Binding Approval Policy",
             (
                 "From: Claire Okafor (Corporate Controller) to Finance. "
-                "When computing Q2 2025 Adjusted Net Revenue, subtract ONLY CFO Final Approved (workflow state 30) "
-                "off-ledger Q2 adjustments from Q2 continuing-operations Net Revenue (after excluding Continental "
-                "Labs divested accounts). Never deduct state 10 drafts, state 20 sales-reviewed items, or state 90 rejections."
+                "When reporting Q2 2025 off-ledger financial adjustments, count ONLY CFO Final Approved "
+                "(workflow state 30) Q2 entries across active external commercial accounts (flags 0 and 1). "
+                "Never include state 10 drafts, state 20 sales-reviewed items, or state 90 rejections."
             ),
             "EMP_004",
             "authoritative_policy",
