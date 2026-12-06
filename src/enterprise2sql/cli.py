@@ -18,94 +18,45 @@ from enterprise2sql.evaluator import (
     score_predictions,
     validate_submission,
 )
+from enterprise2sql.metrics import (
+    DEFAULT_BOOTSTRAP_RESAMPLES,
+    DEFAULT_BOOTSTRAP_SEED,
+    compare_systems,
+    reconstruct_per_task_from_legacy_eval,
+    render_latex_booktabs,
+    render_markdown_report,
+)
 
 
-def _format_report_markdown(report: dict[str, Any], title: str | None = None) -> str:
-    """Format an evaluation report JSON into a clean Markdown summary."""
-    lines: list[str] = []
-    heading = title or f"Enterprise2SQL-Bench Evaluation Report ({report.get('split', 'summary')})"
-    lines.append(f"# {heading}")
-    lines.append("")
+def _load_systems_for_report(input_paths: list[str]) -> dict[str, list[dict[str, Any]]]:
+    """Load one or more evaluation JSON files into `{system_name: per_task_records}`."""
+    systems: dict[str, list[dict[str, Any]]] = {}
+    for raw_path in input_paths:
+        p = Path(raw_path)
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError(f"Expected JSON object in {p}, got {type(data).__name__}")
 
-    # Evaluator.evaluate() report format
-    if "overall_accuracy_pct" in report and "by_category" in report:
-        lines.append("## Summary")
-        lines.append("")
-        lines.append("| Metric | Value |")
-        lines.append("|---|---:|")
-        lines.append(f"| Split | `{report.get('split', 'dev')}` |")
-        lines.append(
-            f"| Tasks Evaluated | {report.get('evaluated_tasks', 0)} / {report.get('total_tasks', 0)} |"
-        )
-        lines.append(
-            f"| Overall Accuracy | **{report['overall_accuracy_pct']:.2f}%** ({report.get('overall_correct', 0)}/{report.get('total_tasks', 0)}) |"
-        )
-        lines.append(f"| EX_sql (SQL Accuracy) | {report.get('ex_sql_pct', 0.0):.2f}% |")
-        lines.append(f"| SQL Exec Rate | {report.get('sql_exec_rate', 0.0) * 100:.2f}% |")
-        lines.append(
-            f"| Clarify F1 (P / R) | {report.get('clarify_f1', 0.0):.3f} ({report.get('clarify_precision', 0.0):.3f} / {report.get('clarify_recall', 0.0):.3f}) |"
-        )
-        eff = report.get("efficiency") or {}
-        if eff:
-            lines.append(f"| Mean Tool Calls | {eff.get('mean_tool_calls', 0.0):.2f} |")
-            lines.append(f"| Mean Total Tokens | {eff.get('mean_total_tokens', 0.0):.1f} |")
-            lines.append(f"| Mean Latency (s) | {eff.get('mean_latency_sec', 0.0):.4f} |")
-
-        lines.append("")
-        lines.append("## Per-Category Accuracy")
-        lines.append("")
-        lines.append("| Category | Correct | Total | Accuracy |")
-        lines.append("|---|---:|---:|---:|")
-        for cat, stats in sorted(report["by_category"].items()):
-            lines.append(
-                f"| `{cat}` | {stats.get('correct', 0)} | {stats.get('total', 0)} | {stats.get('accuracy_pct', 0.0):.2f}% |"
-            )
-
-        failures = report.get("failure_breakdown") or {}
-        if failures:
-            lines.append("")
-            lines.append("## Failure Breakdown")
-            lines.append("")
-            lines.append("| Reason | Count |")
-            lines.append("|---|---:|")
-            for reason, cnt in sorted(failures.items(), key=lambda kv: (-kv[1], kv[0])):
-                lines.append(f"| `{reason}` | {cnt} |")
-        return "\n".join(lines) + "\n"
-
-    # Legacy single-run eval JSON (e.g. data/eval_v3_1_adaptive_axiom2.json)
-    if "accuracy_pct" in report and "by_category" in report:
-        lines.append("## Summary")
-        lines.append("")
-        lines.append(
-            f"- **Overall**: **{report['accuracy_pct']:.2f}%** ({report.get('pass', 0)}/{report.get('total', 0)})"
-        )
-        by_split = report.get("by_split") or {}
-        for sp, st in sorted(by_split.items()):
-            lines.append(f"- **{sp}**: {st.get('accuracy_pct', 0.0):.2f}% ({st.get('pass', 0)}/{st.get('total', 0)})")
-        lines.append("")
-        lines.append("## Per-Category Accuracy")
-        lines.append("")
-        lines.append("| Category | Pass | Total | Accuracy |")
-        lines.append("|---|---:|---:|---:|")
-        for cat, st in sorted(report["by_category"].items()):
-            lines.append(f"| `{cat}` | {st.get('pass', 0)} | {st.get('total', 0)} | {st.get('accuracy_pct', 0.0):.2f}% |")
-        return "\n".join(lines) + "\n"
-
-    # Multi-system eval JSON (e.g. data/eval_v2_1_4way.json)
-    lines.append("| System | Overall | Dev | Test |")
-    lines.append("|---|---:|---:|---:|")
-    for sys_name, entry in report.items():
-        if not isinstance(entry, dict):
+        # Single Evaluator.evaluate() report
+        if "per_task" in data and isinstance(data["per_task"], list):
+            systems[p.stem] = data["per_task"]
             continue
-        overall = entry.get("accuracy_pct", entry.get("overall_accuracy_pct"))
-        by_sp = entry.get("by_split") or {}
-        dev_acc = (by_sp.get("dev") or {}).get("accuracy_pct")
-        test_acc = (by_sp.get("test") or {}).get("accuracy_pct")
-        ov_s = f"{overall:.2f}%" if isinstance(overall, (int, float)) else "-"
-        dv_s = f"{dev_acc:.2f}%" if isinstance(dev_acc, (int, float)) else "-"
-        ts_s = f"{test_acc:.2f}%" if isinstance(test_acc, (int, float)) else "-"
-        lines.append(f"| `{sys_name}` | {ov_s} | {dv_s} | {ts_s} |")
-    return "\n".join(lines) + "\n"
+
+        # Single legacy eval JSON (e.g. data/eval_v3_1_adaptive_axiom2.json)
+        if "accuracy_pct" in data and "by_category" in data:
+            label = Path(str(data.get("file") or p.stem)).stem
+            systems[label] = reconstruct_per_task_from_legacy_eval(data)
+            continue
+
+        # Multi-system legacy eval JSON (e.g. data/eval_v2_1_4way.json)
+        matched = False
+        for key, entry in data.items():
+            if isinstance(entry, dict) and ("per_task" in entry or "accuracy_pct" in entry):
+                systems[key] = reconstruct_per_task_from_legacy_eval(entry)
+                matched = True
+        if not matched:
+            raise ValueError(f"Unrecognized evaluation report format in {p}")
+    return systems
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -146,6 +97,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--rel-tol", type=float, default=0.005, help="Relative numerical tolerance")
     p_eval.add_argument("--abs-tol", type=float, default=0.01, help="Absolute numerical tolerance")
     p_eval.add_argument("--subset", action="store_true", help="Evaluate only task_ids present in predictions")
+    p_eval.add_argument("--n-bootstrap", type=int, default=DEFAULT_BOOTSTRAP_RESAMPLES, help="Bootstrap resamples")
+    p_eval.add_argument("--seed", type=int, default=DEFAULT_BOOTSTRAP_SEED, help="Bootstrap random seed")
     p_eval.add_argument("--output", default=None, help="Optional path to save full JSON evaluation report")
 
     # validate-submission
@@ -159,10 +112,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_val.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
 
     # report
-    p_rep = sub.add_parser("report", help="Render an evaluation report JSON as Markdown or JSON")
-    p_rep.add_argument("input_json", help="Path to evaluation report JSON")
-    p_rep.add_argument("--format", dest="fmt", default="markdown", choices=["markdown", "json"], help="Output format")
-    p_rep.add_argument("--title", default=None, help="Optional report heading title")
+    p_rep = sub.add_parser(
+        "report",
+        help="Render evaluation report JSON(s) as Markdown, LaTeX (booktabs), or JSON with Bootstrap CI & McNemar tests",
+    )
+    p_rep.add_argument("input_json", nargs="+", help="One or more evaluation report JSON files")
+    p_rep.add_argument(
+        "--format",
+        dest="fmt",
+        default="markdown",
+        choices=["markdown", "latex", "json"],
+        help="Output format (markdown, latex booktabs, or json)",
+    )
+    p_rep.add_argument("--title", default=None, help="Optional Markdown heading or LaTeX caption")
+    p_rep.add_argument("--label", default="tab:e2s_results", help="LaTeX table label")
+    p_rep.add_argument("--n-bootstrap", type=int, default=DEFAULT_BOOTSTRAP_RESAMPLES, help="Bootstrap resamples")
+    p_rep.add_argument("--seed", type=int, default=DEFAULT_BOOTSTRAP_SEED, help="Bootstrap random seed")
     p_rep.add_argument("--output", default=None, help="Optional output file path")
 
     return parser
@@ -220,6 +185,8 @@ def main(argv: list[str] | None = None) -> int:
             predictions=Path(args.predictions),
             split=args.split,
             subset_only=bool(args.subset),
+            n_bootstrap=args.n_bootstrap,
+            seed=args.seed,
         )
         if args.output:
             out_path = Path(args.output)
@@ -244,11 +211,24 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if res["valid"] else 1
 
     if args.command == "report":
-        raw = json.loads(Path(args.input_json).read_text(encoding="utf-8"))
+        systems = _load_systems_for_report(args.input_json)
+        comparison = compare_systems(
+            systems,
+            n_resamples=args.n_bootstrap,
+            seed=args.seed,
+        )
         if args.fmt == "json":
-            rendered = json.dumps(raw, indent=2, ensure_ascii=False) + "\n"
+            rendered = json.dumps(comparison, indent=2, ensure_ascii=False) + "\n"
+        elif args.fmt == "latex":
+            caption = args.title or (
+                f"Enterprise2SQL-Bench Quantitative Evaluation "
+                f"(95\\% Bootstrap CI, $n={args.n_bootstrap:,}$, seed={args.seed})."
+            )
+            rendered = render_latex_booktabs(comparison, caption=caption, label=args.label)
         else:
-            rendered = _format_report_markdown(raw, title=args.title)
+            title = args.title or "Enterprise2SQL-Bench Quantitative Evaluation Report"
+            rendered = render_markdown_report(comparison, title=title)
+
         if args.output:
             out_path = Path(args.output)
             out_path.parent.mkdir(parents=True, exist_ok=True)

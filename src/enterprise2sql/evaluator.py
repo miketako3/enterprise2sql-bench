@@ -14,6 +14,12 @@ import duckdb
 
 from enterprise2sql.agent import BaseAgent, Prediction, VALID_ACTIONS, get_task_id
 from enterprise2sql.env import BenchmarkEnv, ReadOnlyDWH
+from enterprise2sql.metrics import (
+    DEFAULT_BOOTSTRAP_RESAMPLES,
+    DEFAULT_BOOTSTRAP_SEED,
+    compute_metrics,
+    infer_ood_class,
+)
 
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = DEFAULT_REPO_ROOT / "data"
@@ -366,6 +372,8 @@ class Evaluator:
         split: str = "dev",
         questions: Sequence[Mapping[str, Any]] | None = None,
         subset_only: bool = False,
+        n_bootstrap: int = DEFAULT_BOOTSTRAP_RESAMPLES,
+        seed: int = DEFAULT_BOOTSTRAP_SEED,
     ) -> dict[str, Any]:
         """Score predictions against ground truth on `dev` (or a custom questions sequence)."""
         if isinstance(predictions, (Path, str)):
@@ -420,6 +428,7 @@ class Evaluator:
         try:
             for q in task_list:
                 tid = get_task_id(q)
+                task_split = str(q.get("split") or split)
                 category = str(q.get("category") or "unknown")
                 task_type = str(q.get("task_type") or ("clarify" if q.get("gold_sql") is None and q.get("gold_answer") is None else "sql"))
                 by_cat[category]["total"] += 1
@@ -436,8 +445,10 @@ class Evaluator:
                     per_task.append(
                         {
                             "task_id": tid,
+                            "split": task_split,
                             "category": category,
                             "task_type": task_type,
+                            "ood_class": infer_ood_class({"split": task_split, "category": category, **q}),
                             "correct": False,
                             "reason": "missing_prediction",
                         }
@@ -445,12 +456,26 @@ class Evaluator:
                     continue
 
                 tool_call_counts.append(len(pred.tool_calls))
+                search_calls = sum(
+                    1 for e in pred.tool_calls if isinstance(e, Mapping) and e.get("tool") == "search_docs"
+                )
+                dwh_calls = sum(
+                    1 for e in pred.tool_calls if isinstance(e, Mapping) and e.get("tool") == "dwh_sql"
+                )
                 latencies.append(pred.latency_sec)
+                tok_total: int | None = None
+                tok_prompt: int | None = None
+                tok_comp: int | None = None
                 if pred.token_usage:
-                    tok = pred.token_usage.get("total_tokens")
-                    if tok is None:
-                        tok = sum(pred.token_usage.values())
-                    total_tokens_list.append(int(tok))
+                    tok_total = pred.token_usage.get("total_tokens")
+                    if tok_total is None:
+                        tok_total = sum(pred.token_usage.values())
+                    tok_total = int(tok_total)
+                    if "prompt_tokens" in pred.token_usage:
+                        tok_prompt = int(pred.token_usage["prompt_tokens"])
+                    if "completion_tokens" in pred.token_usage:
+                        tok_comp = int(pred.token_usage["completion_tokens"])
+                    total_tokens_list.append(tok_total)
 
                 req_docs = set(q.get("required_doc_ids") or [])
                 if req_docs and pred.cited_doc_ids:
@@ -526,8 +551,10 @@ class Evaluator:
                 per_task.append(
                     {
                         "task_id": tid,
+                        "split": task_split,
                         "category": category,
                         "task_type": task_type,
+                        "ood_class": infer_ood_class({"split": task_split, "category": category, **q}),
                         "action": pred.action,
                         "correct": correct,
                         "reason": reason,
@@ -535,6 +562,11 @@ class Evaluator:
                         "predicted_value": pred_val,
                         "relative_error_pct": round(rel_err, 4) if rel_err is not None else None,
                         "tool_calls": len(pred.tool_calls),
+                        "search_calls": search_calls,
+                        "dwh_calls": dwh_calls,
+                        "total_tokens": tok_total,
+                        "prompt_tokens": tok_prompt,
+                        "completion_tokens": tok_comp,
                         "latency_sec": round(pred.latency_sec, 6),
                     }
                 )
@@ -549,6 +581,14 @@ class Evaluator:
             2 * clarify_prec * clarify_rec / (clarify_prec + clarify_rec)
             if (clarify_prec + clarify_rec) > 0
             else 0.0
+        )
+
+        metrics_suite = compute_metrics(
+            per_task,
+            n_resamples=n_bootstrap,
+            seed=seed,
+            rel_tol=self.rel_tol,
+            abs_tol=self.abs_tol,
         )
 
         return {
@@ -569,11 +609,8 @@ class Evaluator:
             "clarify_recall": round(clarify_rec, 6),
             "clarify_f1": round(clarify_f1, 6),
             "doc_recall": round(sum(recall_values) / len(recall_values), 6) if recall_values else None,
-            "efficiency": {
-                "mean_tool_calls": round(sum(tool_call_counts) / len(tool_call_counts), 3) if tool_call_counts else 0.0,
-                "mean_total_tokens": round(sum(total_tokens_list) / len(total_tokens_list), 2) if total_tokens_list else 0.0,
-                "mean_latency_sec": round(sum(latencies) / len(latencies), 6) if latencies else 0.0,
-            },
+            "efficiency": metrics_suite["efficiency"],
+            "metrics": metrics_suite,
             "by_category": {
                 cat: {
                     "total": stats["total"],

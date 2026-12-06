@@ -390,13 +390,13 @@ def test_cli_subcommands_audit_eval_validate_and_report(tmp_path: Path, capsys: 
     assert rc == 0
     capsys.readouterr()
     md_text = md_out.read_text(encoding="utf-8")
-    assert "Overall Accuracy" in md_text
-    assert "100.00%" in md_text
+    assert "Overall Acc (95% CI)" in md_text
+    assert "100.0%" in md_text
 
     rc = cli_main(["report", str(DATA_DIR / "eval_v3_1_adaptive_axiom2.json"), "--format", "markdown"])
     assert rc == 0
     v31_md = capsys.readouterr().out
-    assert "80.00%" in v31_md
+    assert "80.0%" in v31_md
 
     # 4. validate-submission (valid -> 0, invalid -> 1)
     blind_rows = load_jsonl(DATA_DIR / "test_questions_blind.jsonl")
