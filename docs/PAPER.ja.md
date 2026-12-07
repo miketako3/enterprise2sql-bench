@@ -1,109 +1,104 @@
-# Enterprise2SQL-Bench: 組織コンテキスト・カオス環境下におけるデータ分析 AI エージェントの評価ベンチマーク
+# Enterprise2SQL-Bench: 組織コンテキスト・カオス下におけるデータ分析 AI エージェントの評価ベンチマーク
 
-**ベンチマーク仕様:** v4.0（Red-Team 検証済み・完全公開 Policy-Disjoint OOD Edition）  
-**パッケージリリース:** `enterprise2sql-bench==0.0.1`  
-**著者:** Kaito Hiruta (`miketako3/enterprise2sql-bench`)  
-**Zenodo DOI:** `10.5281/zenodo.PENDING`（`v0.0.1` リリース確定後に反映）  
-**LaTeX 論文ソース（通常版 / 匿名査読版）:** [`paper/main.tex`](../paper/main.tex) | **英語 Markdown 版:** [`docs/PAPER.md`](./PAPER.md)
+**仕様バージョン**: v4.1（強化 Red-Team 検証済み） | **パッケージ版**: `v0.0.1` | **ライセンス**: MIT | **LaTeX ソース**: [`paper/main.tex`](../paper/main.tex) | **English Version**: [`docs/PAPER.md`](./PAPER.md)
 
 ---
 
-## 要旨（Abstract）
+## 概要（Abstract）
 
-Spider や BIRD などの従来の Text-to-SQL ベンチマークは、意味が自明なスキーマとデータベース単体で完結する正解を前提としている。しかし現実の企業データウェアハウス（DWH）における分析精度は、次の 4 つの結合した次元からなる **組織コンテキスト・カオス（Organizational Context Chaos）** によって破綻する：(i) 統計分布からも復元不能な不透明レガシースキーマ、(ii) 質問文と非ストップワード語幹の重複が一切ない **未知の未知（Unknown-Unknowns）**（M&A 売却除外・エスクロー免除・遡及 FX カラー・VAT リベート・課金リプレイ等）、(iii) 最新タイムスタンプ文書が未承認・却下提案である時間・権限の逆転、(iv) 同格役員間の未決裁対立に対する構造化棄却（`clarify`）と解決済み対立の精度コントロール。
+Spider や BIRD に代表される従来の Text-to-SQL ベンチマークは、意味が自明なカラム名とデータベース内で完結する正解を前提としている。しかし実企業のデータ分析現場では、**(i) 固定効果計量経済回帰（DiD OLS）ですら復元不能な不透明スキーマ**、**(ii) 質問文と非ストップワード語幹重複が完全にゼロの「未知の未知（Unknown-Unknowns）」**（ドメインスコープ化された M&A 売却、エスクロー免除、遡及 FX カラー、シンガポール GST コネクタグロスアップ、リプレイ障害等）、**(iii) 最新文書が未承認の一般社員ノートである一方、上位役員の正式裁定が旧暫定案を上書きするコントロールも併設された時間・権限の非単調性**、**(iv) 多様なチャネルにまたがる同格 VP 間の未決裁対立（`clarify` 必須）と解決済み対立コントロール**という 4 軸の **Organizational Context Chaos（組織コンテキスト・カオス）** により、従来手法が構造的に破綻する。
 
-本論文では、15 テーブルの不透明 DuckDB DWH（20,610 行、重尾対数正規分布＋月次季節性＋正当な加算 `seq_tag=2` 970 行）と、51 件の匿名企業文書（本文に SQL 構文・物理テーブル名ゼロ）を 5,000 文書の決定論的オフラインノイズ（または MIT ライセンス `EnterpriseRAG-Bench` 固定コミット `69916e31c68a` による 50,000 文書オーバーレイ）に埋め込んだ完全公開・決定論的再現可能ベンチマーク **Enterprise2SQL-Bench v4.0**（パッケージ `v0.0.1`）を提案する。全 **480 問の重複排除・アブレーション検証済みタスク** は **12 個の `dev` ポリシークラスタ（240 問）** と **12 個の完全非交差 `test_ood_public` ポリシークラスタ（240 問・400/400 ユニーク `gold_sql`）** に分割され、CI 上で 5 種の自動 Red-Team 攻撃者によりショートカット耐性が機械検証される。
+本論文では、15 テーブル不透明 DuckDB DWH（**23,043 行**、地域×月別マクロ季節性付き重尾 Log-Normal 分布および DB 単体識別不能な非インシデント加算 `seq_tag=2` 3,497 行）と、匿名 **SHA-256** 企業文書 **53 件**（SQL 構文・物理テーブル名・インライン役職表記ゼロ）を 5,000 文書オフライン／50,000 文書 `EnterpriseRAG-Bench`（MIT ライセンス・コミット `69916e31c68a` 固定）へ埋め込んだ完全公開・決定論的再現ベンチマーク **Enterprise2SQL-Bench v4.1（パッケージ `v0.0.1`）** を提案する。24 独立ポリシークラスタ（`dev` 12 クラスタ 240 問＋完全分離 `test_ood_public` 12 クラスタ 240 問、400/400 ユニーク `gold_sql`）は 5 種の強化 Red-Team 攻撃者により CI で常時検証される。
 
-6 種のオープンソース参照アーキテクチャと 3 モデルティア（`Gemini Flash-Lite`, `Gemini Flash`, `Gemini Pro`）にわたる **1,176 回のゼロ汚染実測評価** により、2 つの核心的知見を明らかにした：
-1. **Gemini Flash**（`dev` $N=60$ vs `test_ood_public` $N=60$）において、**Static Dev Context Graph** は Dev を **98.3%** [91.1, 99.7] で記憶する一方、未知クラスタ OOD では **25.0%** [15.8, 37.2] へ **$\Delta_{\text{OOD}} = +73.3\text{ pp}$** 崩壊する。また **Naive BM25 RAG**（50.0%）および **Multi-Query Hybrid RAG**（51.7%）はいずれも Axiom 2（Unknown-Unknowns）の壁に阻まれる（**0.0%** / **3.3%**）。
-2. **Flash-Lite → Flash → Pro** の 3 ティア比較により、鋭い **アーキテクチャ × モデル能力の相乗効果** が露呈した：単発 BM25 RAG と静的グラフは全 3 ティアを通じて Axiom 2 が **0.0%** に張り付くのに対し、**Adaptive Context Graph + Discovery** は **0.0%**（Flash-Lite）→ **53.3%**（Flash、OOD-60 全体 **73.3%**）→ **75.0%**（Pro、OOD-24 全体 **83.3%**）へと単調に立ち上がりつつ、なお十分な非飽和の伸びしろを残している。
-
----
-
-## 1. はじめに
-
-Spider（Yu et al., 2018）、BIRD（Li et al., 2023）、Spider 2.0（Lei et al., 2025）の進展にもかかわらず、実企業の DWH 上で自律データ分析エージェントを運用する際の最大の障壁は SQL 構文生成そのものではなく、Slack・メール・議事録・GitHub・CRM に散在する**非構造化ガバナンス知識の発見と調停**にある。Enterprise2SQL-Bench v4.0 は、この実務課題を 4 公理として形式化し、5 種の自動 Red-Team 攻撃者でショートカットを封じた上で、6 アーキテクチャ × 3 モデルティアの 1,176 回実測評価を提供する。
+ステップ上限を公平に統一した（`max_steps=8`・OOD ヒントゼロ・`EMP_020` 事前注入ゼロ）6 参照構成 × 3 モデル階層（**Gemini Flash-Lite / Flash / Pro**）の **計 1,176 問のクリーン実評価** から、以下の 3 つの主要知見が得られた。
+1. **静的 Dev コンテキストグラフの壊滅的 OOD 崩壊**: Gemini Flash（Dev $N=60$ vs. OOD $N=60$）において、Static Dev Context Graph は Dev で **93.3%** [84.1, 97.4] を達成する一方、未知 OOD で **25.0%** [15.8, 37.2] へと **$\Delta_{\text{OOD}} = +68.3\text{ pp}$**（Task CI $[+55.0, +80.0]$、Cluster CI $[+40.0, +91.7]$）暴落した。また単発の Naive BM25 RAG と Multi-Query Hybrid RAG はいずれも **50.0%**（公理 2 正答率 **0.0%**）の壁で完全停止した。
+2. **公平なマルチターン探索による OOD 回復と残存ヘッドルーム**: 同一 `max_steps=8` 条件で、Flash 上の ReAct は **71.7%**（公理 2 **43.3%**）、Adaptive Context Graph は **80.0%**（公理 2 **60.0%**、Dev **100.0%**）まで到達した一方、部門横断の Unknown-Unknowns（Security & Trust、DevRel、Legal M&A）は **Gemini Pro**（同一 OOD-24 で **75.0%**、公理 2 **50.0%**）でも解けず、**20.0%〜25.0%** の本質的な未飽和余地が残存した。
+3. **軽量モデルの能力閾値と `dim_emp` 権限照合ギャップ**: **Flash-Lite** は全 6 構成で公理 2 正答率 **0.0%**（最大 45.0% OOD-60）の明確な能力壁に直面し、さらに本文から役職カッコ書きを排除した結果、単発 BM25 RAG は公理 3 で **33.3%**・解決済み対立で **40.0%** へ低下する一方、`dim_emp` を SQL 照会するマルチターンエージェントは **86.7%〜100.0%** へ回復した。
 
 ---
 
-## 2. 組織コンテキスト・カオスの形式定義（Definition 1）
+## 1. 定式化：Definition 1（Organizational Context Chaos）
 
-不透明な物理スキーマ $\mathcal{S}(\mathcal{D})$ を持つ DWH $\mathcal{D}$ と、タイムスタンプ $t_i$・組織権限ランク $\alpha_i$（`dim_emp` 由来）・チャネル $s_i$ を持つ企業文書コーパス $\mathcal{K}$ において、クエリ $q$ の正解 SQL $\psi^*(q)$ または必須アクション $a^*(q) \in \{\texttt{sql}, \texttt{clarify}\}$ の決定が以下の 4 公理の 1 つ以上を満たすとき、**Organizational Context Chaos** を呈すると定義する：
+不透明な物理スキーマ $\mathcal{S}(\mathcal{D})$ をもつ企業 DWH $\mathcal{D}$ と、タイムスタンプ $t_i$・組織権限ランク $\alpha_i$（`dim_emp` との結合でのみ確定）・チャネル $s_i \in \{\text{Slack}, \text{Gmail}, \text{Confluence}, \text{HubSpot}, \text{Fireflies}, \text{GitHub}\}$ をもつ企業文書群 $\mathcal{K}$ を考える。
 
-1. **公理 1（スキーマ非識別性 / Schema Non-Identifiability）**: スキーマ名およびテーブル統計分布のみからは $P(\psi^*(q) \mid q, \mathcal{D})$ を識別できず、忠実な素朴 SQL は正解と $>0.5\%$ 乖離する。
-2. **公理 2（語彙的非結合性 / Lexical Disjointness: Unknown-Unknowns）**: 任意 1 ルールを欠落させると $>0.5\%$ 誤差が生じる必須隠れ文書集合 $R^*_{\text{hidden}}(q)$ が存在し、標準 NLTK 179 英語ストップワード除外後の SQLite FTS5 `porter unicode61` トークン集合において
-   $$\text{Lex}_{\text{FTS5}}(q) \cap \text{Lex}_{\text{FTS5}}\!\left(R^*_{\text{hidden}}(q)\right) = \emptyset$$
-   が成立し、生質問による Top-5 BM25・Top-5 TF-IDF のヒット率が 0 でありながら、DWH 検査と組織情報を通じた現実的な多段発見経路が存在する。
-3. **公理 3（時間・権限の非単調性 / Temporal-Authority Non-Monotonicity）**: 対象指標に触れる最新文書 $d_{\text{latest}}$ が未承認・却下提案であり、より古い正式承認ルール $d^*$（$t(d^*) < t(d_{\text{latest}})$ かつ上位権限 $\alpha(d^*) > \alpha(d_{\text{latest}})$）が優先される。
-4. **公理 4（組織的決定不能性 / Organizational Undecidability）＋解決済み対立コントロール**: 同格 VP 2 名の相反する定義が未決裁で並存する場合は `action="clarify"` のみが正解となる一方、上位役員（CFO/COO）の裁定で解決済みの対立コントロールでは `action="sql"` が厳格に要求される。
-
----
-
-## 3. 環境構築・24 独立ポリシークラスタ・5 種自動 Red-Team CI
-
-- **15 テーブル不透明 DWH（`artifacts/redwood_dwh.duckdb`・20,610 行・`--seed 42`）**: 重尾対数正規分布＋月次季節性、シャッフル済み 160 顧客（`US/EU/JP/APAC`）、全フラグ活性（`acct_type_flg` $\in \{0,1,2,9\}$、`wf_state` $\in \{10,20,30,90\}$）、不透明メモ、および**非インシデント加算 `seq_tag=2` 行 970 件**。
-- **企業文書コーパス（`artifacts/corpus_v2_fts.sqlite`）**: 匿名 SHA-1 ID（`doc_<12-hex>`）・SQL/テーブル名ゼロの 51 カオス文書。標準オフラインモード（`--quick`、約 3 秒）は決定論的 5,000 文書、`--full` モードは `onyx-dot-app/EnterpriseRAG-Bench`（MIT・固定コミット `69916e31c68aa5963c00248fd7f0bc12d04fd235`・Parquet SHA-256 `6b0747bf...` 検証）と結合した 50,000 文書を構築。
-- **480 問・24 独立クラスタ（完全重複ゼロ）**:
-  - `dev`（240 問：`dev_c01`–`dev_c12`、Dev 専用 `data/context_graph.json` 収録）
-  - `test_ood_public`（240 問：`ood_c01`–`ood_c12`、Dev とポリシー文書重複 0、`context_graph.json` への OOD リーク 0）
-  - **400/400 ユニーク `gold_sql`**、テンプレートサフィックス 0、**400/400 正解一致**、**400/400 素朴 SQL 乖離 $>0.5\%$**（中央値 **65.76%** / 最大 **1,235.70%**）、**400/400 Leave-One-Rule-Out アブレーション $>0.5\%$**（中央値 **16.25%**）。
-- **5 種自動 Red-Team CI（`e2s-bench redteam`）**:
-  1. DB 統計倍率推定（36 通り全失敗・最小誤差 **1.38%**）
-  2. ID 周期性攻撃（精度 **20.0%** $\le 35\%$）・全フラグ活性・加算 `seq_tag=2` 970 行
-  3. 厳密 Axiom 2 検索攻撃（標準 NLTK ストップワード FTS5 重複 **0/220**・BM25/TF-IDF Top-5 ヒット **0/220**・全クラスタ到達可能）
-  4. 最新文書オラクル攻撃（Axiom 3 全 120 問で正答率 **0.0%**）
-  5. キーワード Clarify 攻撃（プロンプトリーク 0・サフィックス 0・Clarify F1 = **0.000**）
+**Definition 1（Organizational Context Chaos）**: 業務分析クエリ $q$ は、正当な実行可能 SQL $\psi^*(q)$ または必須の明確化確認 $a^*(q) \in \{\texttt{sql}, \texttt{clarify}\}$ の決定において以下の 4 公理の 1 つ以上を満たすとき、組織コンテキスト・カオスを呈すると定義する。
+- **公理 1（スキーマ非識別性 / Axiom 1）**: スキーマ名・サンプル行・周辺統計比・対数線形固定効果 DiD OLS・DB 単体リプレイ分類器のいずれからも $\psi^*(q)$ を識別できず、忠実なスキーマ単独 SQL は正解から $>0.5\%$ 乖離する。
+- **公理 2（語彙的非結合性 / Axiom 2: Unknown-Unknowns）**: 任意 1 ルール欠落で $>0.5\%$ 乖離するドメインスコープ済み隠し文書 $R^*_{\mathrm{hidden}}(q)$ が存在し、厳密な NLTK 179 ストップワード除外＋FTS5 `porter unicode61` トークン化で $\mathrm{Lex}_{\mathrm{FTS5}}(q) \cap \mathrm{Lex}_{\mathrm{FTS5}}(R^*_{\mathrm{hidden}}(q)) = \emptyset$ を満たす（生質問 BM25 / TF-IDF Top-5 ヒット率 0/220）一方、公開 `dim_emp` の役員氏名検索で全クラスタが Top-5 に到達可能。
+- **公理 3（時間・権限の非単調性＋正の時間順序コントロール / Axiom 3）**: False Recency 群では最新文書 $d_{\mathrm{latest}}$ が未承認の一般社員ノートであり過去の正式役員ルール $d^*$ が優先される一方、正の時間順序コントロール群では新しい役員正式裁定が古い暫定案を上書きし、「常に最新」「常に最古」の双方のショートカットを破綻させる。
+- **公理 4（組織的決定不能性＋解決済みコントロール / Axiom 4）**: 同格 VP 2 名が多様なチャネルで相反する定義を主張したまま未決裁で並存する場合は `action="clarify"` が唯一の正解であり、上位役員裁定で解決済みのコントロールクラスタでは `action="sql"` が厳格に要求される。
 
 ---
 
-## 4. 評価 SDK と統計プロトコル
+## 2. 環境設計・24 独立クラスタ・5 種強化 Red-Team CI
 
-`enterprise2sql` SDK は DuckDB ネイティブ AST 検証付き `ReadOnlyDWH` と Top-5 BM25 `RestrictedSearchTool` を強制し、クラスタ内相関を考慮した統計指標（**Wilson 95% 信頼区間**、**Clopper–Pearson 厳密 CI**、**Policy-Cluster Block Bootstrap 95% CI** [$B=10{,}000$, `seed=42`]、**Holm–Bonferroni 補正 Exact McNemar 検定**、および**クラスタ単位 Exact Paired Sign 検定**）を算出する。
+- **15 テーブル不透明 DuckDB DWH**（`artifacts/redwood_dwh.duckdb`, 23,043 行, `--seed 42` $\mapsto$ `CANONICAL_DWH_SEED = 20251201`, 合成 SaaS 企業 *Redwood Inference*）：完全シャッフル済み `dim_acct`（160 社）および `dim_emp`（167 名・プレースホルダ 0 件・役員最大番号 `130`）、`SKU_203` の `cls_cd='MLR'` 化、地域×月別マクロ季節性付き重尾 Log-Normal 課金、全 8 ファクトテーブルでの全フラグ `{0,1,2,9}` 活性、`tbl_fin_adj_log` 先頭 2 行 `[10, 90]`、不透明 GPU 障害コード `C01..C05`、および 3,497 行の非インシデント加算 `seq_tag=2` 行を実装。
+- **53 件の匿名 SHA-256 カオス文書**（`data/chaos_docs.jsonl`）：SQL 構文・物理テーブル名・インライン役職カッコ書き・`"Binding"` 語句・未解決メタ表現をすべて 0 件に排除し、全コホート型例外へ明示的ドメインスコープを付与。オフライン標準 5,000 文書（`--quick`）および `EnterpriseRAG-Bench` 固定コミット `69916e31c68a` による 50,000 文書フルモード（`--full`）の両方に対応。
+- **480 重複ゼロタスク・24 独立ポリシークラスタ**：`dev`（240 問、`dev_c01`–`dev_c12`、ゼロリーク `data/context_graph.json` 収録）と `test_ood_public`（240 問、`ood_c01`–`ood_c12`、ポリシー文書重複 0・OOD トークンリーク 0）。400/400 ユニーク `gold_sql`（`SUM`/`COUNT`/`AVG`/`MAX`/`GROUP BY`/`CASE WHEN` を両 Split に包含）、400/400 実行一致（$\le 10^{-2}$）、400/400 素朴 SQL 乖離（中央値 **56.43%**・最大 **683.73%**）、400/400 アブレーション乖離（中央値 **17.22%**）。
+- **5 種強化自動 Red-Team 攻撃者（`e2s-bench redteam`）**：
+  1. **Attacker 1a**: 36 統計比（最小誤差 **4.07%**）＋2 種の対数線形固定効果 DiD OLS（誤差 **12.39%〜53.71%**、0 突破）。
+  2. **Attacker 1b**: 周期性攻撃精度 **20.0%**、全 8 テーブル全フラグ網羅、`tbl_fin_adj_log` 先頭 `[10, 90]`、シャッフル `dim_emp`、不透明 GPU コード `C01..C05`、DB 単体リプレイ分類器 F1 **0.2065**（日次）・**0.1690**（イベント比）。
+  3. **Attacker 2**: 厳密 NLTK 179 Porter 重複 **0/220**、生質問 BM25 / TF-IDF Top-5 ヒット **0/220**、質問コードリーク 0、`dim_emp` 氏名のみによる完全非オラクル発見率 **11/11**。
+  4. **Attacker 3**: 最新オラクル正答率 **0.0%**（0/120）、最古オラクル正答率 **0.0%**（0/40）、`"Binding"` 0 件、インライン役職表記 0 件。
+  5. **Attacker 4**: リーク語・メタ表現・サフィックス 0 件、キーワード攻撃 F1 **0.000**、Zero-LLM Gmail `Re:` 構造攻撃 F1 **0.000**。
 
 ---
 
-## 5. 実証実験（1,176 回のゼロ汚染 Gemini 実測評価）
+## 3. 堅牢評価 SDK・サンドボックス・統計プロトコル
 
-ゼロファイルツール隔離環境において、OOD 固有語を一切含まない汎用プロンプト（`src/enterprise2sql/prompts.py`）で 6 参照アーキテクチャ × 3 モデルティアを評価した。
+- **`ReadOnlyDWH`**: `read_only=True`・`threads=1` 決定論的浮動小数点集約、DuckDB ネイティブ AST 単一 `SELECT`/`EXPLAIN` 検証、動的 SQL 関数（`QUERY`, `QUERY_TABLE`, `JSON_EXECUTE_SERIALIZED_SQL`）・メタデータ／副作用関数（`WHICH_SECRET`, `TRUNCATE_DUCKDB_LOGS`）・セッション変更文（`PREPARE`, `EXECUTE`, `DEALLOCATE`, `EXPLAIN ANALYZE`）の完全遮断。
+- **`RestrictedSearchTool`**: 読取専用 FTS5 Top-5 BM25 上限、大文字小文字 `ALL` ワイルドカード・`sqlite_master`・`docs_fts_*` シャドウテーブル遮断。
+- **クラスタ考慮統計プロトコル（$B=10{,}000$, `seed=42`）**: **Wilson Score 95% CI**、Clopper–Pearson 正確二項 CI、タスク＆ポリシークラスタブロック Bootstrap 95% CI（$\Delta_{\text{OOD}}$ のクラスタ CI を含む）、**Holm–Bonferroni 補正付き正確両側 McNemar 検定**、ポリシークラスタ対応符号検定、全 SQL 分母の厳密 `ex_sql_strict_1e4`（常に $\le \mathrm{EX}_{\mathrm{sql}}$）および `sql_exec_rate` を採用。
 
-![Dev vs. Unseen OOD Generalization and 3-Tier Scaling](../assets/fig_main_dev_vs_ood_6way.png)
+---
 
-### 5.1 Dev-60 vs. Public OOD-60 汎化性能（Gemini Flash、各 $N=60$）
+## 4. 実験結果（1,176 問のクリーン実評価）
 
-| アーキテクチャ（Gemini Flash） | Dev 精度 (95% Wilson CI) | OOD 精度 (95% Wilson CI) | OOD Cluster CI | $\Delta_{\text{OOD}}$ (pp, 95% Boot CI) | OOD Ax.2 | OOD Clarify F1 | OOD 誤差中央値 |
+6 参照構成はすべて OOD ヒントゼロ・`EMP_020` 事前注入ゼロ・`max_steps=8` 統一で実行され、全 22 ランで API エラー 0・空 SQL 違反 0 を確認した。
+
+![Dev vs. 未知 OOD 汎化性能および 3 階層モデルスケーリング](../assets/fig_main_dev_vs_ood_6way.png)
+
+### 4.1 分布内 Dev-60 vs. Public OOD-60（Gemini Flash）
+
+| アーキテクチャ（Gemini Flash） | Dev 正答率 (95% Wilson CI) | OOD 正答率 (95% Wilson CI) | OOD Cluster CI | $\Delta_{\text{OOD}}$ (Task CI) | $\Delta_{\text{OOD}}$ Cluster CI | OOD 公理 2 | OOD 誤差中央値 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Pure Schema NL2SQL | 8.3% [3.6, 18.1] | 8.3% [3.6, 18.1] | [0.0, 25.0] | +0.0 [-10.0, +10.0] | 0.0% | 0.000 | 66.3% |
-| Static Dev Context Graph | **98.3%** [91.1, 99.7] | 25.0% [15.8, 37.2] | [0.0, 50.0] | **+73.3** [+61.7, +85.0] | 0.0% | 0.000 | 9.0% |
-| Naive BM25 RAG | 58.3% [45.7, 69.9] | 50.0% [37.7, 62.3] | [25.0, 75.0] | +8.3 [-10.0, +26.7] | 0.0% | 1.000 | 23.9% |
-| Multi-Query Hybrid RAG | 58.3% [45.7, 69.9] | 51.7% [39.3, 63.8] | [25.0, 76.7] | +6.7 [-11.7, +25.0] | 3.3% | 1.000 | 26.4% |
-| ReAct Multi-Hop Agent | 85.0% [73.9, 91.9] | 65.0% [52.4, 75.8] | [40.0, 88.3] | +20.0 [+5.0, +35.0] | 33.3% | 1.000 | 9.0% |
-| **Adaptive Context Graph** | 90.0% [79.8, 95.3] | **73.3%** [61.0, 82.9] | [56.7, 88.3] | +16.7 [+3.3, +30.0] | **53.3%** | **1.000** | **8.4%** |
+| Pure Schema NL2SQL | 0.0% [0.0, 6.0] | 1.7% [0.3, 8.9] | [0.0, 5.0] | -1.7 [-5.0, +0.0] | [-5.0, +0.0] | 0.0% | 70.4% |
+| Static Dev Context Graph | 93.3% [84.1, 97.4] | 25.0% [15.8, 37.2] | [0.0, 50.0] | **+68.3** [+55.0, +80.0] | [+40.0, +91.7] | 0.0% | 9.0% |
+| Naive BM25 RAG + SQL | 56.7% [44.1, 68.4] | 50.0% [37.7, 62.3] | [25.0, 75.0] | +6.7 [-11.7, +25.0] | [-33.3, +46.7] | 0.0% | 20.8% |
+| Multi-Query Hybrid RAG | 56.7% [44.1, 68.4] | 50.0% [37.7, 62.3] | [25.0, 75.0] | +6.7 [-11.7, +25.0] | [-33.3, +46.7] | 0.0% | 20.7% |
+| ReAct Multi-Hop Agent | 83.3% [72.0, 90.7] | 71.7% [59.2, 81.5] | [46.7, 93.3] | +11.7 [-3.3, +26.7] | [-18.3, +45.0] | 43.3% | 9.0% |
+| **Adaptive Context Graph** | **100.0%** [94.0, 100.0] | **80.0%** [68.2, 88.2] | [58.3, 100.0] | +20.0 [+10.0, +30.0] | [+0.0, +41.7] | **60.0%** | 41.1% |
 
-*OOD-60 における Holm–Bonferroni 補正 Exact McNemar 検定:* Adaptive Context Graph は Pure NL2SQL（$p < 10^{-6}$、クラスタ符号検定 $p = 0.0063$）、Static Dev Graph（$p < 10^{-6}$、クラスタ $p = 0.0654$）、Naive BM25 RAG（$p = 0.0092$）、および Multi-Query Hybrid RAG（$p = 0.0118$）を有意に上回った。一方、ReAct と Adaptive の +8.3 pp 差は $N=60$ 時点では統計的有意ではない（$p_{\text{Holm}} = 0.5337$）。
+主要な統計検定結果（Flash OOD-60）：
+- **Adaptive vs. Static Dev Graph**: $+55.0\text{ pp}$、Holm $p < 10^{-6}$、クラスタ符号検定 $p = 0.0078$（8 勝 0 敗）。
+- **ReAct vs. Static Dev Graph**: $+46.7\text{ pp}$、Holm $p < 10^{-6}$、クラスタ符号検定 $p = 0.031$（6 勝 0 敗）。
+- **Adaptive vs. BM25 / Hybrid RAG**: $+30.0\text{ pp}$、Holm $p = 7.2 \times 10^{-5}$、クラスタ符号検定 $p = 0.0625$（5 勝 0 敗）。
+- **ReAct vs. BM25 / Hybrid RAG**: $+21.7\text{ pp}$、Holm $p = 0.0010$、クラスタ符号検定 $p = 0.250$（3 勝 0 敗）。
+- **Adaptive vs. 公平条件 ReAct**: $+8.3\text{ pp}$（公理 2 で $+16.7\text{ pp}$、5 勝 0 敗）であり改善傾向を示すものの、$\alpha=0.05$ では有意差未達（正確 McNemar $p = 0.0625$、Holm $p = 0.125$、クラスタ符号検定 $p = 0.250$）。
 
-### 5.2 3 ティアモデルスケーリング × アーキテクチャ相乗効果（同一 OOD-24 ＆ Flash-Lite OOD-60）
+### 4.2 3 階層モデルスケーリング × コンテキスト構成（同一 OOD-24 & Flash-Lite OOD-60）
 
-| アーキテクチャ | Flash-Lite OOD-24 (Ax.2) | Flash OOD-24 (Ax.2) | Pro OOD-24 (Ax.2) | Flash-Lite OOD-60 (Ax.2) |
-|---|---:|---:|---:|---:|
-| Static Dev Context Graph | 25.0% (0.0%) | 25.0% (0.0%) | 33.3% (0.0%) | 21.7% (0.0%) |
-| Naive BM25 RAG + SQL | 37.5% (0.0%) | 50.0% (0.0%) | 50.0% (0.0%) | 40.0% (0.0%) |
-| ReAct Multi-Hop Agent | 41.7% (0.0%) | 62.5% (33.3%) | 70.8% (50.0%) | 38.3% (0.0%) |
-| **Adaptive Context Graph** | 41.7% (0.0%) | 70.8% (50.0%) | **83.3%** (**75.0%**) | 43.3% (0.0%) |
+| アーキテクチャ | Flash-Lite OOD-24 (Wilson CI / 公理 2) | Flash OOD-24 (Wilson CI / 公理 2) | Pro OOD-24 (Wilson CI / 公理 2) |
+|---|---:|---:|---:|
+| Static Dev Context Graph | 25.0% [12.0, 44.9] / 0.0% | 25.0% [12.0, 44.9] / 0.0% | 25.0% [12.0, 44.9] / 0.0% |
+| Naive BM25 RAG + SQL | 25.0% [12.0, 44.9] / 0.0% | 50.0% [31.4, 68.6] / 0.0% | 50.0% [31.4, 68.6] / 0.0% |
+| ReAct Multi-Hop Agent | 37.5% [21.2, 57.3] / 0.0% | 70.8% [50.8, 85.1] / 41.7% | **75.0%** [55.1, 88.0] / **50.0%** |
+| **Adaptive Context Graph** | 45.8% [27.9, 64.9] / 0.0% | **79.2%** [59.5, 90.8] / **58.3%** | **75.0%** [55.1, 88.0] / **50.0%** |
 
-![Per-Cluster Accuracy Across All 12 Unseen OOD Clusters](../assets/fig_ood_cluster_heatmap.png)
+- **Flash-Lite OOD-60**: 全 6 構成で公理 2 は **0.0%**（Adaptive 45.0%, ReAct 40.0%, BM25/Hybrid/Static 26.7%, Pure 6.7%）。Flash vs. Flash-Lite（Adaptive OOD-60）は $+35.0\text{ pp}$（Holm $p = 4.7 \times 10^{-5}$、クラスタ符号検定 $p = 0.0078$）。また本文中の役職表記排除により、単発 BM25 RAG は公理 3 で **33.3%**・解決済み対立で **40.0%** へ低下する一方、`dim_emp` を SQL 照会するマルチターン構成は **86.7%〜100.0%** を回復した。
+- **Pro OOD-24**: Pro ReAct と Pro Adaptive は **75.0%**（公理 2 **50.0%**）で同率（双方とも Pro Static に $+50.0\text{ pp}$、Holm $p = 0.0029$、クラスタ符号検定 $p = 0.0078 / 0.0156$；Pro BM25 比 $+25.0\text{ pp}$、生 $p = 0.031$、Holm $p = 0.125$）。
 
-**中核的発見:** 組織コンテキスト・カオス（特に Axiom 2）の突破には、**探索型アーキテクチャ** と **推論能力の高い基盤モデル** の**双方**が不可欠である。単発 BM25 RAG と静的グラフは Pro へスケールしても Axiom 2 が **0.0%** のまま変化せず、逆に Flash-Lite へ多段探索を与えても Axiom 2 は **0.0%** のまま Clarify F1 が低下する（0.952 → 0.706）。さらに、多段探索では過剰探索により隣接四半期文書や加算 `seq_tag=2` 行の誤重複排除が生じる**過剰探索トレードオフ**（Axiom 3 で BM25 100.0% に対し Adaptive 86.7%）も観察された。
+![全 12 未知 OOD クラスタ別正答率ヒートマップ](../assets/fig_ood_cluster_heatmap.png)
+
+### 4.3 実ログに基づくエラー分類（v4.1 Error Taxonomy）
+
+1. **部門横断の組織的盲点（最大ボトルネック）**: Flash Adaptive の OOD-60 誤答 12 問は **100%（12/12）が公理 2 クラスタ内**（`ood_c06` 0%, `ood_c03` 20%, `ood_c01` 40%）に集中した。サポートチケット分析で Customer Success 部門のみを検索し、負荷テスト用サンドボックスを発行した **Security & Trust 責任者（`Owen Park`）** や DevRel 責任者（`Maya Lin`）を探索対象に含めない盲点が主因である。
+2. **検索クエリにおける Dev 事前知識へのアンカリング**: `ood_c01` / `ood_c03` において、Adaptive は Q2 調査時に Dev 由来の語彙（`"escrow hold"`, `"territory segment rebalancing"`）をクエリへ混入させ、未知文書を Top-5 BM25 から押し出す現象が観察された。
+3. **無指示スキーマフィルタと文書横断セマンティック・ドリフト**: `ood_c06` では未指示の `t.sts = 'CLOSED'` フィルタが頻発し、誤答 12 問の条件付き誤差中央値を 41.1% に押し上げた。また `ood_0018`（`ood_c04`）では Gemini Pro が**両方の隠し OOD ポリシー（東京リプレイ＋財務 JPY カラー）を発見し数式も完全実装**したにもかかわらず、`dev_c05` の 5 SKU カタログ（`CMP`+`CLU`）へ引っ張られて `cls_cd='CMP'` を過大包含したことが、OOD-24 における Flash（79.2%）との 1 問差の直接原因となった。
 
 ---
 
-## 6. 関連研究との比較
+## 5. 限界・倫理・ライセンス（Limitations, Ethics, and Licensing）
 
-Spider / BIRD / Spider 2.0、曖昧性対話ベンチマーク（CoSQL, AmbiQT, AMBROSIA, PRACTIQ, BIRD-Interact）、知識衝突ベンチマーク（ConflictQA, FreshQA, ClashEval）、および企業データエージェントベンチマーク（DABstep, DAB, EnterpriseRAG-Bench, AvalancheBench, Era by Eon, Living Context Graphs）と比較し、Enterprise2SQL-Bench v4.0 は **不透明スキーマ（Ax.1）・厳密語彙非交差 OOD（Ax.2）・時間権限逆転（Ax.3）・未決裁対立＋解決済みコントロール（Ax.4）の 4 公理すべてを 5 種自動 Red-Team CI で機械保証する実行可能ベンチマーク** として独自の位置を占める。
-
----
-
-## 7. 限界・倫理・ライセンス（Limitations, Ethics, and Licensing）
-
-- **限界（Limitations）**: (1) 参照評価は Gemini ファミリーの 3 ティア（Flash-Lite / Flash / Pro）を対象とし、隔離サブエージェントハーネスで実施したためツール呼出数・実測レイテンシは完全記録される一方 API 生トークン数は `None` となる（直接 API を叩く `e2s-bench run-agent` ではトークン数も自動記録）。Claude / GPT / オープン重みモデルでのクロスベンダー評価は公開 SDK により今後拡張可能である。(2) OOD 独立クラスタ数は 12 のため、近接する多段エージェント間（ReAct vs Adaptive）のクラスタ単位検出力は保守的である。(3) 参照実験は再現速度を優先した 5,000 文書オフラインコーパス上で実施しており、50,000 文書 `--full` モードでは検索ノイズの影響がさらに強まる可能性がある。(4) Redwood Cloud AI は 15 テーブルの合成企業ワールドである。(5) `dev` と `test_ood_public` は完全公開であるため、将来的なリーダーボード運用では物理的に隔離された非公開テストセットの併用が推奨される。
-- **倫理（Ethics）**: 全データ・社員名・財務数値・51 カオス文書は 100% 合成であり、実在個人情報（PII）や企業機密を一切含まない。非公開鍵やシークレットもリポジトリ内に存在しない。
-- **ライセンス（Licensing）**: **MIT License**。`onyx-dot-app/EnterpriseRAG-Bench`（コミット `69916e31c68aa5963c00248fd7f0bc12d04fd235`）の MIT 帰属を [`NOTICE`](../NOTICE) に明記。
+- **Limitations（限界）**: (1) 参照評価は Gemini ファミリー 3 階層（Flash-Lite / Flash / Pro）であり、`e2s-bench run-agent` を用いた他社モデル（Claude / GPT / DeepSeek・Qwen 等）の横断評価が次の優先課題である。(2) 未知 OOD は 12 独立クラスタのため大規模差（Static 崩壊・Lite→Flash 跳躍）はクラスタ検定でも強く有意（$p < 0.02$）だが、強いマルチターン同士の微差（$+8.3\text{ pp}$）の検出力向上には 30+ クラスタへの拡張が望ましい。(3) 参照評価は再現速度のため 5,000 文書オフライン環境で実施しており、50,000 文書 `--mode full` では検索ノイズ耐性がさらに厳しくなる。(4) Redwood Inference は 15 テーブルの合成 SaaS 企業であり、実務の巨大 ERP とは複雑度が異なる。(5) 両公開 Split は監査可能性のため完全公開しており、将来のリーダーボード運用には物理隔離された非公開 Split の併設が望ましい。
+- **Ethics（倫理）**: 全データ・社員名・53 カオス文書は 100% 合成データであり実 PII を一切含まない。非公開正解キーや認証情報も一切存在しない。
+- **Licensing（ライセンス）**: MIT License（[`LICENSE`](../LICENSE)）。フルモードで用いる `onyx-dot-app/EnterpriseRAG-Bench`（`69916e31c68a`）の MIT 帰属を [`NOTICE`](../NOTICE) に明記。

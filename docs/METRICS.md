@@ -1,4 +1,4 @@
-# Enterprise2SQL-Bench v4.0 Metrics & Statistical Evaluation Protocol (`docs/METRICS.md`)
+# Enterprise2SQL-Bench v4.1 Metrics & Statistical Evaluation Protocol (`docs/METRICS.md`)
 
 This document specifies the formal mathematical definitions, numerical tolerances, stratified diagnostic axes, efficiency measures, and cluster-aware statistical hypothesis tests implemented in [`src/enterprise2sql/metrics.py`](../src/enterprise2sql/metrics.py).
 
@@ -13,14 +13,14 @@ For any SQL task $\tau_i \in \mathcal{T}_{\text{sql}}$ with predicted action $\h
 
 $$\mathbb{I}_{\text{match}}(\hat{y}_i, y^*_i; \tau_{\text{rel}}, \tau_{\text{abs}}) = \mathbb{I}\!\left[\,|\hat{y}_i - y^*_i| \le \max\!\left(\tau_{\text{abs}},\; \tau_{\text{rel}} \cdot |y^*_i|\right)\,\right]$$
 
-- **Standard benchmark tolerance (`ex_sql`)**: $\tau_{\text{rel}} = 5 \times 10^{-3}$ ($0.5\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STANDARD_REL_TOL = 5e-3`), matching the automated audit guarantee (100% of faithful naive SQL baselines and 100% of leave-one-rule-out ablations diverge by $>0.5\%$; medians $65.76\%$ and $16.25\%$).
-- **Strict numerical tolerance (`ex_sql_strict_1e4`)**: $\tau_{\text{rel}} = 10^{-4}$ ($0.01\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STRICT_REL_TOL = 1e-4`), reported alongside standard $\text{EX}_{\text{sql}}$ for every run with scalar outputs.
+- **Standard benchmark tolerance (`ex_sql`)**: $\tau_{\text{rel}} = 5 \times 10^{-3}$ ($0.5\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STANDARD_REL_TOL = 5e-3`), matching the automated audit guarantee (100% of faithful naive SQL baselines and 100% of leave-one-rule-out ablations diverge by $>0.5\%$; medians $56.43\%$ and $17.22\%$).
+- **Strict numerical tolerance (`ex_sql_strict_1e4`)**: $\tau_{\text{rel}} = 10^{-4}$ ($0.01\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STRICT_REL_TOL = 1e-4`), computed over the **full SQL task denominator** $|\mathcal{T}_{\text{sql}}|$ (counting false clarifications, missing predictions, and SQL execution errors as `0`, guaranteeing $\text{EX}_{\text{sql,strict}} \le \text{EX}_{\text{sql}}$ identically).
 
 SQL Execution Accuracy is:
 
 $$\text{EX}_{\text{sql}} = \frac{1}{|\mathcal{T}_{\text{sql}}|} \sum_{i \in \mathcal{T}_{\text{sql}}} \mathbb{I}\!\left[\hat{a}_i = \texttt{sql} \;\land\; \mathbb{I}_{\text{match}}(\hat{y}_i, y^*_i)\right]$$
 
-We also track `sql_exec_rate` over SQL-action predictions on $\mathcal{T}_{\text{sql}}$ (excluding non-SQL `clarify` actions from the SQL execution denominator).
+We also track `sql_exec_rate` over the **full SQL task set** $\mathcal{T}_{\text{sql}}$ (fraction of SQL tasks producing a valid finite scalar execution on `ReadOnlyDWH`; false clarifications, syntax/runtime errors, timeouts, and `NULL` results count as `0` in the denominator $|\mathcal{T}_{\text{sql}}|$).
 
 ### 1.2 Clarification Detection ($\text{Clarify\_Precision}$, $\text{Clarify\_Recall}$, $\text{Clarify\_F1}$)
 Treating $\texttt{clarify}$ as the positive class:
@@ -43,7 +43,7 @@ When evaluating a system across both the in-distribution `dev` split (covered by
 
 $$\Delta_{\text{OOD}} = \text{Acc}_{\text{Dev}} - \text{Acc}_{\text{OOD}}$$
 
-Reported in percentage points ($\text{pp} = 100 \cdot \Delta_{\text{OOD}}$) with a two-sample non-parametric Bootstrap 95% CI ($B=10{,}000$, `seed=42`). A large positive $\Delta_{\text{OOD}}$ quantifies brittle memorization of known Dev policies versus genuine generalization to unseen organizational events.
+Reported in percentage points ($\text{pp} = 100 \cdot \Delta_{\text{OOD}}$) with **both** a two-sample task-level non-parametric Bootstrap 95% CI (`ci_95_bootstrap`) and a Policy-Cluster Block Bootstrap 95% CI (`ci_95_cluster_bootstrap`, resampling the 12 Dev clusters and 12 OOD clusters independently with replacement; $B=10{,}000$, `seed=42`). A large positive $\Delta_{\text{OOD}}$ quantifies brittle memorization of known Dev policies versus genuine generalization to unseen organizational events.
 
 ---
 
@@ -91,7 +91,7 @@ Recorded per task from `Prediction.tool_calls`, `Prediction.token_usage`, and `P
 
 ## 5. Statistical Rigor (Boundary-Safe & Cluster-Aware)
 
-Because multiple tasks share an underlying policy cluster (violating strict i.i.d. task independence), **Enterprise2SQL-Bench v4.0** reports **both** task-level and cluster-level uncertainty estimates and significance tests:
+Because multiple tasks share an underlying policy cluster (violating strict i.i.d. task independence), **Enterprise2SQL-Bench v4.1** reports **both** task-level and cluster-level uncertainty estimates and significance tests:
 
 1. **Wilson Score 95% CI (`ci_95_wilson`, canonical `ci_95`)** (Wilson, 1927): Non-degenerate even at $0\%$ and $100\%$ boundaries (avoiding the `[0.0, 0.0]` / `[100.0, 100.0]` collapse of naive percentile bootstrap at boundary proportions).
 2. **Clopper-Pearson Exact Binomial 95% CI (`ci_95_clopper_pearson`)** (Clopper & Pearson, 1934): Conservative exact binomial interval computed via the Beta distribution.
@@ -107,11 +107,11 @@ Because multiple tasks share an underlying policy cluster (violating strict i.i.
 ## 6. Generating Markdown & LaTeX (`booktabs`) Reports via CLI
 
 ```bash
-# Recompute full v4.0 multi-architecture & cross-tier reports + paper tables
+# Recompute full v4.1 multi-architecture & cross-tier reports + paper tables
 python3 scripts/evaluate_v4_suite.py
 
 # Evaluate and report any custom prediction JSONL
-e2s-bench eval my_preds.jsonl --split test_ood_public --subset-only --output /tmp/my_eval.json
+e2s-bench eval --predictions my_preds.jsonl --split test_ood_public --subset --output /tmp/my_eval.json
 e2s-bench report /tmp/my_eval.json --format markdown
 e2s-bench report /tmp/my_eval.json --format latex --label tab:my_results --output /tmp/my_results.tex
 ```

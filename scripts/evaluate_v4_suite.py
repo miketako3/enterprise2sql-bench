@@ -77,9 +77,9 @@ def render_dev_vs_ood_latex(
         f"\\caption{{{caption}}}",
         f"\\label{{{label}}}",
         r"\resizebox{\linewidth}{!}{%",
-        r"\begin{tabular}{lccccc}",
+        r"\begin{tabular}{lcccccc}",
         r"\toprule",
-        r"Architecture (Gemini Flash) & Dev Acc (95\% Wilson CI) & OOD Acc (95\% Wilson CI) & OOD Cluster CI & $\Delta_{\mathrm{OOD}}$ (pp, 95\% Boot CI) & OOD Med Err \% \\",
+        r"Architecture (Gemini Flash) & Dev Acc (95\% Wilson CI) & OOD Acc (95\% Wilson CI) & OOD Cluster CI & $\Delta_{\mathrm{OOD}}$ (pp, Task CI) & $\Delta_{\mathrm{OOD}}$ Cluster CI & OOD Med Err \% \\",
         r"\midrule",
     ]
     for sys_key, m in comp_dev_ood["systems"].items():
@@ -91,13 +91,15 @@ def render_dev_vs_ood_latex(
         sev = comp_ood["systems"][sys_key]["error_severity"]
         med_str = f"{sev['median_rel_error_pct']:.1f}\\%" if sev["median_rel_error_pct"] is not None else "--"
         gap_ci = gap["ci_95_bootstrap"]
+        gap_cb = gap.get("ci_95_cluster_bootstrap", gap_ci)
         gap_str = f"{gap['delta_ood_pp']:+.1f} [{gap_ci[0]:+.1f}, {gap_ci[1]:+.1f}]"
+        gap_cb_str = f"[{gap_cb[0]:+.1f}, {gap_cb[1]:+.1f}]"
         lines.append(
             f"{disp} & "
             f"{dev['accuracy_pct']:.1f}\\% [{dev['ci_95'][0]:.1f}, {dev['ci_95'][1]:.1f}] & "
             f"{ood['accuracy_pct']:.1f}\\% [{ood['ci_95'][0]:.1f}, {ood['ci_95'][1]:.1f}] & "
             f"[{cb[0]:.1f}, {cb[1]:.1f}] & "
-            f"{gap_str} & {med_str} \\\\"
+            f"{gap_str} & {gap_cb_str} & {med_str} \\\\"
         )
     lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table}"])
     return "\n".join(lines) + "\n"
@@ -252,9 +254,9 @@ def main() -> int:
             comp_flash_ood,
             caption=(
                 r"In-Distribution (Dev, $N=60$, 12 clusters) vs.\ Policy-Disjoint OOD Generalization "
-                r"(Public OOD Test, $N=60$, 12 unseen clusters) on Gemini Flash. "
+                r"(Public OOD Test, $N=60$, 12 unseen clusters) on Gemini Flash (equalized \texttt{max\_steps=8}). "
                 r"$\Delta_{\mathrm{OOD}} = \mathrm{Acc}_{\mathrm{Dev}} - \mathrm{Acc}_{\mathrm{OOD}}$ "
-                r"with 95\% non-parametric bootstrap CI ($B=10{,}000$, seed $=42$)."
+                r"with both task-level and policy-cluster block bootstrap 95\% CIs ($B=10{,}000$, seed $=42$)."
             ),
             label="tab:flash_dev_vs_ood",
         ),
@@ -302,13 +304,13 @@ def main() -> int:
 
     # 7. Emit consolidated Markdown report
     md_parts = [
-        render_markdown_report(comp_flash_ood, title="Enterprise2SQL-Bench v4.0 — Public OOD-60 (Gemini Flash)"),
+        render_markdown_report(comp_flash_ood, title="Enterprise2SQL-Bench v4.1 — Public OOD-60 (Gemini Flash)"),
         "\n---\n",
-        render_markdown_report(comp_flash_dev, title="Enterprise2SQL-Bench v4.0 — In-Distribution Dev-60 (Gemini Flash)"),
+        render_markdown_report(comp_flash_dev, title="Enterprise2SQL-Bench v4.1 — In-Distribution Dev-60 (Gemini Flash)"),
         "\n---\n",
-        render_markdown_report(comp_lite_ood, title="Enterprise2SQL-Bench v4.0 — Public OOD-60 (Gemini Flash-Lite)"),
+        render_markdown_report(comp_lite_ood, title="Enterprise2SQL-Bench v4.1 — Public OOD-60 (Gemini Flash-Lite)"),
         "\n---\n",
-        render_markdown_report(comp_tier24, title="Enterprise2SQL-Bench v4.0 — 3-Tier Scaling Matched OOD-24 (Flash-Lite vs Flash vs Pro)"),
+        render_markdown_report(comp_tier24, title="Enterprise2SQL-Bench v4.1 — 3-Tier Scaling Matched OOD-24 (Flash-Lite vs Flash vs Pro)"),
     ]
     (REPO_ROOT / "data/eval_v4/EVALUATION_REPORT.md").write_text("\n".join(md_parts), encoding="utf-8")
 

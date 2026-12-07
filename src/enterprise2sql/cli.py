@@ -67,7 +67,7 @@ def _load_systems_for_report(input_paths: list[str]) -> dict[str, list[dict[str,
 def build_parser() -> argparse.ArgumentParser:
     data_dir = resolve_data_dir()
 
-    parser = argparse.ArgumentParser(prog="e2s-bench", description="Enterprise2SQL-Bench CLI (v4.0)")
+    parser = argparse.ArgumentParser(prog="e2s-bench", description="Enterprise2SQL-Bench CLI (v4.1)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     # build

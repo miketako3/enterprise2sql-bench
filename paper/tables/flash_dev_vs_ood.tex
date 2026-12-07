@@ -1,19 +1,19 @@
 \begin{table}[t]
 \centering
 \small
-\caption{In-Distribution (Dev, $N=60$, 12 clusters) vs.\ Policy-Disjoint OOD Generalization (Public OOD Test, $N=60$, 12 unseen clusters) on Gemini Flash. $\Delta_{\mathrm{OOD}} = \mathrm{Acc}_{\mathrm{Dev}} - \mathrm{Acc}_{\mathrm{OOD}}$ with 95\% non-parametric bootstrap CI ($B=10{,}000$, seed $=42$).}
+\caption{In-Distribution (Dev, $N=60$, 12 clusters) vs.\ Policy-Disjoint OOD Generalization (Public OOD Test, $N=60$, 12 unseen clusters) on Gemini Flash (equalized \texttt{max\_steps=8}). $\Delta_{\mathrm{OOD}} = \mathrm{Acc}_{\mathrm{Dev}} - \mathrm{Acc}_{\mathrm{OOD}}$ with both task-level and policy-cluster block bootstrap 95\% CIs ($B=10{,}000$, seed $=42$).}
 \label{tab:flash_dev_vs_ood}
 \resizebox{\linewidth}{!}{%
-\begin{tabular}{lccccc}
+\begin{tabular}{lcccccc}
 \toprule
-Architecture (Gemini Flash) & Dev Acc (95\% Wilson CI) & OOD Acc (95\% Wilson CI) & OOD Cluster CI & $\Delta_{\mathrm{OOD}}$ (pp, 95\% Boot CI) & OOD Med Err \% \\
+Architecture (Gemini Flash) & Dev Acc (95\% Wilson CI) & OOD Acc (95\% Wilson CI) & OOD Cluster CI & $\Delta_{\mathrm{OOD}}$ (pp, Task CI) & $\Delta_{\mathrm{OOD}}$ Cluster CI & OOD Med Err \% \\
 \midrule
-Pure Schema NL2SQL & 8.3\% [3.6, 18.1] & 8.3\% [3.6, 18.1] & [0.0, 25.0] & +0.0 [-10.0, +10.0] & 66.3\% \\
-Naive BM25 RAG & 58.3\% [45.7, 69.9] & 50.0\% [37.7, 62.3] & [25.0, 75.0] & +8.3 [-10.0, +26.7] & 23.9\% \\
-Multi-Query Hybrid RAG & 58.3\% [45.7, 69.9] & 51.7\% [39.3, 63.8] & [25.0, 76.7] & +6.7 [-11.7, +25.0] & 26.4\% \\
-Static Dev Context Graph & 98.3\% [91.1, 99.7] & 25.0\% [15.8, 37.2] & [0.0, 50.0] & +73.3 [+61.7, +85.0] & 9.0\% \\
-ReAct Multi-Hop Agent & 85.0\% [73.9, 91.9] & 65.0\% [52.4, 75.8] & [40.0, 88.3] & +20.0 [+5.0, +35.0] & 9.0\% \\
-Adaptive Context Graph & 90.0\% [79.8, 95.3] & 73.3\% [61.0, 82.9] & [56.7, 88.3] & +16.7 [+3.3, +30.0] & 8.4\% \\
+Pure Schema NL2SQL & 0.0\% [0.0, 6.0] & 1.7\% [0.3, 8.9] & [0.0, 5.0] & -1.7 [-5.0, +0.0] & [-5.0, +0.0] & 70.4\% \\
+Naive BM25 RAG & 56.7\% [44.1, 68.4] & 50.0\% [37.7, 62.3] & [25.0, 75.0] & +6.7 [-11.7, +25.0] & [-33.3, +46.7] & 20.8\% \\
+Multi-Query Hybrid RAG & 56.7\% [44.1, 68.4] & 50.0\% [37.7, 62.3] & [25.0, 75.0] & +6.7 [-11.7, +25.0] & [-33.3, +46.7] & 20.7\% \\
+Static Dev Context Graph & 93.3\% [84.1, 97.4] & 25.0\% [15.8, 37.2] & [0.0, 50.0] & +68.3 [+55.0, +80.0] & [+40.0, +91.7] & 9.0\% \\
+ReAct Multi-Hop Agent & 83.3\% [72.0, 90.7] & 71.7\% [59.2, 81.5] & [46.7, 93.3] & +11.7 [-3.3, +26.7] & [-18.3, +45.0] & 9.0\% \\
+Adaptive Context Graph & 100.0\% [94.0, 100.0] & 80.0\% [68.2, 88.2] & [58.3, 100.0] & +20.0 [+10.0, +30.0] & [+0.0, +41.7] & 41.1\% \\
 \bottomrule
 \end{tabular}%
 }

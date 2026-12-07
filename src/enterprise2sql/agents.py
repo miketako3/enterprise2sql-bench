@@ -441,13 +441,14 @@ class ReActMultiHopAgent(BaseAgent):
         last_parsed: dict[str, Any] = {"action": "sql", "sql": ""}
 
         for step_idx in range(1, self.max_steps + 1):
-            resp = self.client.complete_json(messages, REACT_STEP_SCHEMA, temperature=self.temperature)
+            step_schema = FINAL_ACTION_SCHEMA if step_idx == self.max_steps else REACT_STEP_SCHEMA
+            resp = self.client.complete_json(messages, step_schema, temperature=self.temperature)
             _merge_usage(usage, resp.token_usage)
             step = resp.parsed
             last_parsed = step
             messages.append({"role": "assistant", "content": json.dumps(step, ensure_ascii=False)})
 
-            stype = str(step.get("step_type") or "final").strip().lower()
+            stype = "final" if step_idx == self.max_steps else str(step.get("step_type") or "final").strip().lower()
             if stype == "final":
                 if str(step.get("action", "sql")).lower() == "sql" and not str(step.get("sql") or "").strip():
                     if step_idx < self.max_steps:

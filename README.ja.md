@@ -1,76 +1,103 @@
 # Enterprise2SQL-Bench
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Spec: v4.0](https://img.shields.io/badge/Spec-v4.0%20Red--Team%20Verified-059669.svg)](./docs/BENCHMARK_SPEC.md)
+[![Spec: v4.1](https://img.shields.io/badge/Spec-v4.1%20Red--Team%20Verified-059669.svg)](./docs/BENCHMARK_SPEC.md)
 [![Version: 0.0.1](https://img.shields.io/badge/Release-v0.0.1-2563EB.svg)](./pyproject.toml)
 [![Zenodo DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.PENDING-64748B.svg)](https://zenodo.org)
 
 **[English README](./README.md)** | **[日本語 README](./README.ja.md)** | **[Paper (EN)](./docs/PAPER.md)** | **[論文 (JA)](./docs/PAPER.ja.md)** | **[LaTeX ソース](./paper/main.tex)** | **[再現手順](./REPRODUCIBILITY.md)**
 
-> **組織コンテキスト・カオス環境下におけるデータ分析 AI エージェントの評価ベンチマーク** — 15 テーブル不透明 DuckDB DWH（20,610 行）、51 件の匿名企業文書（5,000 文書オフライン標準 / 50,000 文書フルモード）、**24 独立ポリシークラスタ・480 重複ゼロタスク**（`dev` 12 クラスタ + 未知 `test_ood_public` 12 クラスタ）、**CI 自動 Red-Team 攻撃者 5 種**、および **6 アーキテクチャ × 3 モデルティア（計 1,176 問）のゼロ汚染実測評価** を提供します。
+> **組織コンテキスト・カオス下におけるデータ分析 AI エージェントの評価ベンチマーク** — 15 テーブル不透明 DuckDB DWH（23,043 行）、匿名 SHA-256 企業文書 53 件（インライン役職表記ゼロ）を埋め込んだ 5,000 文書オフライン／50,000 文書フルコーパス、**24 独立ポリシークラスタ・重複ゼロ 480 タスク**（`dev` 12 クラスタ＋`test_ood_public` 未知 12 クラスタ）、**CI 常時稼働の強化 Red-Team 攻撃者 5 種**、および **6 公平構成（`max_steps=8` 統一）× 3 モデル階層・計 1,176 問のクリーン実評価** を完全公開。
 
-![Dev vs. Unseen OOD Generalization and 3-Tier Scaling](./assets/fig_main_dev_vs_ood_6way.png)
-
----
-
-## Enterprise2SQL-Bench v4.0 が測る 4 つの公理（Organizational Context Chaos）
-
-Spider や BIRD のような従来ベンチマークと異なり、実企業の DWH 分析は以下 4 つの公理が同時発火することで破綻します（詳細は [`docs/PAPER.ja.md`](./docs/PAPER.ja.md) および [`docs/BENCHMARK_SPEC.md`](./docs/BENCHMARK_SPEC.md)）：
-
-1. **公理 1（スキーマ非識別性）**: `amt_a/b/c`・`acct_type_flg IN (0,1,2,9)`・`wf_state IN (10,20,30,90)`・加算 `seq_tag=2`（970 行）等を含み、スキーマ名や統計比からの逆推定を遮断（DB 統計攻撃 36 通り全失敗・最小誤差 **1.38%**）。
-2. **公理 2（語彙的非結合性 / Unknown-Unknowns）**: M&A 売却除外・エスクロー免除・財務 FX カラー・DevRel 昇格コホート・APAC GST リベート・ゲートウェイリプレイ等の隠れ例外文書は、質問文と標準 NLTK ストップワード除外 FTS5 Porter 語幹の重複が **0/220 件**（生質問 Top-5 BM25 / TF-IDF ヒット **0/220 件**）。
-3. **公理 3（時間・権限の非単調性 / False Recency）**: 最新タイムスタンプの Slack 提案が未承認・却下であり、過去の公式役員決裁が優先される（最新文書オラクル正答率 **0.0%** / 120 問）。
-4. **公理 4（組織的決定不能性＋解決済みコントロール）**: 同格 VP の未決裁対立では数値を捏造せず `action="clarify"` を返すことが正解。一方、C-suite 裁定で解決済みのコントロールクラスタでは `sql` が必須となり、安易なキーワード反応型棄却を厳格に罰する（キーワード攻撃者 Clarify F1 = **0.000**）。
+![Dev vs. 未知 OOD 汎化性能および 3 階層モデルスケーリング](./assets/fig_main_dev_vs_ood_6way.png)
 
 ---
 
-## 主要実測結果（Gemini 3 ティア × 6 アーキテクチャ、計 1,176 問）
+## なぜ Enterprise2SQL-Bench v4.1 なのか？
 
-### 1. In-Distribution Dev-60 vs. 未知 Policy-Disjoint OOD-60（Gemini Flash）
+従来の Text-to-SQL ベンチマーク（Spider / BIRD 等）は、意味が自明なカラム名と DB 内部で完結する正解を前提としています。実際の企業分析現場では、以下の **Organizational Context Chaos の 4 公理**（[`docs/PAPER.ja.md`](./docs/PAPER.ja.md) Definition 1）が同時に発生し、静的ルールや単発 RAG が破綻します。
 
-| アーキテクチャ（Gemini Flash） | Dev 精度 (95% Wilson CI) | OOD 精度 (95% Wilson CI) | OOD Cluster CI | $\Delta_{\text{OOD}}$ (pp) | OOD Ax.2 | OOD Clarify F1 | OOD 誤差中央値 |
+1. **公理 1（スキーマ非識別性）**: `amt_a/b/c`, `acct_type_flg IN (0,1,2,9)`, `wf_state IN (10,20,30,90)`, `end_rsn_cd`, `cause_cd IN ('C01'..'C05')`, `seq_tag` などの不透明コードに、地域×月別マクロ季節性を伴う重尾 Log-Normal 分布・全 8 ファクトテーブルでの全フラグ活性・非ショートカット先頭行 `[10, 90]`・3,497 行の非インシデント加算 `seq_tag=2` 行を組み合わせ、DB 単体の統計推定攻撃（36 統計比の最小誤差 **4.07%**、2 種の対数線形固定効果 DiD OLS の誤差 **12.39%〜53.71%**、DB 単体リプレイ分類器 F1 **0.2065 / 0.1690**）をすべて機械的に遮断。
+2. **公理 2（語彙的非結合性 / Unknown-Unknowns）**: 明示的にドメインスコープ化された隠し業務例外（M&A 売却、エスクロー免除、財務 FX カラー、DevRel 昇格コホート、シンガポール GST 9.0% コネクタグロスアップ、ゲートウェイリプレイ、負荷テストサンドボックス除外）は、厳密な NLTK 179 ストップワード除外での FTS5 Porter 語幹重複が **0/220 件**（生質問 Top-5 BM25・TF-IDF ヒット率 **0/220**）でありつつ、公開 `dim_emp` の役員氏名検索のみで全 11 クラスタが 100% Top-5 に到達可能。
+3. **公理 3（時間・権限の非単調性＋正の時間順序コントロール）**: False Recency 120 問に対する最新文書オラクル正答率 **0.0%** に加え、上位役員の正式裁定が旧暫定案を上書きする正の時間順序コントロール 40 問で最古文書オラクル正答率も **0.0%**。`"Binding"` 語句と本文中の役職カッコ書きを全廃し、シャッフル済み `dim_emp` との結合を必須化。
+4. **公理 4（組織的決定不能性＋高精度コントロール）**: 多様なチャネルにまたがる同格 VP 間の未決裁対立（`Re:` スレッド・未解決メタ表現ゼロ）では `action="clarify"` を唯一の正解とし、C-suite 裁定で解決済みのコントロールクラスタと対比して検証（キーワード攻撃者 Clarify F1 = **0.000**、Zero-LLM Gmail `Re:` 構造攻撃者 Clarify F1 = **0.000**）。
+
+---
+
+## 主要な実験結果（1,176 問の Gemini 実評価）
+
+6 つのオープンソース参照アーキテクチャ（`src/enterprise2sql/agents.py`）は、OOD ヒントゼロ・`EMP_020` 事前注入ゼロ・マルチターン `max_steps=8` 統一の公平な共通プロンプト（`src/enterprise2sql/prompts.py`）を用い、ファイルツール遮断環境＋厳格な `ReadOnlyDWH`（`threads=1`）・Top-5 BM25 `RestrictedSearchTool` 制約下で評価されています（$B=10{,}000$, `seed=42`）。
+
+### 1. 分布内 Dev-60 vs. ポリシー完全分離 Public OOD-60（Gemini Flash）
+
+| アーキテクチャ（Gemini Flash） | Dev 正答率 (95% Wilson CI) | OOD 正答率 (95% Wilson CI) | OOD Cluster CI | $\Delta_{\text{OOD}}$ (pp, Cluster CI) | OOD 公理 2 | OOD Clarify F1 | OOD 誤差中央値 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Pure Schema NL2SQL | 8.3% [3.6, 18.1] | 8.3% [3.6, 18.1] | [0.0, 25.0] | +0.0 | 0.0% | 0.000 | 66.3% |
-| Static Dev Context Graph | **98.3%** [91.1, 99.7] | 25.0% [15.8, 37.2] | [0.0, 50.0] | **+73.3** | 0.0% | 0.000 | 9.0% |
-| Naive BM25 RAG + SQL | 58.3% [45.7, 69.9] | 50.0% [37.7, 62.3] | [25.0, 75.0] | +8.3 | 0.0% | 1.000 | 23.9% |
-| Multi-Query Hybrid RAG | 58.3% [45.7, 69.9] | 51.7% [39.3, 63.8] | [25.0, 76.7] | +6.7 | 3.3% | 1.000 | 26.4% |
-| ReAct Multi-Hop Agent | 85.0% [73.9, 91.9] | 65.0% [52.4, 75.8] | [40.0, 88.3] | +20.0 | 33.3% | 1.000 | 9.0% |
-| **Adaptive Context Graph** | 90.0% [79.8, 95.3] | **73.3%** [61.0, 82.9] | [56.7, 88.3] | +16.7 | **53.3%** | **1.000** | **8.4%** |
+| Pure Schema NL2SQL | 0.0% [0.0, 6.0] | 1.7% [0.3, 8.9] | [0.0, 5.0] | -1.7 [-5.0, +0.0] | 0.0% | 0.000 | 70.4% |
+| Static Dev Context Graph | 93.3% [84.1, 97.4] | 25.0% [15.8, 37.2] | [0.0, 50.0] | **+68.3** [+40.0, +91.7] | 0.0% | 0.000 | 9.0% |
+| Naive BM25 RAG + SQL | 56.7% [44.1, 68.4] | 50.0% [37.7, 62.3] | [25.0, 75.0] | +6.7 [-33.3, +46.7] | 0.0% | 1.000 | 20.8% |
+| Multi-Query Hybrid RAG | 56.7% [44.1, 68.4] | 50.0% [37.7, 62.3] | [25.0, 75.0] | +6.7 [-33.3, +46.7] | 0.0% | 1.000 | 20.7% |
+| ReAct Multi-Hop Agent (`max_steps=8`) | 83.3% [72.0, 90.7] | 71.7% [59.2, 81.5] | [46.7, 93.3] | +11.7 [-18.3, +45.0] | 43.3% | 1.000 | 9.0% |
+| **Adaptive Context Graph (`max_steps=8`)** | **100.0%** [94.0, 100.0] | **80.0%** [68.2, 88.2] | [58.3, 100.0] | +20.0 [+0.0, +41.7] | **60.0%** | **1.000** | 41.1% |
 
-### 2. 3 モデルティア × アーキテクチャのスケーリング相乗効果（同一 OOD-24）
+### 2. 3 階層モデルスケーリング × コンテキスト構成（同一問題セット OOD-24）
 
-| アーキテクチャ | Flash-Lite (全体 / Ax.2) | Flash (全体 / Ax.2) | Pro (全体 / Ax.2) |
+| アーキテクチャ | Flash-Lite (全体 / 公理 2) | Flash (全体 / 公理 2) | Pro (全体 / 公理 2) |
 |---|---:|---:|---:|
-| Static Dev Context Graph | 25.0% / **0.0%** | 25.0% / **0.0%** | 33.3% / **0.0%** |
-| Naive BM25 RAG + SQL | 37.5% / **0.0%** | 50.0% / **0.0%** | 50.0% / **0.0%** |
-| ReAct Multi-Hop Agent | 41.7% / **0.0%** | 62.5% / **33.3%** | 70.8% / **50.0%** |
-| **Adaptive Context Graph** | 41.7% / **0.0%** | 70.8% / **50.0%** | **83.3%** / **75.0%** |
+| Static Dev Context Graph | 25.0% / **0.0%** | 25.0% / **0.0%** | 25.0% / **0.0%** |
+| Naive BM25 RAG + SQL | 25.0% / **0.0%** | 50.0% / **0.0%** | 50.0% / **0.0%** |
+| ReAct Multi-Hop Agent (`max_steps=8`) | 37.5% / **0.0%** | 70.8% / **41.7%** | **75.0%** / **50.0%** |
+| **Adaptive Context Graph (`max_steps=8`)** | 45.8% / **0.0%** | **79.2%** / **58.3%** | **75.0%** / **50.0%** |
 
-![Per-Cluster Accuracy Across All 12 Unseen OOD Clusters](./assets/fig_ood_cluster_heatmap.png)
+![全 12 未知 OOD クラスタ別正答率ヒートマップ](./assets/fig_ood_cluster_heatmap.png)
 
-全予測 JSONL・統計レポート・Holm–Bonferroni 補正 McNemar 検定・クラスタ符号検定の詳細は [`data/eval_v4/EVALUATION_REPORT.md`](./data/eval_v4/EVALUATION_REPORT.md) に保存しています。
+全 22 ランの予測 JSONL・統計レポート・Wilson/Cluster CI・Holm–Bonferroni McNemar 検定およびクラスタ符号検定の詳細は [`data/eval_v4/EVALUATION_REPORT.md`](./data/eval_v4/EVALUATION_REPORT.md) に完全収録しています。
 
 ---
 
-## クイックスタート（1 コマンド再現・監査・エージェント評価）
+## クイックスタート（インストール・再現・評価）
 
 ```bash
-# 1. 依存インストール
+# 1. 固定依存環境のインストール
 pip install -r requirements-lock.txt
 pip install --no-deps --no-build-isolation -e .
 
-# 2. DWH (20,610行) + 5,000文書 FTS5 の決定論的再構築 + 全監査 + 5種 Red-Team 検証（約3秒）
+# 2. DWH + 5,000 文書コーパス再構築 + 整合性監査 + 5 種 Red-Team CI（約 3 秒）
 make reproduce-quick
 make audit
 pytest -v
 
-# 3. （任意）50,000文書 EnterpriseRAG-Bench 固定コミットでのフル再構築
+# 3. （任意）50,000 文書 EnterpriseRAG-Bench フルオーバーレイ再構築
 make reproduce
+```
 
-# 4. 参照エージェントを任意の Gemini / OpenAI 互換 API で評価
+### 独自エージェントを 12 行の Python で評価する
+
+```python
+from enterprise2sql import BaseAgent, BenchmarkEnv, Evaluator, Prediction
+
+class MyAgent(BaseAgent):
+    def solve(self, task, env: BenchmarkEnv) -> Prediction:
+        docs = env.search.search(task["question_en"], top_k=5)
+        _preview = env.dwh.execute("SELECT COUNT(*) FROM dim_acct")
+        return Prediction(task_id=task["task_id"], action="sql", sql="SELECT 0.0")
+
+ev = Evaluator(db_path="artifacts/redwood_dwh.duckdb", data_dir="data")
+with BenchmarkEnv.from_paths(
+    db_path="artifacts/redwood_dwh.duckdb",
+    fts_path="artifacts/corpus_v2_fts.sqlite",
+    split="test_ood_public",
+) as env:
+    preds = ev.run_agent(MyAgent(), env=env, split="test_ood_public", limit=24)
+report = ev.evaluate(preds, split="test_ood_public", subset_only=True)
+print(report["metrics"]["overall_acc"])
+```
+
+### 6 種の参照 LLM エージェントを CLI から実行する
+
+```bash
 export GEMINI_API_KEY="your-key"
-e2s-bench run-agent --arch adaptive_graph --split test_ood_public --provider gemini --model gemini-2.5-flash --per-cluster 5 --output /tmp/preds.jsonl
-e2s-bench eval /tmp/preds.jsonl --split test_ood_public --subset-only --output /tmp/report.json
+e2s-bench run-agent --arch adaptive_graph --split test_ood_public --provider gemini --model gemini-2.5-flash --limit 60 --predictions-out /tmp/preds.jsonl
+e2s-bench eval --predictions /tmp/preds.jsonl --db artifacts/redwood_dwh.duckdb --split test_ood_public --subset --output /tmp/report.json
 e2s-bench report /tmp/report.json --format markdown
 ```
 
@@ -89,6 +116,6 @@ e2s-bench report /tmp/report.json --format markdown
 }
 ```
 
-## ライセンス・帰属
+## ライセンス・帰属表示
 
-**MIT License**（[`LICENSE`](./LICENSE)）。フルコーパスモード（`--full`）では MIT ライセンスの [`onyx-dot-app/EnterpriseRAG-Bench`](https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench)（固定コミット `69916e31c68aa5963c00248fd7f0bc12d04fd235`）を利用します（帰属表記は [`NOTICE`](./NOTICE) を参照）。
+本リポジトリは **MIT License**（[`LICENSE`](./LICENSE)）で公開されています。フルモード（`--full`）で重畳する背景文書は MIT ライセンスの [`onyx-dot-app/EnterpriseRAG-Bench`](https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench)（コミット `69916e31c68aa5963c00248fd7f0bc12d04fd235` 固定、[`NOTICE`](./NOTICE) 参照）を使用しています。

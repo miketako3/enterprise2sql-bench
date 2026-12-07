@@ -8,12 +8,12 @@
 \toprule
 System & Overall Acc (95\% Wilson CI) & Cluster CI & $\mathrm{EX}_{\mathrm{sql}}$ & Clarify F1 & Med Err \% & P90 Err \% & Mean Calls \\
 \midrule
-Pure Schema NL2SQL (Flash) & 8.3\% [3.6, 18.1] & [0.0, 25.0] & 10.0\% & 0.000 & 66.3\% & 106.2\% & 1.0 \\
-Naive BM25 RAG (Flash) & 50.0\% [37.7, 62.3] & [25.0, 75.0] & 40.0\% & 1.000 & 23.9\% & 46.0\% & 1.8 \\
-Multi-Query Hybrid RAG (Flash) & 51.7\% [39.3, 63.8] & [25.0, 76.7] & 42.0\% & 1.000 & 26.4\% & 46.0\% & 3.8 \\
-Static Dev Context Graph (Flash) & 25.0\% [15.8, 37.2] & [0.0, 50.0] & 30.0\% & 0.000 & 9.0\% & 72.7\% & 1.0 \\
-ReAct Multi-Hop Agent (Flash) & 65.0\% [52.4, 75.8] & [40.0, 88.3] & 58.0\% & 1.000 & 9.0\% & 44.6\% & 4.9 \\
-Adaptive Context Graph (Flash) & 73.3\% [61.0, 82.9] & [56.7, 88.3] & 68.0\% & 1.000 & 8.4\% & 24.9\% & 6.7 \\
+Pure Schema NL2SQL (Flash) & 1.7\% [0.3, 8.9] & [0.0, 5.0] & 2.0\% & 0.000 & 70.4\% & 181.7\% & 1.0 \\
+Naive BM25 RAG (Flash) & 50.0\% [37.7, 62.3] & [25.0, 75.0] & 40.0\% & 1.000 & 20.8\% & 56.0\% & 1.8 \\
+Multi-Query Hybrid RAG (Flash) & 50.0\% [37.7, 62.3] & [25.0, 75.0] & 40.0\% & 1.000 & 20.7\% & 52.2\% & 3.8 \\
+Static Dev Context Graph (Flash) & 25.0\% [15.8, 37.2] & [0.0, 50.0] & 30.0\% & 0.000 & 9.0\% & 164.3\% & 1.0 \\
+ReAct Multi-Hop Agent (Flash) & 71.7\% [59.2, 81.5] & [46.7, 93.3] & 66.0\% & 1.000 & 9.0\% & 41.6\% & 7.0 \\
+Adaptive Context Graph (Flash) & 80.0\% [68.2, 88.2] & [58.3, 100.0] & 76.0\% & 1.000 & 41.1\% & 53.2\% & 7.0 \\
 \bottomrule
 \end{tabular}%
 }
@@ -29,12 +29,12 @@ Adaptive Context Graph (Flash) & 73.3\% [61.0, 82.9] & [56.7, 88.3] & 68.0\% & 1
 \toprule
 System & Ax.1 (Schema) & Ax.2 (Unknown-Unknowns) & Ax.3 (False Recency) & Ax.4 (Undecidable) & Res. Conflict \\
 \midrule
-Pure Schema NL2SQL (Flash) & 10.0\% & 0.0\% & 33.3\% & 0.0\% & 0.0\% \\
+Pure Schema NL2SQL (Flash) & 2.0\% & 0.0\% & 6.7\% & 0.0\% & 0.0\% \\
 Naive BM25 RAG (Flash) & 40.0\% & 0.0\% & 100.0\% & 100.0\% & 100.0\% \\
-Multi-Query Hybrid RAG (Flash) & 42.0\% & 3.3\% & 100.0\% & 100.0\% & 100.0\% \\
+Multi-Query Hybrid RAG (Flash) & 40.0\% & 0.0\% & 100.0\% & 100.0\% & 100.0\% \\
 Static Dev Context Graph (Flash) & 30.0\% & 0.0\% & 100.0\% & 0.0\% & 0.0\% \\
-ReAct Multi-Hop Agent (Flash) & 58.0\% & 33.3\% & 93.3\% & 100.0\% & 100.0\% \\
-Adaptive Context Graph (Flash) & 68.0\% & 53.3\% & 86.7\% & 100.0\% & 100.0\% \\
+ReAct Multi-Hop Agent (Flash) & 66.0\% & 43.3\% & 100.0\% & 100.0\% & 100.0\% \\
+Adaptive Context Graph (Flash) & 76.0\% & 60.0\% & 100.0\% & 100.0\% & 100.0\% \\
 \bottomrule
 \end{tabular}%
 }
@@ -50,21 +50,21 @@ Adaptive Context Graph (Flash) & 68.0\% & 53.3\% & 86.7\% & 100.0\% & 100.0\% \\
 \toprule
 System A & System B & $n$ & $\Delta$ (B$-$A) & Task $p$ (exact) & Task $p$ (Holm) & Cluster $p$ (sign) \\
 \midrule
-Pure Schema NL2SQL (Flash) & Naive BM25 RAG (Flash) & 60 & +41.7 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.0625 \\
-Pure Schema NL2SQL (Flash) & Multi-Query Hybrid RAG (Flash) & 60 & +43.3 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.03125 \\
-Pure Schema NL2SQL (Flash) & Static Dev Context Graph (Flash) & 60 & +16.7 pp & 0.001953 & 0.01172$^{*}$ & 0.5 \\
-Pure Schema NL2SQL (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +56.7 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.03906 \\
-Pure Schema NL2SQL (Flash) & Adaptive Context Graph (Flash) & 60 & +65.0 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.006348 \\
-Naive BM25 RAG (Flash) & Multi-Query Hybrid RAG (Flash) & 60 & +1.7 pp & 1 & 1 & 1 \\
-Naive BM25 RAG (Flash) & Static Dev Context Graph (Flash) & 60 & -25.0 pp & 6.1e-05 & 0.000488$^{*}$ & 0.25 \\
-Naive BM25 RAG (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +15.0 pp & 0.01172 & 0.04688$^{*}$ & 0.625 \\
-Naive BM25 RAG (Flash) & Adaptive Context Graph (Flash) & 60 & +23.3 pp & 0.001312 & 0.009184$^{*}$ & 0.2891 \\
-Multi-Query Hybrid RAG (Flash) & Static Dev Context Graph (Flash) & 60 & -26.7 pp & 3.1e-05 & 0.000279$^{*}$ & 0.125 \\
-Multi-Query Hybrid RAG (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +13.3 pp & 0.02148 & 0.06445 & 0.625 \\
-Multi-Query Hybrid RAG (Flash) & Adaptive Context Graph (Flash) & 60 & +21.7 pp & 0.00235 & 0.01175$^{*}$ & 0.2891 \\
-Static Dev Context Graph (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +40.0 pp & 1e-06 & 1e-05$^{*}$ & 0.125 \\
-Static Dev Context Graph (Flash) & Adaptive Context Graph (Flash) & 60 & +48.3 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.06543 \\
-ReAct Multi-Hop Agent (Flash) & Adaptive Context Graph (Flash) & 60 & +8.3 pp & 0.2668 & 0.5337 & 1 \\
+Pure Schema NL2SQL (Flash) & Naive BM25 RAG (Flash) & 60 & +48.3 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.03125 \\
+Pure Schema NL2SQL (Flash) & Multi-Query Hybrid RAG (Flash) & 60 & +48.3 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.03125 \\
+Pure Schema NL2SQL (Flash) & Static Dev Context Graph (Flash) & 60 & +23.3 pp & 0.000122 & 0.00061$^{*}$ & 0.25 \\
+Pure Schema NL2SQL (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +70.0 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.003906 \\
+Pure Schema NL2SQL (Flash) & Adaptive Context Graph (Flash) & 60 & +78.3 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.000977 \\
+Naive BM25 RAG (Flash) & Multi-Query Hybrid RAG (Flash) & 60 & +0.0 pp & 1 & 1 & 1 \\
+Naive BM25 RAG (Flash) & Static Dev Context Graph (Flash) & 60 & -25.0 pp & 6.1e-05 & 0.000427$^{*}$ & 0.25 \\
+Naive BM25 RAG (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +21.7 pp & 0.000244 & 0.000976$^{*}$ & 0.25 \\
+Naive BM25 RAG (Flash) & Adaptive Context Graph (Flash) & 60 & +30.0 pp & 8e-06 & 7.2e-05$^{*}$ & 0.0625 \\
+Multi-Query Hybrid RAG (Flash) & Static Dev Context Graph (Flash) & 60 & -25.0 pp & 6.1e-05 & 0.000427$^{*}$ & 0.25 \\
+Multi-Query Hybrid RAG (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +21.7 pp & 0.000244 & 0.000976$^{*}$ & 0.25 \\
+Multi-Query Hybrid RAG (Flash) & Adaptive Context Graph (Flash) & 60 & +30.0 pp & 8e-06 & 7.2e-05$^{*}$ & 0.0625 \\
+Static Dev Context Graph (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +46.7 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.03125 \\
+Static Dev Context Graph (Flash) & Adaptive Context Graph (Flash) & 60 & +55.0 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.007813 \\
+ReAct Multi-Hop Agent (Flash) & Adaptive Context Graph (Flash) & 60 & +8.3 pp & 0.0625 & 0.125 & 0.25 \\
 \bottomrule
 \end{tabular}%
 }
