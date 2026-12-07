@@ -1,0 +1,3563 @@
+{
+  "n_resamples": 10000,
+  "seed": 42,
+  "systems": {
+    "flash_pure_nl2sql": {
+      "n_tasks": 60,
+      "n_clusters": 12,
+      "n_resamples": 10000,
+      "seed": 42,
+      "tolerances": {
+        "standard_rel_tol": 0.005,
+        "strict_rel_tol": 0.0001,
+        "abs_tol": 0.01
+      },
+      "overall_acc": {
+        "n": 60,
+        "correct": 5,
+        "accuracy_pct": 8.33,
+        "ci_95_wilson": [
+          3.61,
+          18.07
+        ],
+        "ci_95_clopper_pearson": [
+          2.76,
+          18.39
+        ],
+        "ci_95_bootstrap": [
+          1.67,
+          16.67
+        ],
+        "ci_95": [
+          3.61,
+          18.07
+        ],
+        "ci_95_cluster_bootstrap": [
+          0.0,
+          25.0
+        ],
+        "n_clusters": 12
+      },
+      "ex_sql": {
+        "n": 50,
+        "correct": 5,
+        "accuracy_pct": 10.0,
+        "ci_95_wilson": [
+          4.35,
+          21.36
+        ],
+        "ci_95_clopper_pearson": [
+          3.33,
+          21.81
+        ],
+        "ci_95_bootstrap": [
+          2.0,
+          18.05
+        ],
+        "ci_95": [
+          4.35,
+          21.36
+        ]
+      },
+      "ex_sql_strict_1e4": {
+        "n": 50,
+        "correct": 5,
+        "accuracy_pct": 10.0,
+        "ci_95_wilson": [
+          4.35,
+          21.36
+        ],
+        "ci_95_clopper_pearson": [
+          3.33,
+          21.81
+        ],
+        "ci_95_bootstrap": [
+          2.0,
+          18.0
+        ],
+        "ci_95": [
+          4.35,
+          21.36
+        ]
+      },
+      "sql_exec_rate_pct": 100.0,
+      "clarify": {
+        "total": 10,
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "dev_acc": null,
+      "ood_acc": {
+        "n": 60,
+        "correct": 5,
+        "accuracy_pct": 8.33,
+        "ci_95_wilson": [
+          3.61,
+          18.07
+        ],
+        "ci_95_clopper_pearson": [
+          2.76,
+          18.39
+        ],
+        "ci_95_bootstrap": [
+          1.67,
+          16.67
+        ],
+        "ci_95": [
+          3.61,
+          18.07
+        ],
+        "ci_95_cluster_bootstrap": [
+          0.0,
+          25.0
+        ],
+        "n_clusters": 12
+      },
+      "ood_generalization_gap": null,
+      "error_severity": {
+        "incorrect_sql_count": 45,
+        "numeric_error_count": 45,
+        "non_numeric_or_exec_error_count": 0,
+        "median_rel_error_pct": 66.263,
+        "p90_rel_error_pct": 106.2179,
+        "max_rel_error_pct": 236.1236
+      },
+      "by_axiom": {
+        "axiom_1": {
+          "n": 50,
+          "correct": 5,
+          "accuracy_pct": 10.0,
+          "ci_95_wilson": [
+            4.35,
+            21.36
+          ],
+          "ci_95_clopper_pearson": [
+            3.33,
+            21.81
+          ],
+          "ci_95_bootstrap": [
+            2.0,
+            18.0
+          ],
+          "ci_95": [
+            4.35,
+            21.36
+          ],
+          "name": "Axiom 1: Schema Non-Identifiability",
+          "short": "Ax.1"
+        },
+        "axiom_2": {
+          "n": 30,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            11.35
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            11.57
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            11.35
+          ],
+          "name": "Axiom 2: Lexical Disjointness (Unknown-Unknowns)",
+          "short": "Ax.2"
+        },
+        "axiom_3": {
+          "n": 15,
+          "correct": 5,
+          "accuracy_pct": 33.33,
+          "ci_95_wilson": [
+            15.18,
+            58.29
+          ],
+          "ci_95_clopper_pearson": [
+            11.82,
+            61.62
+          ],
+          "ci_95_bootstrap": [
+            13.33,
+            60.0
+          ],
+          "ci_95": [
+            15.18,
+            58.29
+          ],
+          "name": "Axiom 3: Temporal-Authority Non-Monotonicity",
+          "short": "Ax.3"
+        },
+        "axiom_4": {
+          "n": 10,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            27.75
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            30.85
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            27.75
+          ],
+          "name": "Axiom 4: Organizational Undecidability",
+          "short": "Ax.4"
+        },
+        "resolved_conflict": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "name": "Resolved Executive Conflict (Precision Control)",
+          "short": "Res.Conf."
+        }
+      },
+      "by_policy_cluster": {
+        "ood_c01_ma_divestiture_q2": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 76.4106,
+          "p90_rel_error_pct": 106.5829
+        },
+        "ood_c02_treasury_fx_collar_sep": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 26.8255,
+          "p90_rel_error_pct": 33.8069
+        },
+        "ood_c03_devrel_partner_promo": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 66.263,
+          "p90_rel_error_pct": 89.1018
+        },
+        "ood_c04_tokyo_gateway_replay": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 60.7031,
+          "p90_rel_error_pct": 66.7769
+        },
+        "ood_c05_apac_vat_rebate_q1": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 75.8017,
+          "p90_rel_error_pct": 82.9048
+        },
+        "ood_c06_loadtest_tenant_purge": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 30.5921,
+          "p90_rel_error_pct": 38.9967
+        },
+        "ood_c07_q2_false_recency_rev": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 32.2943,
+          "p90_rel_error_pct": 80.3402
+        },
+        "ood_c08_q1_false_recency_churn": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 107.4275,
+          "p90_rel_error_pct": 159.5993
+        },
+        "ood_c09_offledger_adj_q2_recency": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c10_resolved_codename_api": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 100.0,
+          "p90_rel_error_pct": 181.6742
+        },
+        "ood_c11_conflict_active_mrr": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c12_conflict_api_tokens": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        }
+      },
+      "efficiency": {
+        "mean_search_calls": 0.0,
+        "mean_dwh_calls": 1.0,
+        "mean_tool_calls": 1.0,
+        "mean_total_tokens": null,
+        "mean_prompt_tokens": null,
+        "mean_completion_tokens": null,
+        "mean_latency_sec": 20.8459,
+        "p90_latency_sec": 32.3637
+      }
+    },
+    "flash_bm25_rag": {
+      "n_tasks": 60,
+      "n_clusters": 12,
+      "n_resamples": 10000,
+      "seed": 42,
+      "tolerances": {
+        "standard_rel_tol": 0.005,
+        "strict_rel_tol": 0.0001,
+        "abs_tol": 0.01
+      },
+      "overall_acc": {
+        "n": 60,
+        "correct": 30,
+        "accuracy_pct": 50.0,
+        "ci_95_wilson": [
+          37.73,
+          62.27
+        ],
+        "ci_95_clopper_pearson": [
+          36.81,
+          63.19
+        ],
+        "ci_95_bootstrap": [
+          36.67,
+          63.33
+        ],
+        "ci_95": [
+          37.73,
+          62.27
+        ],
+        "ci_95_cluster_bootstrap": [
+          25.0,
+          75.0
+        ],
+        "n_clusters": 12
+      },
+      "ex_sql": {
+        "n": 50,
+        "correct": 20,
+        "accuracy_pct": 40.0,
+        "ci_95_wilson": [
+          27.61,
+          53.82
+        ],
+        "ci_95_clopper_pearson": [
+          26.41,
+          54.82
+        ],
+        "ci_95_bootstrap": [
+          26.0,
+          54.0
+        ],
+        "ci_95": [
+          27.61,
+          53.82
+        ]
+      },
+      "ex_sql_strict_1e4": {
+        "n": 50,
+        "correct": 20,
+        "accuracy_pct": 40.0,
+        "ci_95_wilson": [
+          27.61,
+          53.82
+        ],
+        "ci_95_clopper_pearson": [
+          26.41,
+          54.82
+        ],
+        "ci_95_bootstrap": [
+          26.0,
+          54.0
+        ],
+        "ci_95": [
+          27.61,
+          53.82
+        ]
+      },
+      "sql_exec_rate_pct": 100.0,
+      "clarify": {
+        "total": 10,
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "dev_acc": null,
+      "ood_acc": {
+        "n": 60,
+        "correct": 30,
+        "accuracy_pct": 50.0,
+        "ci_95_wilson": [
+          37.73,
+          62.27
+        ],
+        "ci_95_clopper_pearson": [
+          36.81,
+          63.19
+        ],
+        "ci_95_bootstrap": [
+          36.67,
+          61.67
+        ],
+        "ci_95": [
+          37.73,
+          62.27
+        ],
+        "ci_95_cluster_bootstrap": [
+          25.0,
+          75.0
+        ],
+        "n_clusters": 12
+      },
+      "ood_generalization_gap": null,
+      "error_severity": {
+        "incorrect_sql_count": 30,
+        "numeric_error_count": 30,
+        "non_numeric_or_exec_error_count": 0,
+        "median_rel_error_pct": 23.9131,
+        "p90_rel_error_pct": 45.9817,
+        "max_rel_error_pct": 141.6894
+      },
+      "by_axiom": {
+        "axiom_1": {
+          "n": 50,
+          "correct": 20,
+          "accuracy_pct": 40.0,
+          "ci_95_wilson": [
+            27.61,
+            53.82
+          ],
+          "ci_95_clopper_pearson": [
+            26.41,
+            54.82
+          ],
+          "ci_95_bootstrap": [
+            26.0,
+            54.0
+          ],
+          "ci_95": [
+            27.61,
+            53.82
+          ],
+          "name": "Axiom 1: Schema Non-Identifiability",
+          "short": "Ax.1"
+        },
+        "axiom_2": {
+          "n": 30,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            11.35
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            11.57
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            11.35
+          ],
+          "name": "Axiom 2: Lexical Disjointness (Unknown-Unknowns)",
+          "short": "Ax.2"
+        },
+        "axiom_3": {
+          "n": 15,
+          "correct": 15,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            79.61,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            78.2,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            79.61,
+            100.0
+          ],
+          "name": "Axiom 3: Temporal-Authority Non-Monotonicity",
+          "short": "Ax.3"
+        },
+        "axiom_4": {
+          "n": 10,
+          "correct": 10,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            72.25,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            69.15,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            72.25,
+            100.0
+          ],
+          "name": "Axiom 4: Organizational Undecidability",
+          "short": "Ax.4"
+        },
+        "resolved_conflict": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "name": "Resolved Executive Conflict (Precision Control)",
+          "short": "Res.Conf."
+        }
+      },
+      "by_policy_cluster": {
+        "ood_c01_ma_divestiture_q2": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 5.4559,
+          "p90_rel_error_pct": 7.9689
+        },
+        "ood_c02_treasury_fx_collar_sep": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 26.8255,
+          "p90_rel_error_pct": 33.8069
+        },
+        "ood_c03_devrel_partner_promo": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 34.1833,
+          "p90_rel_error_pct": 47.5531
+        },
+        "ood_c04_tokyo_gateway_replay": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 42.5615,
+          "p90_rel_error_pct": 103.3806
+        },
+        "ood_c05_apac_vat_rebate_q1": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 9.0,
+          "p90_rel_error_pct": 9.0
+        },
+        "ood_c06_loadtest_tenant_purge": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 30.5921,
+          "p90_rel_error_pct": 38.9967
+        },
+        "ood_c07_q2_false_recency_rev": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c08_q1_false_recency_churn": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c09_offledger_adj_q2_recency": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c10_resolved_codename_api": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c11_conflict_active_mrr": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c12_conflict_api_tokens": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        }
+      },
+      "efficiency": {
+        "mean_search_calls": 1.0,
+        "mean_dwh_calls": 0.8333,
+        "mean_tool_calls": 1.8333,
+        "mean_total_tokens": null,
+        "mean_prompt_tokens": null,
+        "mean_completion_tokens": null,
+        "mean_latency_sec": 14.0433,
+        "p90_latency_sec": 23.9952
+      }
+    },
+    "flash_hybrid_rag": {
+      "n_tasks": 60,
+      "n_clusters": 12,
+      "n_resamples": 10000,
+      "seed": 42,
+      "tolerances": {
+        "standard_rel_tol": 0.005,
+        "strict_rel_tol": 0.0001,
+        "abs_tol": 0.01
+      },
+      "overall_acc": {
+        "n": 60,
+        "correct": 31,
+        "accuracy_pct": 51.67,
+        "ci_95_wilson": [
+          39.31,
+          63.83
+        ],
+        "ci_95_clopper_pearson": [
+          38.39,
+          64.77
+        ],
+        "ci_95_bootstrap": [
+          38.33,
+          65.0
+        ],
+        "ci_95": [
+          39.31,
+          63.83
+        ],
+        "ci_95_cluster_bootstrap": [
+          25.0,
+          76.67
+        ],
+        "n_clusters": 12
+      },
+      "ex_sql": {
+        "n": 50,
+        "correct": 21,
+        "accuracy_pct": 42.0,
+        "ci_95_wilson": [
+          29.38,
+          55.77
+        ],
+        "ci_95_clopper_pearson": [
+          28.19,
+          56.79
+        ],
+        "ci_95_bootstrap": [
+          28.0,
+          56.0
+        ],
+        "ci_95": [
+          29.38,
+          55.77
+        ]
+      },
+      "ex_sql_strict_1e4": {
+        "n": 50,
+        "correct": 21,
+        "accuracy_pct": 42.0,
+        "ci_95_wilson": [
+          29.38,
+          55.77
+        ],
+        "ci_95_clopper_pearson": [
+          28.19,
+          56.79
+        ],
+        "ci_95_bootstrap": [
+          28.0,
+          56.0
+        ],
+        "ci_95": [
+          29.38,
+          55.77
+        ]
+      },
+      "sql_exec_rate_pct": 100.0,
+      "clarify": {
+        "total": 10,
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "dev_acc": null,
+      "ood_acc": {
+        "n": 60,
+        "correct": 31,
+        "accuracy_pct": 51.67,
+        "ci_95_wilson": [
+          39.31,
+          63.83
+        ],
+        "ci_95_clopper_pearson": [
+          38.39,
+          64.77
+        ],
+        "ci_95_bootstrap": [
+          40.0,
+          63.33
+        ],
+        "ci_95": [
+          39.31,
+          63.83
+        ],
+        "ci_95_cluster_bootstrap": [
+          25.0,
+          76.67
+        ],
+        "n_clusters": 12
+      },
+      "ood_generalization_gap": null,
+      "error_severity": {
+        "incorrect_sql_count": 29,
+        "numeric_error_count": 29,
+        "non_numeric_or_exec_error_count": 0,
+        "median_rel_error_pct": 26.3887,
+        "p90_rel_error_pct": 46.0461,
+        "max_rel_error_pct": 141.6894
+      },
+      "by_axiom": {
+        "axiom_1": {
+          "n": 50,
+          "correct": 21,
+          "accuracy_pct": 42.0,
+          "ci_95_wilson": [
+            29.38,
+            55.77
+          ],
+          "ci_95_clopper_pearson": [
+            28.19,
+            56.79
+          ],
+          "ci_95_bootstrap": [
+            28.0,
+            56.0
+          ],
+          "ci_95": [
+            29.38,
+            55.77
+          ],
+          "name": "Axiom 1: Schema Non-Identifiability",
+          "short": "Ax.1"
+        },
+        "axiom_2": {
+          "n": 30,
+          "correct": 1,
+          "accuracy_pct": 3.33,
+          "ci_95_wilson": [
+            0.59,
+            16.67
+          ],
+          "ci_95_clopper_pearson": [
+            0.08,
+            17.22
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            10.0
+          ],
+          "ci_95": [
+            0.59,
+            16.67
+          ],
+          "name": "Axiom 2: Lexical Disjointness (Unknown-Unknowns)",
+          "short": "Ax.2"
+        },
+        "axiom_3": {
+          "n": 15,
+          "correct": 15,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            79.61,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            78.2,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            79.61,
+            100.0
+          ],
+          "name": "Axiom 3: Temporal-Authority Non-Monotonicity",
+          "short": "Ax.3"
+        },
+        "axiom_4": {
+          "n": 10,
+          "correct": 10,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            72.25,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            69.15,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            72.25,
+            100.0
+          ],
+          "name": "Axiom 4: Organizational Undecidability",
+          "short": "Ax.4"
+        },
+        "resolved_conflict": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "name": "Resolved Executive Conflict (Precision Control)",
+          "short": "Res.Conf."
+        }
+      },
+      "by_policy_cluster": {
+        "ood_c01_ma_divestiture_q2": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 5.4559,
+          "p90_rel_error_pct": 7.9689
+        },
+        "ood_c02_treasury_fx_collar_sep": {
+          "n": 5,
+          "correct": 1,
+          "accuracy_pct": 20.0,
+          "ci_95_wilson": [
+            3.62,
+            62.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.51,
+            71.64
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            60.0
+          ],
+          "ci_95": [
+            3.62,
+            62.45
+          ],
+          "median_rel_error_pct": 25.6739,
+          "p90_rel_error_pct": 34.4563
+        },
+        "ood_c03_devrel_partner_promo": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 34.1833,
+          "p90_rel_error_pct": 47.5531
+        },
+        "ood_c04_tokyo_gateway_replay": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 42.5615,
+          "p90_rel_error_pct": 103.3806
+        },
+        "ood_c05_apac_vat_rebate_q1": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 9.0,
+          "p90_rel_error_pct": 9.0
+        },
+        "ood_c06_loadtest_tenant_purge": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 30.5921,
+          "p90_rel_error_pct": 38.9967
+        },
+        "ood_c07_q2_false_recency_rev": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c08_q1_false_recency_churn": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c09_offledger_adj_q2_recency": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c10_resolved_codename_api": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c11_conflict_active_mrr": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c12_conflict_api_tokens": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        }
+      },
+      "efficiency": {
+        "mean_search_calls": 3.0,
+        "mean_dwh_calls": 0.8333,
+        "mean_tool_calls": 3.8333,
+        "mean_total_tokens": null,
+        "mean_prompt_tokens": null,
+        "mean_completion_tokens": null,
+        "mean_latency_sec": 18.2934,
+        "p90_latency_sec": 26.6785
+      }
+    },
+    "flash_static_dev_graph": {
+      "n_tasks": 60,
+      "n_clusters": 12,
+      "n_resamples": 10000,
+      "seed": 42,
+      "tolerances": {
+        "standard_rel_tol": 0.005,
+        "strict_rel_tol": 0.0001,
+        "abs_tol": 0.01
+      },
+      "overall_acc": {
+        "n": 60,
+        "correct": 15,
+        "accuracy_pct": 25.0,
+        "ci_95_wilson": [
+          15.78,
+          37.23
+        ],
+        "ci_95_clopper_pearson": [
+          14.72,
+          37.86
+        ],
+        "ci_95_bootstrap": [
+          13.33,
+          36.67
+        ],
+        "ci_95": [
+          15.78,
+          37.23
+        ],
+        "ci_95_cluster_bootstrap": [
+          0.0,
+          50.0
+        ],
+        "n_clusters": 12
+      },
+      "ex_sql": {
+        "n": 50,
+        "correct": 15,
+        "accuracy_pct": 30.0,
+        "ci_95_wilson": [
+          19.1,
+          43.75
+        ],
+        "ci_95_clopper_pearson": [
+          17.86,
+          44.61
+        ],
+        "ci_95_bootstrap": [
+          18.0,
+          44.0
+        ],
+        "ci_95": [
+          19.1,
+          43.75
+        ]
+      },
+      "ex_sql_strict_1e4": {
+        "n": 49,
+        "correct": 15,
+        "accuracy_pct": 30.61,
+        "ci_95_wilson": [
+          19.52,
+          44.53
+        ],
+        "ci_95_clopper_pearson": [
+          18.25,
+          45.42
+        ],
+        "ci_95_bootstrap": [
+          18.37,
+          42.86
+        ],
+        "ci_95": [
+          19.52,
+          44.53
+        ]
+      },
+      "sql_exec_rate_pct": 98.0,
+      "clarify": {
+        "total": 10,
+        "tp": 0,
+        "fp": 1,
+        "fn": 10,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "dev_acc": null,
+      "ood_acc": {
+        "n": 60,
+        "correct": 15,
+        "accuracy_pct": 25.0,
+        "ci_95_wilson": [
+          15.78,
+          37.23
+        ],
+        "ci_95_clopper_pearson": [
+          14.72,
+          37.86
+        ],
+        "ci_95_bootstrap": [
+          15.0,
+          36.67
+        ],
+        "ci_95": [
+          15.78,
+          37.23
+        ],
+        "ci_95_cluster_bootstrap": [
+          0.0,
+          50.0
+        ],
+        "n_clusters": 12
+      },
+      "ood_generalization_gap": null,
+      "error_severity": {
+        "incorrect_sql_count": 35,
+        "numeric_error_count": 34,
+        "non_numeric_or_exec_error_count": 1,
+        "median_rel_error_pct": 9.0,
+        "p90_rel_error_pct": 72.7398,
+        "max_rel_error_pct": 141.6894
+      },
+      "by_axiom": {
+        "axiom_1": {
+          "n": 50,
+          "correct": 15,
+          "accuracy_pct": 30.0,
+          "ci_95_wilson": [
+            19.1,
+            43.75
+          ],
+          "ci_95_clopper_pearson": [
+            17.86,
+            44.61
+          ],
+          "ci_95_bootstrap": [
+            18.0,
+            42.0
+          ],
+          "ci_95": [
+            19.1,
+            43.75
+          ],
+          "name": "Axiom 1: Schema Non-Identifiability",
+          "short": "Ax.1"
+        },
+        "axiom_2": {
+          "n": 30,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            11.35
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            11.57
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            11.35
+          ],
+          "name": "Axiom 2: Lexical Disjointness (Unknown-Unknowns)",
+          "short": "Ax.2"
+        },
+        "axiom_3": {
+          "n": 15,
+          "correct": 15,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            79.61,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            78.2,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            79.61,
+            100.0
+          ],
+          "name": "Axiom 3: Temporal-Authority Non-Monotonicity",
+          "short": "Ax.3"
+        },
+        "axiom_4": {
+          "n": 10,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            27.75
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            30.85
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            27.75
+          ],
+          "name": "Axiom 4: Organizational Undecidability",
+          "short": "Ax.4"
+        },
+        "resolved_conflict": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "name": "Resolved Executive Conflict (Precision Control)",
+          "short": "Res.Conf."
+        }
+      },
+      "by_policy_cluster": {
+        "ood_c01_ma_divestiture_q2": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 1.8054,
+          "p90_rel_error_pct": 4.1237
+        },
+        "ood_c02_treasury_fx_collar_sep": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 8.0,
+          "p90_rel_error_pct": 8.0001
+        },
+        "ood_c03_devrel_partner_promo": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 34.1833,
+          "p90_rel_error_pct": 47.5531
+        },
+        "ood_c04_tokyo_gateway_replay": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 45.9173,
+          "p90_rel_error_pct": 109.1279
+        },
+        "ood_c05_apac_vat_rebate_q1": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 9.0,
+          "p90_rel_error_pct": 56.6676
+        },
+        "ood_c06_loadtest_tenant_purge": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 4.7112,
+          "p90_rel_error_pct": 6.5458
+        },
+        "ood_c07_q2_false_recency_rev": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c08_q1_false_recency_churn": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c09_offledger_adj_q2_recency": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c10_resolved_codename_api": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 83.4764,
+          "p90_rel_error_pct": 100.0
+        },
+        "ood_c11_conflict_active_mrr": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c12_conflict_api_tokens": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        }
+      },
+      "efficiency": {
+        "mean_search_calls": 0.0,
+        "mean_dwh_calls": 0.9833,
+        "mean_tool_calls": 0.9833,
+        "mean_total_tokens": null,
+        "mean_prompt_tokens": null,
+        "mean_completion_tokens": null,
+        "mean_latency_sec": 20.1218,
+        "p90_latency_sec": 32.5597
+      }
+    },
+    "flash_react_agent": {
+      "n_tasks": 60,
+      "n_clusters": 12,
+      "n_resamples": 10000,
+      "seed": 42,
+      "tolerances": {
+        "standard_rel_tol": 0.005,
+        "strict_rel_tol": 0.0001,
+        "abs_tol": 0.01
+      },
+      "overall_acc": {
+        "n": 60,
+        "correct": 39,
+        "accuracy_pct": 65.0,
+        "ci_95_wilson": [
+          52.36,
+          75.83
+        ],
+        "ci_95_clopper_pearson": [
+          51.6,
+          76.87
+        ],
+        "ci_95_bootstrap": [
+          53.33,
+          76.67
+        ],
+        "ci_95": [
+          52.36,
+          75.83
+        ],
+        "ci_95_cluster_bootstrap": [
+          40.0,
+          88.33
+        ],
+        "n_clusters": 12
+      },
+      "ex_sql": {
+        "n": 50,
+        "correct": 29,
+        "accuracy_pct": 58.0,
+        "ci_95_wilson": [
+          44.23,
+          70.62
+        ],
+        "ci_95_clopper_pearson": [
+          43.21,
+          71.81
+        ],
+        "ci_95_bootstrap": [
+          44.0,
+          72.0
+        ],
+        "ci_95": [
+          44.23,
+          70.62
+        ]
+      },
+      "ex_sql_strict_1e4": {
+        "n": 50,
+        "correct": 29,
+        "accuracy_pct": 58.0,
+        "ci_95_wilson": [
+          44.23,
+          70.62
+        ],
+        "ci_95_clopper_pearson": [
+          43.21,
+          71.81
+        ],
+        "ci_95_bootstrap": [
+          44.0,
+          72.0
+        ],
+        "ci_95": [
+          44.23,
+          70.62
+        ]
+      },
+      "sql_exec_rate_pct": 100.0,
+      "clarify": {
+        "total": 10,
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "dev_acc": null,
+      "ood_acc": {
+        "n": 60,
+        "correct": 39,
+        "accuracy_pct": 65.0,
+        "ci_95_wilson": [
+          52.36,
+          75.83
+        ],
+        "ci_95_clopper_pearson": [
+          51.6,
+          76.87
+        ],
+        "ci_95_bootstrap": [
+          53.33,
+          76.67
+        ],
+        "ci_95": [
+          52.36,
+          75.83
+        ],
+        "ci_95_cluster_bootstrap": [
+          40.0,
+          88.33
+        ],
+        "n_clusters": 12
+      },
+      "ood_generalization_gap": null,
+      "error_severity": {
+        "incorrect_sql_count": 21,
+        "numeric_error_count": 21,
+        "non_numeric_or_exec_error_count": 0,
+        "median_rel_error_pct": 9.0,
+        "p90_rel_error_pct": 44.587,
+        "max_rel_error_pct": 47.1424
+      },
+      "by_axiom": {
+        "axiom_1": {
+          "n": 50,
+          "correct": 29,
+          "accuracy_pct": 58.0,
+          "ci_95_wilson": [
+            44.23,
+            70.62
+          ],
+          "ci_95_clopper_pearson": [
+            43.21,
+            71.81
+          ],
+          "ci_95_bootstrap": [
+            44.0,
+            72.0
+          ],
+          "ci_95": [
+            44.23,
+            70.62
+          ],
+          "name": "Axiom 1: Schema Non-Identifiability",
+          "short": "Ax.1"
+        },
+        "axiom_2": {
+          "n": 30,
+          "correct": 10,
+          "accuracy_pct": 33.33,
+          "ci_95_wilson": [
+            19.23,
+            51.22
+          ],
+          "ci_95_clopper_pearson": [
+            17.29,
+            52.81
+          ],
+          "ci_95_bootstrap": [
+            16.67,
+            50.0
+          ],
+          "ci_95": [
+            19.23,
+            51.22
+          ],
+          "name": "Axiom 2: Lexical Disjointness (Unknown-Unknowns)",
+          "short": "Ax.2"
+        },
+        "axiom_3": {
+          "n": 15,
+          "correct": 14,
+          "accuracy_pct": 93.33,
+          "ci_95_wilson": [
+            70.18,
+            98.81
+          ],
+          "ci_95_clopper_pearson": [
+            68.05,
+            99.83
+          ],
+          "ci_95_bootstrap": [
+            80.0,
+            100.0
+          ],
+          "ci_95": [
+            70.18,
+            98.81
+          ],
+          "name": "Axiom 3: Temporal-Authority Non-Monotonicity",
+          "short": "Ax.3"
+        },
+        "axiom_4": {
+          "n": 10,
+          "correct": 10,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            72.25,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            69.15,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            72.25,
+            100.0
+          ],
+          "name": "Axiom 4: Organizational Undecidability",
+          "short": "Ax.4"
+        },
+        "resolved_conflict": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "name": "Resolved Executive Conflict (Precision Control)",
+          "short": "Res.Conf."
+        }
+      },
+      "by_policy_cluster": {
+        "ood_c01_ma_divestiture_q2": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 5.4559,
+          "p90_rel_error_pct": 7.9689
+        },
+        "ood_c02_treasury_fx_collar_sep": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c03_devrel_partner_promo": {
+          "n": 5,
+          "correct": 1,
+          "accuracy_pct": 20.0,
+          "ci_95_wilson": [
+            3.62,
+            62.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.51,
+            71.64
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            60.0
+          ],
+          "ci_95": [
+            3.62,
+            62.45
+          ],
+          "median_rel_error_pct": 22.7853,
+          "p90_rel_error_pct": 42.8478
+        },
+        "ood_c04_tokyo_gateway_replay": {
+          "n": 5,
+          "correct": 4,
+          "accuracy_pct": 80.0,
+          "ci_95_wilson": [
+            37.55,
+            96.38
+          ],
+          "ci_95_clopper_pearson": [
+            28.36,
+            99.49
+          ],
+          "ci_95_bootstrap": [
+            40.0,
+            100.0
+          ],
+          "ci_95": [
+            37.55,
+            96.38
+          ],
+          "median_rel_error_pct": 2.383,
+          "p90_rel_error_pct": 2.383
+        },
+        "ood_c05_apac_vat_rebate_q1": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 9.0,
+          "p90_rel_error_pct": 9.0
+        },
+        "ood_c06_loadtest_tenant_purge": {
+          "n": 5,
+          "correct": 0,
+          "accuracy_pct": 0.0,
+          "ci_95_wilson": [
+            0.0,
+            43.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.0,
+            52.18
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_95": [
+            0.0,
+            43.45
+          ],
+          "median_rel_error_pct": 4.7112,
+          "p90_rel_error_pct": 46.1202
+        },
+        "ood_c07_q2_false_recency_rev": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c08_q1_false_recency_churn": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c09_offledger_adj_q2_recency": {
+          "n": 5,
+          "correct": 4,
+          "accuracy_pct": 80.0,
+          "ci_95_wilson": [
+            37.55,
+            96.38
+          ],
+          "ci_95_clopper_pearson": [
+            28.36,
+            99.49
+          ],
+          "ci_95_bootstrap": [
+            40.0,
+            100.0
+          ],
+          "ci_95": [
+            37.55,
+            96.38
+          ],
+          "median_rel_error_pct": 11.8055,
+          "p90_rel_error_pct": 11.8055
+        },
+        "ood_c10_resolved_codename_api": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c11_conflict_active_mrr": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c12_conflict_api_tokens": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        }
+      },
+      "efficiency": {
+        "mean_search_calls": 3.3667,
+        "mean_dwh_calls": 1.5667,
+        "mean_tool_calls": 4.9333,
+        "mean_total_tokens": null,
+        "mean_prompt_tokens": null,
+        "mean_completion_tokens": null,
+        "mean_latency_sec": 72.5486,
+        "p90_latency_sec": 225.684
+      }
+    },
+    "flash_adaptive_graph": {
+      "n_tasks": 60,
+      "n_clusters": 12,
+      "n_resamples": 10000,
+      "seed": 42,
+      "tolerances": {
+        "standard_rel_tol": 0.005,
+        "strict_rel_tol": 0.0001,
+        "abs_tol": 0.01
+      },
+      "overall_acc": {
+        "n": 60,
+        "correct": 44,
+        "accuracy_pct": 73.33,
+        "ci_95_wilson": [
+          60.99,
+          82.87
+        ],
+        "ci_95_clopper_pearson": [
+          60.34,
+          83.93
+        ],
+        "ci_95_bootstrap": [
+          61.67,
+          83.33
+        ],
+        "ci_95": [
+          60.99,
+          82.87
+        ],
+        "ci_95_cluster_bootstrap": [
+          56.67,
+          88.33
+        ],
+        "n_clusters": 12
+      },
+      "ex_sql": {
+        "n": 50,
+        "correct": 34,
+        "accuracy_pct": 68.0,
+        "ci_95_wilson": [
+          54.19,
+          79.24
+        ],
+        "ci_95_clopper_pearson": [
+          53.3,
+          80.48
+        ],
+        "ci_95_bootstrap": [
+          56.0,
+          80.0
+        ],
+        "ci_95": [
+          54.19,
+          79.24
+        ]
+      },
+      "ex_sql_strict_1e4": {
+        "n": 50,
+        "correct": 33,
+        "accuracy_pct": 66.0,
+        "ci_95_wilson": [
+          52.15,
+          77.56
+        ],
+        "ci_95_clopper_pearson": [
+          51.23,
+          78.79
+        ],
+        "ci_95_bootstrap": [
+          52.0,
+          78.0
+        ],
+        "ci_95": [
+          52.15,
+          77.56
+        ]
+      },
+      "sql_exec_rate_pct": 100.0,
+      "clarify": {
+        "total": 10,
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "dev_acc": null,
+      "ood_acc": {
+        "n": 60,
+        "correct": 44,
+        "accuracy_pct": 73.33,
+        "ci_95_wilson": [
+          60.99,
+          82.87
+        ],
+        "ci_95_clopper_pearson": [
+          60.34,
+          83.93
+        ],
+        "ci_95_bootstrap": [
+          61.67,
+          83.33
+        ],
+        "ci_95": [
+          60.99,
+          82.87
+        ],
+        "ci_95_cluster_bootstrap": [
+          56.67,
+          88.33
+        ],
+        "n_clusters": 12
+      },
+      "ood_generalization_gap": null,
+      "error_severity": {
+        "incorrect_sql_count": 16,
+        "numeric_error_count": 16,
+        "non_numeric_or_exec_error_count": 0,
+        "median_rel_error_pct": 8.4076,
+        "p90_rel_error_pct": 24.9097,
+        "max_rel_error_pct": 46.5611
+      },
+      "by_axiom": {
+        "axiom_1": {
+          "n": 50,
+          "correct": 34,
+          "accuracy_pct": 68.0,
+          "ci_95_wilson": [
+            54.19,
+            79.24
+          ],
+          "ci_95_clopper_pearson": [
+            53.3,
+            80.48
+          ],
+          "ci_95_bootstrap": [
+            54.0,
+            80.0
+          ],
+          "ci_95": [
+            54.19,
+            79.24
+          ],
+          "name": "Axiom 1: Schema Non-Identifiability",
+          "short": "Ax.1"
+        },
+        "axiom_2": {
+          "n": 30,
+          "correct": 16,
+          "accuracy_pct": 53.33,
+          "ci_95_wilson": [
+            36.14,
+            69.77
+          ],
+          "ci_95_clopper_pearson": [
+            34.33,
+            71.66
+          ],
+          "ci_95_bootstrap": [
+            36.67,
+            70.0
+          ],
+          "ci_95": [
+            36.14,
+            69.77
+          ],
+          "name": "Axiom 2: Lexical Disjointness (Unknown-Unknowns)",
+          "short": "Ax.2"
+        },
+        "axiom_3": {
+          "n": 15,
+          "correct": 13,
+          "accuracy_pct": 86.67,
+          "ci_95_wilson": [
+            62.12,
+            96.26
+          ],
+          "ci_95_clopper_pearson": [
+            59.54,
+            98.34
+          ],
+          "ci_95_bootstrap": [
+            66.67,
+            100.0
+          ],
+          "ci_95": [
+            62.12,
+            96.26
+          ],
+          "name": "Axiom 3: Temporal-Authority Non-Monotonicity",
+          "short": "Ax.3"
+        },
+        "axiom_4": {
+          "n": 10,
+          "correct": 10,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            72.25,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            69.15,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            72.25,
+            100.0
+          ],
+          "name": "Axiom 4: Organizational Undecidability",
+          "short": "Ax.4"
+        },
+        "resolved_conflict": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "name": "Resolved Executive Conflict (Precision Control)",
+          "short": "Res.Conf."
+        }
+      },
+      "by_policy_cluster": {
+        "ood_c01_ma_divestiture_q2": {
+          "n": 5,
+          "correct": 3,
+          "accuracy_pct": 60.0,
+          "ci_95_wilson": [
+            23.07,
+            88.24
+          ],
+          "ci_95_clopper_pearson": [
+            14.66,
+            94.73
+          ],
+          "ci_95_bootstrap": [
+            20.0,
+            100.0
+          ],
+          "ci_95": [
+            23.07,
+            88.24
+          ],
+          "median_rel_error_pct": 11.4314,
+          "p90_rel_error_pct": 13.2837
+        },
+        "ood_c02_treasury_fx_collar_sep": {
+          "n": 5,
+          "correct": 3,
+          "accuracy_pct": 60.0,
+          "ci_95_wilson": [
+            23.07,
+            88.24
+          ],
+          "ci_95_clopper_pearson": [
+            14.66,
+            94.73
+          ],
+          "ci_95_bootstrap": [
+            20.0,
+            100.0
+          ],
+          "ci_95": [
+            23.07,
+            88.24
+          ],
+          "median_rel_error_pct": 0.6962,
+          "p90_rel_error_pct": 0.8007
+        },
+        "ood_c03_devrel_partner_promo": {
+          "n": 5,
+          "correct": 1,
+          "accuracy_pct": 20.0,
+          "ci_95_wilson": [
+            3.62,
+            62.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.51,
+            71.64
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            60.0
+          ],
+          "ci_95": [
+            3.62,
+            62.45
+          ],
+          "median_rel_error_pct": 22.7853,
+          "p90_rel_error_pct": 42.8478
+        },
+        "ood_c04_tokyo_gateway_replay": {
+          "n": 5,
+          "correct": 3,
+          "accuracy_pct": 60.0,
+          "ci_95_wilson": [
+            23.07,
+            88.24
+          ],
+          "ci_95_clopper_pearson": [
+            14.66,
+            94.73
+          ],
+          "ci_95_bootstrap": [
+            20.0,
+            100.0
+          ],
+          "ci_95": [
+            23.07,
+            88.24
+          ],
+          "median_rel_error_pct": 7.569,
+          "p90_rel_error_pct": 11.7178
+        },
+        "ood_c05_apac_vat_rebate_q1": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c06_loadtest_tenant_purge": {
+          "n": 5,
+          "correct": 1,
+          "accuracy_pct": 20.0,
+          "ci_95_wilson": [
+            3.62,
+            62.45
+          ],
+          "ci_95_clopper_pearson": [
+            0.51,
+            71.64
+          ],
+          "ci_95_bootstrap": [
+            0.0,
+            60.0
+          ],
+          "ci_95": [
+            3.62,
+            62.45
+          ],
+          "median_rel_error_pct": 6.2051,
+          "p90_rel_error_pct": 13.255
+        },
+        "ood_c07_q2_false_recency_rev": {
+          "n": 5,
+          "correct": 4,
+          "accuracy_pct": 80.0,
+          "ci_95_wilson": [
+            37.55,
+            96.38
+          ],
+          "ci_95_clopper_pearson": [
+            28.36,
+            99.49
+          ],
+          "ci_95_bootstrap": [
+            40.0,
+            100.0
+          ],
+          "ci_95": [
+            37.55,
+            96.38
+          ],
+          "median_rel_error_pct": 5.6446,
+          "p90_rel_error_pct": 5.6446
+        },
+        "ood_c08_q1_false_recency_churn": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c09_offledger_adj_q2_recency": {
+          "n": 5,
+          "correct": 4,
+          "accuracy_pct": 80.0,
+          "ci_95_wilson": [
+            37.55,
+            96.38
+          ],
+          "ci_95_clopper_pearson": [
+            28.36,
+            99.49
+          ],
+          "ci_95_bootstrap": [
+            40.0,
+            100.0
+          ],
+          "ci_95": [
+            37.55,
+            96.38
+          ],
+          "median_rel_error_pct": 11.8055,
+          "p90_rel_error_pct": 11.8055
+        },
+        "ood_c10_resolved_codename_api": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c11_conflict_active_mrr": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        },
+        "ood_c12_conflict_api_tokens": {
+          "n": 5,
+          "correct": 5,
+          "accuracy_pct": 100.0,
+          "ci_95_wilson": [
+            56.55,
+            100.0
+          ],
+          "ci_95_clopper_pearson": [
+            47.82,
+            100.0
+          ],
+          "ci_95_bootstrap": [
+            100.0,
+            100.0
+          ],
+          "ci_95": [
+            56.55,
+            100.0
+          ],
+          "median_rel_error_pct": null,
+          "p90_rel_error_pct": null
+        }
+      },
+      "efficiency": {
+        "mean_search_calls": 4.95,
+        "mean_dwh_calls": 1.7667,
+        "mean_tool_calls": 6.7167,
+        "mean_total_tokens": null,
+        "mean_prompt_tokens": null,
+        "mean_completion_tokens": null,
+        "mean_latency_sec": 81.2272,
+        "p90_latency_sec": 230.6656
+      }
+    }
+  },
+  "pairwise_mcnemar": [
+    {
+      "system_a": "flash_pure_nl2sql",
+      "system_b": "flash_bm25_rag",
+      "n_paired": 60,
+      "n11_both_correct": 5,
+      "n10_a_only": 0,
+      "n01_b_only": 25,
+      "n00_both_wrong": 30,
+      "discordant": 25,
+      "acc_a_pct": 8.33,
+      "acc_b_pct": 50.0,
+      "delta_b_minus_a_pp": 41.67,
+      "p_value_exact": 0.0,
+      "chi2_cc": 23.04,
+      "p_value_chi2_cc": 2e-06,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 0,
+      "b_better_clusters": 5,
+      "tied_clusters": 7,
+      "p_value_cluster_sign": 0.0625,
+      "p_value_holm": 0.0,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 0.75
+    },
+    {
+      "system_a": "flash_pure_nl2sql",
+      "system_b": "flash_hybrid_rag",
+      "n_paired": 60,
+      "n11_both_correct": 5,
+      "n10_a_only": 0,
+      "n01_b_only": 26,
+      "n00_both_wrong": 29,
+      "discordant": 26,
+      "acc_a_pct": 8.33,
+      "acc_b_pct": 51.67,
+      "delta_b_minus_a_pp": 43.33,
+      "p_value_exact": 0.0,
+      "chi2_cc": 24.0385,
+      "p_value_chi2_cc": 1e-06,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 0,
+      "b_better_clusters": 6,
+      "tied_clusters": 6,
+      "p_value_cluster_sign": 0.03125,
+      "p_value_holm": 0.0,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 0.4375
+    },
+    {
+      "system_a": "flash_pure_nl2sql",
+      "system_b": "flash_static_dev_graph",
+      "n_paired": 60,
+      "n11_both_correct": 5,
+      "n10_a_only": 0,
+      "n01_b_only": 10,
+      "n00_both_wrong": 45,
+      "discordant": 10,
+      "acc_a_pct": 8.33,
+      "acc_b_pct": 25.0,
+      "delta_b_minus_a_pp": 16.67,
+      "p_value_exact": 0.001953,
+      "chi2_cc": 8.1,
+      "p_value_chi2_cc": 0.004427,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 0,
+      "b_better_clusters": 2,
+      "tied_clusters": 10,
+      "p_value_cluster_sign": 0.5,
+      "p_value_holm": 0.011718,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 1.0
+    },
+    {
+      "system_a": "flash_pure_nl2sql",
+      "system_b": "flash_react_agent",
+      "n_paired": 60,
+      "n11_both_correct": 4,
+      "n10_a_only": 1,
+      "n01_b_only": 35,
+      "n00_both_wrong": 20,
+      "discordant": 36,
+      "acc_a_pct": 8.33,
+      "acc_b_pct": 65.0,
+      "delta_b_minus_a_pp": 56.67,
+      "p_value_exact": 0.0,
+      "chi2_cc": 30.25,
+      "p_value_chi2_cc": 0.0,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 1,
+      "b_better_clusters": 8,
+      "tied_clusters": 3,
+      "p_value_cluster_sign": 0.039062,
+      "p_value_holm": 0.0,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 0.507806
+    },
+    {
+      "system_a": "flash_pure_nl2sql",
+      "system_b": "flash_adaptive_graph",
+      "n_paired": 60,
+      "n11_both_correct": 4,
+      "n10_a_only": 1,
+      "n01_b_only": 40,
+      "n00_both_wrong": 15,
+      "discordant": 41,
+      "acc_a_pct": 8.33,
+      "acc_b_pct": 73.33,
+      "delta_b_minus_a_pp": 65.0,
+      "p_value_exact": 0.0,
+      "chi2_cc": 35.2195,
+      "p_value_chi2_cc": 0.0,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 1,
+      "b_better_clusters": 11,
+      "tied_clusters": 0,
+      "p_value_cluster_sign": 0.006348,
+      "p_value_holm": 0.0,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 0.09522
+    },
+    {
+      "system_a": "flash_bm25_rag",
+      "system_b": "flash_hybrid_rag",
+      "n_paired": 60,
+      "n11_both_correct": 30,
+      "n10_a_only": 0,
+      "n01_b_only": 1,
+      "n00_both_wrong": 29,
+      "discordant": 1,
+      "acc_a_pct": 50.0,
+      "acc_b_pct": 51.67,
+      "delta_b_minus_a_pp": 1.67,
+      "p_value_exact": 1.0,
+      "chi2_cc": 0.0,
+      "p_value_chi2_cc": 1.0,
+      "significant_0_05": false,
+      "n_clusters": 12,
+      "a_better_clusters": 0,
+      "b_better_clusters": 1,
+      "tied_clusters": 11,
+      "p_value_cluster_sign": 1.0,
+      "p_value_holm": 1.0,
+      "significant_holm_0_05": false,
+      "p_value_cluster_holm": 1.0
+    },
+    {
+      "system_a": "flash_bm25_rag",
+      "system_b": "flash_static_dev_graph",
+      "n_paired": 60,
+      "n11_both_correct": 15,
+      "n10_a_only": 15,
+      "n01_b_only": 0,
+      "n00_both_wrong": 30,
+      "discordant": 15,
+      "acc_a_pct": 50.0,
+      "acc_b_pct": 25.0,
+      "delta_b_minus_a_pp": -25.0,
+      "p_value_exact": 6.1e-05,
+      "chi2_cc": 13.0667,
+      "p_value_chi2_cc": 0.000301,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 3,
+      "b_better_clusters": 0,
+      "tied_clusters": 9,
+      "p_value_cluster_sign": 0.25,
+      "p_value_holm": 0.000488,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 1.0
+    },
+    {
+      "system_a": "flash_bm25_rag",
+      "system_b": "flash_react_agent",
+      "n_paired": 60,
+      "n11_both_correct": 29,
+      "n10_a_only": 1,
+      "n01_b_only": 10,
+      "n00_both_wrong": 20,
+      "discordant": 11,
+      "acc_a_pct": 50.0,
+      "acc_b_pct": 65.0,
+      "delta_b_minus_a_pp": 15.0,
+      "p_value_exact": 0.011719,
+      "chi2_cc": 5.8182,
+      "p_value_chi2_cc": 0.015861,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 1,
+      "b_better_clusters": 3,
+      "tied_clusters": 8,
+      "p_value_cluster_sign": 0.625,
+      "p_value_holm": 0.046876,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 1.0
+    },
+    {
+      "system_a": "flash_bm25_rag",
+      "system_b": "flash_adaptive_graph",
+      "n_paired": 60,
+      "n11_both_correct": 28,
+      "n10_a_only": 2,
+      "n01_b_only": 16,
+      "n00_both_wrong": 14,
+      "discordant": 18,
+      "acc_a_pct": 50.0,
+      "acc_b_pct": 73.33,
+      "delta_b_minus_a_pp": 23.33,
+      "p_value_exact": 0.001312,
+      "chi2_cc": 9.3889,
+      "p_value_chi2_cc": 0.002183,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 2,
+      "b_better_clusters": 6,
+      "tied_clusters": 4,
+      "p_value_cluster_sign": 0.289063,
+      "p_value_holm": 0.009184,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 1.0
+    },
+    {
+      "system_a": "flash_hybrid_rag",
+      "system_b": "flash_static_dev_graph",
+      "n_paired": 60,
+      "n11_both_correct": 15,
+      "n10_a_only": 16,
+      "n01_b_only": 0,
+      "n00_both_wrong": 29,
+      "discordant": 16,
+      "acc_a_pct": 51.67,
+      "acc_b_pct": 25.0,
+      "delta_b_minus_a_pp": -26.67,
+      "p_value_exact": 3.1e-05,
+      "chi2_cc": 14.0625,
+      "p_value_chi2_cc": 0.000177,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 4,
+      "b_better_clusters": 0,
+      "tied_clusters": 8,
+      "p_value_cluster_sign": 0.125,
+      "p_value_holm": 0.000279,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 1.0
+    },
+    {
+      "system_a": "flash_hybrid_rag",
+      "system_b": "flash_react_agent",
+      "n_paired": 60,
+      "n11_both_correct": 30,
+      "n10_a_only": 1,
+      "n01_b_only": 9,
+      "n00_both_wrong": 20,
+      "discordant": 10,
+      "acc_a_pct": 51.67,
+      "acc_b_pct": 65.0,
+      "delta_b_minus_a_pp": 13.33,
+      "p_value_exact": 0.021484,
+      "chi2_cc": 4.9,
+      "p_value_chi2_cc": 0.026857,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 1,
+      "b_better_clusters": 3,
+      "tied_clusters": 8,
+      "p_value_cluster_sign": 0.625,
+      "p_value_holm": 0.064452,
+      "significant_holm_0_05": false,
+      "p_value_cluster_holm": 1.0
+    },
+    {
+      "system_a": "flash_hybrid_rag",
+      "system_b": "flash_adaptive_graph",
+      "n_paired": 60,
+      "n11_both_correct": 29,
+      "n10_a_only": 2,
+      "n01_b_only": 15,
+      "n00_both_wrong": 14,
+      "discordant": 17,
+      "acc_a_pct": 51.67,
+      "acc_b_pct": 73.33,
+      "delta_b_minus_a_pp": 21.67,
+      "p_value_exact": 0.00235,
+      "chi2_cc": 8.4706,
+      "p_value_chi2_cc": 0.003609,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 2,
+      "b_better_clusters": 6,
+      "tied_clusters": 4,
+      "p_value_cluster_sign": 0.289063,
+      "p_value_holm": 0.01175,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 1.0
+    },
+    {
+      "system_a": "flash_static_dev_graph",
+      "system_b": "flash_react_agent",
+      "n_paired": 60,
+      "n11_both_correct": 14,
+      "n10_a_only": 1,
+      "n01_b_only": 25,
+      "n00_both_wrong": 20,
+      "discordant": 26,
+      "acc_a_pct": 25.0,
+      "acc_b_pct": 65.0,
+      "delta_b_minus_a_pp": 40.0,
+      "p_value_exact": 1e-06,
+      "chi2_cc": 20.3462,
+      "p_value_chi2_cc": 6e-06,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 1,
+      "b_better_clusters": 6,
+      "tied_clusters": 5,
+      "p_value_cluster_sign": 0.125,
+      "p_value_holm": 1e-05,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 1.0
+    },
+    {
+      "system_a": "flash_static_dev_graph",
+      "system_b": "flash_adaptive_graph",
+      "n_paired": 60,
+      "n11_both_correct": 13,
+      "n10_a_only": 2,
+      "n01_b_only": 31,
+      "n00_both_wrong": 14,
+      "discordant": 33,
+      "acc_a_pct": 25.0,
+      "acc_b_pct": 73.33,
+      "delta_b_minus_a_pp": 48.33,
+      "p_value_exact": 0.0,
+      "chi2_cc": 23.7576,
+      "p_value_chi2_cc": 1e-06,
+      "significant_0_05": true,
+      "n_clusters": 12,
+      "a_better_clusters": 2,
+      "b_better_clusters": 9,
+      "tied_clusters": 1,
+      "p_value_cluster_sign": 0.06543,
+      "p_value_holm": 0.0,
+      "significant_holm_0_05": true,
+      "p_value_cluster_holm": 0.75
+    },
+    {
+      "system_a": "flash_react_agent",
+      "system_b": "flash_adaptive_graph",
+      "n_paired": 60,
+      "n11_both_correct": 35,
+      "n10_a_only": 4,
+      "n01_b_only": 9,
+      "n00_both_wrong": 12,
+      "discordant": 13,
+      "acc_a_pct": 65.0,
+      "acc_b_pct": 73.33,
+      "delta_b_minus_a_pp": 8.33,
+      "p_value_exact": 0.266846,
+      "chi2_cc": 1.2308,
+      "p_value_chi2_cc": 0.267257,
+      "significant_0_05": false,
+      "n_clusters": 12,
+      "a_better_clusters": 3,
+      "b_better_clusters": 3,
+      "tied_clusters": 6,
+      "p_value_cluster_sign": 1.0,
+      "p_value_holm": 0.533692,
+      "significant_holm_0_05": false,
+      "p_value_cluster_holm": 1.0
+    }
+  ]
+}

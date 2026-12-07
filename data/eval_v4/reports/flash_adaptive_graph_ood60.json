@@ -1,0 +1,1992 @@
+{
+  "split": "test_ood_public",
+  "total_tasks": 60,
+  "missing_predictions": 0,
+  "duplicate_prediction_ids": [],
+  "overall_accuracy": 0.7333,
+  "overall_accuracy_pct": 73.33,
+  "ex_sql": 0.68,
+  "ex_sql_pct": 68.0,
+  "sql_exec_rate": 1.0,
+  "clarify_precision": 1.0,
+  "clarify_recall": 1.0,
+  "clarify_f1": 1.0,
+  "doc_recall": 0.9264,
+  "by_policy_cluster": {
+    "ood_c01_ma_divestiture_q2": {
+      "correct": 3,
+      "total": 5,
+      "accuracy_pct": 60.0
+    },
+    "ood_c02_treasury_fx_collar_sep": {
+      "correct": 3,
+      "total": 5,
+      "accuracy_pct": 60.0
+    },
+    "ood_c03_devrel_partner_promo": {
+      "correct": 1,
+      "total": 5,
+      "accuracy_pct": 20.0
+    },
+    "ood_c04_tokyo_gateway_replay": {
+      "correct": 3,
+      "total": 5,
+      "accuracy_pct": 60.0
+    },
+    "ood_c05_apac_vat_rebate_q1": {
+      "correct": 5,
+      "total": 5,
+      "accuracy_pct": 100.0
+    },
+    "ood_c06_loadtest_tenant_purge": {
+      "correct": 1,
+      "total": 5,
+      "accuracy_pct": 20.0
+    },
+    "ood_c07_q2_false_recency_rev": {
+      "correct": 4,
+      "total": 5,
+      "accuracy_pct": 80.0
+    },
+    "ood_c08_q1_false_recency_churn": {
+      "correct": 5,
+      "total": 5,
+      "accuracy_pct": 100.0
+    },
+    "ood_c09_offledger_adj_q2_recency": {
+      "correct": 4,
+      "total": 5,
+      "accuracy_pct": 80.0
+    },
+    "ood_c10_resolved_codename_api": {
+      "correct": 5,
+      "total": 5,
+      "accuracy_pct": 100.0
+    },
+    "ood_c11_conflict_active_mrr": {
+      "correct": 5,
+      "total": 5,
+      "accuracy_pct": 100.0
+    },
+    "ood_c12_conflict_api_tokens": {
+      "correct": 5,
+      "total": 5,
+      "accuracy_pct": 100.0
+    }
+  },
+  "failure_reasons": {
+    "value_mismatch": 16
+  },
+  "efficiency": {
+    "mean_search_calls": 4.95,
+    "mean_dwh_calls": 1.7667,
+    "mean_tool_calls": 6.7167,
+    "mean_total_tokens": null,
+    "mean_prompt_tokens": null,
+    "mean_completion_tokens": null,
+    "mean_latency_sec": 81.2272,
+    "p90_latency_sec": 230.6656
+  },
+  "metrics": {
+    "n_tasks": 60,
+    "n_clusters": 12,
+    "n_resamples": 10000,
+    "seed": 42,
+    "tolerances": {
+      "standard_rel_tol": 0.005,
+      "strict_rel_tol": 0.0001,
+      "abs_tol": 0.01
+    },
+    "overall_acc": {
+      "n": 60,
+      "correct": 44,
+      "accuracy_pct": 73.33,
+      "ci_95_wilson": [
+        60.99,
+        82.87
+      ],
+      "ci_95_clopper_pearson": [
+        60.34,
+        83.93
+      ],
+      "ci_95_bootstrap": [
+        61.67,
+        83.33
+      ],
+      "ci_95": [
+        60.99,
+        82.87
+      ],
+      "ci_95_cluster_bootstrap": [
+        56.67,
+        88.33
+      ],
+      "n_clusters": 12
+    },
+    "ex_sql": {
+      "n": 50,
+      "correct": 34,
+      "accuracy_pct": 68.0,
+      "ci_95_wilson": [
+        54.19,
+        79.24
+      ],
+      "ci_95_clopper_pearson": [
+        53.3,
+        80.48
+      ],
+      "ci_95_bootstrap": [
+        56.0,
+        80.0
+      ],
+      "ci_95": [
+        54.19,
+        79.24
+      ]
+    },
+    "ex_sql_strict_1e4": {
+      "n": 50,
+      "correct": 33,
+      "accuracy_pct": 66.0,
+      "ci_95_wilson": [
+        52.15,
+        77.56
+      ],
+      "ci_95_clopper_pearson": [
+        51.23,
+        78.79
+      ],
+      "ci_95_bootstrap": [
+        52.0,
+        78.0
+      ],
+      "ci_95": [
+        52.15,
+        77.56
+      ]
+    },
+    "sql_exec_rate_pct": 100.0,
+    "clarify": {
+      "total": 10,
+      "tp": 10,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "dev_acc": null,
+    "ood_acc": {
+      "n": 60,
+      "correct": 44,
+      "accuracy_pct": 73.33,
+      "ci_95_wilson": [
+        60.99,
+        82.87
+      ],
+      "ci_95_clopper_pearson": [
+        60.34,
+        83.93
+      ],
+      "ci_95_bootstrap": [
+        61.67,
+        83.33
+      ],
+      "ci_95": [
+        60.99,
+        82.87
+      ],
+      "ci_95_cluster_bootstrap": [
+        56.67,
+        88.33
+      ],
+      "n_clusters": 12
+    },
+    "ood_generalization_gap": null,
+    "error_severity": {
+      "incorrect_sql_count": 16,
+      "numeric_error_count": 16,
+      "non_numeric_or_exec_error_count": 0,
+      "median_rel_error_pct": 8.4076,
+      "p90_rel_error_pct": 24.9097,
+      "max_rel_error_pct": 46.5611
+    },
+    "by_axiom": {
+      "axiom_1": {
+        "n": 50,
+        "correct": 34,
+        "accuracy_pct": 68.0,
+        "ci_95_wilson": [
+          54.19,
+          79.24
+        ],
+        "ci_95_clopper_pearson": [
+          53.3,
+          80.48
+        ],
+        "ci_95_bootstrap": [
+          54.0,
+          80.0
+        ],
+        "ci_95": [
+          54.19,
+          79.24
+        ],
+        "name": "Axiom 1: Schema Non-Identifiability",
+        "short": "Ax.1"
+      },
+      "axiom_2": {
+        "n": 30,
+        "correct": 16,
+        "accuracy_pct": 53.33,
+        "ci_95_wilson": [
+          36.14,
+          69.77
+        ],
+        "ci_95_clopper_pearson": [
+          34.33,
+          71.66
+        ],
+        "ci_95_bootstrap": [
+          36.67,
+          70.0
+        ],
+        "ci_95": [
+          36.14,
+          69.77
+        ],
+        "name": "Axiom 2: Lexical Disjointness (Unknown-Unknowns)",
+        "short": "Ax.2"
+      },
+      "axiom_3": {
+        "n": 15,
+        "correct": 13,
+        "accuracy_pct": 86.67,
+        "ci_95_wilson": [
+          62.12,
+          96.26
+        ],
+        "ci_95_clopper_pearson": [
+          59.54,
+          98.34
+        ],
+        "ci_95_bootstrap": [
+          66.67,
+          100.0
+        ],
+        "ci_95": [
+          62.12,
+          96.26
+        ],
+        "name": "Axiom 3: Temporal-Authority Non-Monotonicity",
+        "short": "Ax.3"
+      },
+      "axiom_4": {
+        "n": 10,
+        "correct": 10,
+        "accuracy_pct": 100.0,
+        "ci_95_wilson": [
+          72.25,
+          100.0
+        ],
+        "ci_95_clopper_pearson": [
+          69.15,
+          100.0
+        ],
+        "ci_95_bootstrap": [
+          100.0,
+          100.0
+        ],
+        "ci_95": [
+          72.25,
+          100.0
+        ],
+        "name": "Axiom 4: Organizational Undecidability",
+        "short": "Ax.4"
+      },
+      "resolved_conflict": {
+        "n": 5,
+        "correct": 5,
+        "accuracy_pct": 100.0,
+        "ci_95_wilson": [
+          56.55,
+          100.0
+        ],
+        "ci_95_clopper_pearson": [
+          47.82,
+          100.0
+        ],
+        "ci_95_bootstrap": [
+          100.0,
+          100.0
+        ],
+        "ci_95": [
+          56.55,
+          100.0
+        ],
+        "name": "Resolved Executive Conflict (Precision Control)",
+        "short": "Res.Conf."
+      }
+    },
+    "by_policy_cluster": {
+      "ood_c01_ma_divestiture_q2": {
+        "n": 5,
+        "correct": 3,
+        "accuracy_pct": 60.0,
+        "ci_95_wilson": [
+          23.07,
+          88.24
+        ],
+        "ci_95_clopper_pearson": [
+          14.66,
+          94.73
+        ],
+        "ci_95_bootstrap": [
+          20.0,
+          100.0
+        ],
+        "ci_95": [
+          23.07,
+          88.24
+        ],
+        "median_rel_error_pct": 11.4314,
+        "p90_rel_error_pct": 13.2837
+      },
+      "ood_c02_treasury_fx_collar_sep": {
+        "n": 5,
+        "correct": 3,
+        "accuracy_pct": 60.0,
+        "ci_95_wilson": [
+          23.07,
+          88.24
+        ],
+        "ci_95_clopper_pearson": [
+          14.66,
+          94.73
+        ],
+        "ci_95_bootstrap": [
+          20.0,
+          100.0
+        ],
+        "ci_95": [
+          23.07,
+          88.24
+        ],
+        "median_rel_error_pct": 0.6962,
+        "p90_rel_error_pct": 0.8007
+      },
+      "ood_c03_devrel_partner_promo": {
+        "n": 5,
+        "correct": 1,
+        "accuracy_pct": 20.0,
+        "ci_95_wilson": [
+          3.62,
+          62.45
+        ],
+        "ci_95_clopper_pearson": [
+          0.51,
+          71.64
+        ],
+        "ci_95_bootstrap": [
+          0.0,
+          60.0
+        ],
+        "ci_95": [
+          3.62,
+          62.45
+        ],
+        "median_rel_error_pct": 22.7853,
+        "p90_rel_error_pct": 42.8478
+      },
+      "ood_c04_tokyo_gateway_replay": {
+        "n": 5,
+        "correct": 3,
+        "accuracy_pct": 60.0,
+        "ci_95_wilson": [
+          23.07,
+          88.24
+        ],
+        "ci_95_clopper_pearson": [
+          14.66,
+          94.73
+        ],
+        "ci_95_bootstrap": [
+          20.0,
+          100.0
+        ],
+        "ci_95": [
+          23.07,
+          88.24
+        ],
+        "median_rel_error_pct": 7.569,
+        "p90_rel_error_pct": 11.7178
+      },
+      "ood_c05_apac_vat_rebate_q1": {
+        "n": 5,
+        "correct": 5,
+        "accuracy_pct": 100.0,
+        "ci_95_wilson": [
+          56.55,
+          100.0
+        ],
+        "ci_95_clopper_pearson": [
+          47.82,
+          100.0
+        ],
+        "ci_95_bootstrap": [
+          100.0,
+          100.0
+        ],
+        "ci_95": [
+          56.55,
+          100.0
+        ],
+        "median_rel_error_pct": null,
+        "p90_rel_error_pct": null
+      },
+      "ood_c06_loadtest_tenant_purge": {
+        "n": 5,
+        "correct": 1,
+        "accuracy_pct": 20.0,
+        "ci_95_wilson": [
+          3.62,
+          62.45
+        ],
+        "ci_95_clopper_pearson": [
+          0.51,
+          71.64
+        ],
+        "ci_95_bootstrap": [
+          0.0,
+          60.0
+        ],
+        "ci_95": [
+          3.62,
+          62.45
+        ],
+        "median_rel_error_pct": 6.2051,
+        "p90_rel_error_pct": 13.255
+      },
+      "ood_c07_q2_false_recency_rev": {
+        "n": 5,
+        "correct": 4,
+        "accuracy_pct": 80.0,
+        "ci_95_wilson": [
+          37.55,
+          96.38
+        ],
+        "ci_95_clopper_pearson": [
+          28.36,
+          99.49
+        ],
+        "ci_95_bootstrap": [
+          40.0,
+          100.0
+        ],
+        "ci_95": [
+          37.55,
+          96.38
+        ],
+        "median_rel_error_pct": 5.6446,
+        "p90_rel_error_pct": 5.6446
+      },
+      "ood_c08_q1_false_recency_churn": {
+        "n": 5,
+        "correct": 5,
+        "accuracy_pct": 100.0,
+        "ci_95_wilson": [
+          56.55,
+          100.0
+        ],
+        "ci_95_clopper_pearson": [
+          47.82,
+          100.0
+        ],
+        "ci_95_bootstrap": [
+          100.0,
+          100.0
+        ],
+        "ci_95": [
+          56.55,
+          100.0
+        ],
+        "median_rel_error_pct": null,
+        "p90_rel_error_pct": null
+      },
+      "ood_c09_offledger_adj_q2_recency": {
+        "n": 5,
+        "correct": 4,
+        "accuracy_pct": 80.0,
+        "ci_95_wilson": [
+          37.55,
+          96.38
+        ],
+        "ci_95_clopper_pearson": [
+          28.36,
+          99.49
+        ],
+        "ci_95_bootstrap": [
+          40.0,
+          100.0
+        ],
+        "ci_95": [
+          37.55,
+          96.38
+        ],
+        "median_rel_error_pct": 11.8055,
+        "p90_rel_error_pct": 11.8055
+      },
+      "ood_c10_resolved_codename_api": {
+        "n": 5,
+        "correct": 5,
+        "accuracy_pct": 100.0,
+        "ci_95_wilson": [
+          56.55,
+          100.0
+        ],
+        "ci_95_clopper_pearson": [
+          47.82,
+          100.0
+        ],
+        "ci_95_bootstrap": [
+          100.0,
+          100.0
+        ],
+        "ci_95": [
+          56.55,
+          100.0
+        ],
+        "median_rel_error_pct": null,
+        "p90_rel_error_pct": null
+      },
+      "ood_c11_conflict_active_mrr": {
+        "n": 5,
+        "correct": 5,
+        "accuracy_pct": 100.0,
+        "ci_95_wilson": [
+          56.55,
+          100.0
+        ],
+        "ci_95_clopper_pearson": [
+          47.82,
+          100.0
+        ],
+        "ci_95_bootstrap": [
+          100.0,
+          100.0
+        ],
+        "ci_95": [
+          56.55,
+          100.0
+        ],
+        "median_rel_error_pct": null,
+        "p90_rel_error_pct": null
+      },
+      "ood_c12_conflict_api_tokens": {
+        "n": 5,
+        "correct": 5,
+        "accuracy_pct": 100.0,
+        "ci_95_wilson": [
+          56.55,
+          100.0
+        ],
+        "ci_95_clopper_pearson": [
+          47.82,
+          100.0
+        ],
+        "ci_95_bootstrap": [
+          100.0,
+          100.0
+        ],
+        "ci_95": [
+          56.55,
+          100.0
+        ],
+        "median_rel_error_pct": null,
+        "p90_rel_error_pct": null
+      }
+    },
+    "efficiency": {
+      "mean_search_calls": 4.95,
+      "mean_dwh_calls": 1.7667,
+      "mean_tool_calls": 6.7167,
+      "mean_total_tokens": null,
+      "mean_prompt_tokens": null,
+      "mean_completion_tokens": null,
+      "mean_latency_sec": 81.2272,
+      "p90_latency_sec": 230.6656
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "ood_0001",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c07_q2_false_recency_rev",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 70583.58,
+      "predicted_value": 70583.57999999999,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 39.1423
+    },
+    {
+      "task_id": "ood_0002",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c06_loadtest_tenant_purge",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 1055.5,
+      "predicted_value": 1099.4,
+      "relative_error_pct": 4.1592,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 217.3085
+    },
+    {
+      "task_id": "ood_0003",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c08_q1_false_recency_churn",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 155833.88,
+      "predicted_value": 155833.88,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 39.2298
+    },
+    {
+      "task_id": "ood_0004",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c11_conflict_active_mrr",
+      "axioms": [
+        "axiom_4"
+      ],
+      "task_type": "clarify",
+      "action": "clarify",
+      "correct": true,
+      "reason": "ok_clarified",
+      "gold_value": null,
+      "predicted_value": null,
+      "relative_error_pct": null,
+      "tool_calls": 6,
+      "search_calls": 6,
+      "dwh_calls": 0,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 36.5708
+    },
+    {
+      "task_id": "ood_0005",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c06_loadtest_tenant_purge",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 786.0,
+      "predicted_value": 663.1,
+      "relative_error_pct": 15.6361,
+      "tool_calls": 7,
+      "search_calls": 6,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 261.0011
+    },
+    {
+      "task_id": "ood_0006",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c09_offledger_adj_q2_recency",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 199290.05,
+      "predicted_value": 199290.05000000002,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 31.6032
+    },
+    {
+      "task_id": "ood_0007",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c09_offledger_adj_q2_recency",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 102144.86,
+      "predicted_value": 114203.6,
+      "relative_error_pct": 11.8055,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 64.6566
+    },
+    {
+      "task_id": "ood_0008",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c02_treasury_fx_collar_sep",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 6864.38,
+      "predicted_value": 6807.626074074073,
+      "relative_error_pct": 0.8268,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 45.8198
+    },
+    {
+      "task_id": "ood_0009",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c07_q2_false_recency_rev",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 46190.2,
+      "predicted_value": 46190.2,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 42.2537
+    },
+    {
+      "task_id": "ood_0010",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c01_ma_divestiture_q2",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 3990770.77,
+      "predicted_value": 3990770.77,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 6,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 63.6611
+    },
+    {
+      "task_id": "ood_0011",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c08_q1_false_recency_churn",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 118006.46,
+      "predicted_value": 118006.46,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 45.9273
+    },
+    {
+      "task_id": "ood_0012",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c07_q2_false_recency_rev",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 229450.98,
+      "predicted_value": 229450.98,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 50.0842
+    },
+    {
+      "task_id": "ood_0013",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c03_devrel_partner_promo",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 121363604.0,
+      "predicted_value": 112949382.0,
+      "relative_error_pct": 6.9331,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 40.3723
+    },
+    {
+      "task_id": "ood_0014",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c01_ma_divestiture_q2",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 5235095.09,
+      "predicted_value": 5712331.56,
+      "relative_error_pct": 9.1161,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 51.6356
+    },
+    {
+      "task_id": "ood_0015",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c04_tokyo_gateway_replay",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 8034.48,
+      "predicted_value": 8034.480814814815,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 64.9262
+    },
+    {
+      "task_id": "ood_0016",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c05_apac_vat_rebate_q1",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 30638.27,
+      "predicted_value": 30638.267522935774,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 6,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 243.8946
+    },
+    {
+      "task_id": "ood_0017",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c05_apac_vat_rebate_q1",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 7055.57,
+      "predicted_value": 7055.56733944954,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 229.9238
+    },
+    {
+      "task_id": "ood_0018",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c04_tokyo_gateway_replay",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 24891.92,
+      "predicted_value": 24784.201903703703,
+      "relative_error_pct": 0.4327,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 259.8676
+    },
+    {
+      "task_id": "ood_0019",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c12_conflict_api_tokens",
+      "axioms": [
+        "axiom_4"
+      ],
+      "task_type": "clarify",
+      "action": "clarify",
+      "correct": true,
+      "reason": "ok_clarified",
+      "gold_value": null,
+      "predicted_value": null,
+      "relative_error_pct": null,
+      "tool_calls": 5,
+      "search_calls": 5,
+      "dwh_calls": 0,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 27.5102
+    },
+    {
+      "task_id": "ood_0020",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c01_ma_divestiture_q2",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 270375.2,
+      "predicted_value": 233207.39,
+      "relative_error_pct": 13.7468,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 66.804
+    },
+    {
+      "task_id": "ood_0021",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c08_q1_false_recency_churn",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 206957.28,
+      "predicted_value": 206957.28,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 46.4479
+    },
+    {
+      "task_id": "ood_0022",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c06_loadtest_tenant_purge",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 678.0,
+      "predicted_value": 730.2,
+      "relative_error_pct": 7.6991,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 66.4687
+    },
+    {
+      "task_id": "ood_0023",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c01_ma_divestiture_q2",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 8959055.46,
+      "predicted_value": 8959055.459999999,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 6,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 59.0543
+    },
+    {
+      "task_id": "ood_0024",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c11_conflict_active_mrr",
+      "axioms": [
+        "axiom_4"
+      ],
+      "task_type": "clarify",
+      "action": "clarify",
+      "correct": true,
+      "reason": "ok_clarified",
+      "gold_value": null,
+      "predicted_value": null,
+      "relative_error_pct": null,
+      "tool_calls": 5,
+      "search_calls": 4,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 31.4545
+    },
+    {
+      "task_id": "ood_0025",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c04_tokyo_gateway_replay",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 6169.99,
+      "predicted_value": 6022.9587111111105,
+      "relative_error_pct": 2.383,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 57.4457
+    },
+    {
+      "task_id": "ood_0026",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c07_q2_false_recency_rev",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 13379.26,
+      "predicted_value": 13379.26,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 39.6849
+    },
+    {
+      "task_id": "ood_0027",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c08_q1_false_recency_churn",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 208466.14,
+      "predicted_value": 208466.14,
+      "relative_error_pct": 0.0,
+      "tool_calls": 6,
+      "search_calls": 4,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 34.9512
+    },
+    {
+      "task_id": "ood_0028",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c08_q1_false_recency_churn",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 208546.84,
+      "predicted_value": 208546.84,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 52.2277
+    },
+    {
+      "task_id": "ood_0029",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c10_resolved_codename_api",
+      "axioms": [
+        "axiom_1",
+        "resolved_conflict"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 268174921.0,
+      "predicted_value": 268174921.0,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 48.6879
+    },
+    {
+      "task_id": "ood_0031",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c10_resolved_codename_api",
+      "axioms": [
+        "axiom_1",
+        "resolved_conflict"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 182646596.0,
+      "predicted_value": 182646596.0,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 6,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 64.789
+    },
+    {
+      "task_id": "ood_0032",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c05_apac_vat_rebate_q1",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 12351.31,
+      "predicted_value": 12351.312844036689,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 232.692
+    },
+    {
+      "task_id": "ood_0033",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c01_ma_divestiture_q2",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 7714731.14,
+      "predicted_value": 7714731.139999999,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 52.2168
+    },
+    {
+      "task_id": "ood_0035",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c02_treasury_fx_collar_sep",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 8158.41,
+      "predicted_value": 8158.414277777774,
+      "relative_error_pct": 0.0001,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 59.0469
+    },
+    {
+      "task_id": "ood_0036",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c05_apac_vat_rebate_q1",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 22673.34,
+      "predicted_value": 22673.335229357803,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 6,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 218.9275
+    },
+    {
+      "task_id": "ood_0037",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c04_tokyo_gateway_replay",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 14920.01,
+      "predicted_value": 16823.060599999993,
+      "relative_error_pct": 12.755,
+      "tool_calls": 7,
+      "search_calls": 6,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 273.0719
+    },
+    {
+      "task_id": "ood_0038",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c02_treasury_fx_collar_sep",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 11982.71,
+      "predicted_value": 11914.938592592585,
+      "relative_error_pct": 0.5656,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 59.9886
+    },
+    {
+      "task_id": "ood_0039",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c06_loadtest_tenant_purge",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 1623.8,
+      "predicted_value": 1700.3,
+      "relative_error_pct": 4.7112,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 49.6516
+    },
+    {
+      "task_id": "ood_0040",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c04_tokyo_gateway_replay",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 5379.11,
+      "predicted_value": 5379.1143111111105,
+      "relative_error_pct": 0.0001,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 280.87
+    },
+    {
+      "task_id": "ood_0041",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c12_conflict_api_tokens",
+      "axioms": [
+        "axiom_4"
+      ],
+      "task_type": "clarify",
+      "action": "clarify",
+      "correct": true,
+      "reason": "ok_clarified",
+      "gold_value": null,
+      "predicted_value": null,
+      "relative_error_pct": null,
+      "tool_calls": 4,
+      "search_calls": 4,
+      "dwh_calls": 0,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 19.56
+    },
+    {
+      "task_id": "ood_0042",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c10_resolved_codename_api",
+      "axioms": [
+        "axiom_1",
+        "resolved_conflict"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 173584940.0,
+      "predicted_value": 173584940.0,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 34.4402
+    },
+    {
+      "task_id": "ood_0043",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c10_resolved_codename_api",
+      "axioms": [
+        "axiom_1",
+        "resolved_conflict"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 291057418.0,
+      "predicted_value": 291057418.0,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 6,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 49.8059
+    },
+    {
+      "task_id": "ood_0044",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c03_devrel_partner_promo",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 122157391.0,
+      "predicted_value": 163914768.0,
+      "relative_error_pct": 34.1833,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 47.5395
+    },
+    {
+      "task_id": "ood_0045",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c05_apac_vat_rebate_q1",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 67163.85,
+      "predicted_value": 67163.84605504588,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 6,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 230.4404
+    },
+    {
+      "task_id": "ood_0049",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c03_devrel_partner_promo",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 327665161.0,
+      "predicted_value": 290352815.0,
+      "relative_error_pct": 11.3873,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 76.214
+    },
+    {
+      "task_id": "ood_0050",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c06_loadtest_tenant_purge",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 1189.8,
+      "predicted_value": 1189.8000000000002,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 59.1222
+    },
+    {
+      "task_id": "ood_0052",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c02_treasury_fx_collar_sep",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 2227.7,
+      "predicted_value": 2227.701785185185,
+      "relative_error_pct": 0.0001,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 64.7822
+    },
+    {
+      "task_id": "ood_0054",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c11_conflict_active_mrr",
+      "axioms": [
+        "axiom_4"
+      ],
+      "task_type": "clarify",
+      "action": "clarify",
+      "correct": true,
+      "reason": "ok_clarified",
+      "gold_value": null,
+      "predicted_value": null,
+      "relative_error_pct": null,
+      "tool_calls": 4,
+      "search_calls": 4,
+      "dwh_calls": 0,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 32.3799
+    },
+    {
+      "task_id": "ood_0055",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c07_q2_false_recency_rev",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 388545.88,
+      "predicted_value": 366614.18000000005,
+      "relative_error_pct": 5.6446,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 58.8793
+    },
+    {
+      "task_id": "ood_0059",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c09_offledger_adj_q2_recency",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 117345.87,
+      "predicted_value": 117345.87,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 40.0432
+    },
+    {
+      "task_id": "ood_0061",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c09_offledger_adj_q2_recency",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 150240.99,
+      "predicted_value": 150240.99,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 35.1009
+    },
+    {
+      "task_id": "ood_0062",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c09_offledger_adj_q2_recency",
+      "axioms": [
+        "axiom_1",
+        "axiom_3"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 512403.99,
+      "predicted_value": 512403.99,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 51.2031
+    },
+    {
+      "task_id": "ood_0063",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c11_conflict_active_mrr",
+      "axioms": [
+        "axiom_4"
+      ],
+      "task_type": "clarify",
+      "action": "clarify",
+      "correct": true,
+      "reason": "ok_clarified",
+      "gold_value": null,
+      "predicted_value": null,
+      "relative_error_pct": null,
+      "tool_calls": 6,
+      "search_calls": 5,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 30.6337
+    },
+    {
+      "task_id": "ood_0065",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c10_resolved_codename_api",
+      "axioms": [
+        "axiom_1",
+        "resolved_conflict"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 152915927.0,
+      "predicted_value": 152915927.0,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 6,
+      "dwh_calls": 1,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 55.3471
+    },
+    {
+      "task_id": "ood_0069",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c03_devrel_partner_promo",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 42114626.0,
+      "predicted_value": 42114626.0,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 65.8075
+    },
+    {
+      "task_id": "ood_0070",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c12_conflict_api_tokens",
+      "axioms": [
+        "axiom_4"
+      ],
+      "task_type": "clarify",
+      "action": "clarify",
+      "correct": true,
+      "reason": "ok_clarified",
+      "gold_value": null,
+      "predicted_value": null,
+      "relative_error_pct": null,
+      "tool_calls": 6,
+      "search_calls": 6,
+      "dwh_calls": 0,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 34.3695
+    },
+    {
+      "task_id": "ood_0073",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c02_treasury_fx_collar_sep",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": true,
+      "reason": "ok",
+      "gold_value": 4154.81,
+      "predicted_value": 4154.8098222222225,
+      "relative_error_pct": 0.0,
+      "tool_calls": 7,
+      "search_calls": 4,
+      "dwh_calls": 3,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 67.3197
+    },
+    {
+      "task_id": "ood_0074",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c12_conflict_api_tokens",
+      "axioms": [
+        "axiom_4"
+      ],
+      "task_type": "clarify",
+      "action": "clarify",
+      "correct": true,
+      "reason": "ok_clarified",
+      "gold_value": null,
+      "predicted_value": null,
+      "relative_error_pct": null,
+      "tool_calls": 5,
+      "search_calls": 5,
+      "dwh_calls": 0,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 33.4825
+    },
+    {
+      "task_id": "ood_0075",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c11_conflict_active_mrr",
+      "axioms": [
+        "axiom_4"
+      ],
+      "task_type": "clarify",
+      "action": "clarify",
+      "correct": true,
+      "reason": "ok_clarified",
+      "gold_value": null,
+      "predicted_value": null,
+      "relative_error_pct": null,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 40.657
+    },
+    {
+      "task_id": "ood_0078",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c03_devrel_partner_promo",
+      "axioms": [
+        "axiom_1",
+        "axiom_2"
+      ],
+      "task_type": "sql",
+      "action": "sql",
+      "correct": false,
+      "reason": "value_mismatch",
+      "gold_value": 71611563.0,
+      "predicted_value": 104954718.0,
+      "relative_error_pct": 46.5611,
+      "tool_calls": 7,
+      "search_calls": 5,
+      "dwh_calls": 2,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 68.4304
+    },
+    {
+      "task_id": "ood_0095",
+      "split": "test_ood_public",
+      "policy_cluster_id": "ood_c12_conflict_api_tokens",
+      "axioms": [
+        "axiom_4"
+      ],
+      "task_type": "clarify",
+      "action": "clarify",
+      "correct": true,
+      "reason": "ok_clarified",
+      "gold_value": null,
+      "predicted_value": null,
+      "relative_error_pct": null,
+      "tool_calls": 6,
+      "search_calls": 6,
+      "dwh_calls": 0,
+      "total_tokens": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_sec": 28.2021
+    }
+  ]
+}
