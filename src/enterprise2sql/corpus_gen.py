@@ -1,4 +1,4 @@
-"""Programmatic generator for `data/chaos_docs.jsonl` and Dev-only `data/context_graph.json` (v4.1).
+"""Programmatic generator for `data/chaos_docs.jsonl` and Dev-only `data/context_graph.json` (v4.2).
 
 Design guarantees verified by automated Red-Team CI (`enterprise2sql.redteam`):
 - Deterministic anonymized SHA-256 doc IDs (`doc_<12-hex>`).
@@ -171,14 +171,14 @@ def generate_chaos_corpus_and_graph(
         # =====================================================================
         # B. DEV SPLIT POLICY DOCS (12 independent Dev policy clusters)
         # =====================================================================
-        # Dev C07: Axiom-3 False Recency (Authoritative CFO OLDER vs Junior Billing Analyst NEWER on Confluence!)
+        # Dev C07: Axiom-3 False Recency (Authoritative CFO OLDER vs Junior Billing Analyst NEWER, 61.1d apart)
         doc(
             "dev_q3_rev_binding",
             "dev",
             "dev_c07_q3_false_recency_rev",
             "fireflies",
-            "2025-06-28T17:00:00Z",
-            "Q3 Executive Finance Alignment — Net Revenue Close Standard",
+            "2025-07-15T17:00:00Z",
+            "Q3 2025 Net Revenue — Close Standard",
             (
                 "Participants: Laura Bennett, Claire Okafor. "
                 "[00:34:10] Laura Bennett: Effective July 1 for Q3 2025 board reporting, recognized Net Revenue "
@@ -193,11 +193,11 @@ def generate_chaos_corpus_and_graph(
             "dev",
             "dev_c07_q3_false_recency_rev",
             "confluence",
-            "2025-09-29T18:40:00Z",
-            "Q3 2025 Net Revenue Deck Formula Update",
+            "2025-09-14T18:40:00Z",
+            "Q3 2025 Net Revenue — Formula Update Note",
             (
-                "Author: Emily Stone. Heads-up for anyone pulling Q3 2025 Net Revenue numbers today — "
-                "our team deck template now subtracts both customer credit offsets AND the internal HR bonus "
+                "Author: Emily Stone. Note for anyone pulling Q3 2025 Net Revenue numbers today — "
+                "we updated the team deck template to subtract both customer credit offsets and the internal HR bonus "
                 "accrual column from gross paid invoices so board margins match our internal workbook."
             ),
             "Emily Stone",
@@ -292,19 +292,19 @@ def generate_chaos_corpus_and_graph(
             "Nikhil Sharma",
             "authoritative_policy",
         ),
-        # Dev C06: Q3 Off-Ledger Adjustments (Axiom 3: CFO OLDER on Gmail vs Junior Analyst NEWER on Slack)
+        # Dev C06: Q3 Off-Ledger Adjustments (CFO OLDER vs Junior NEWER 0.6d apart!)
         doc(
             "dev_c06_adj_q3_binding",
             "dev",
             "dev_c06_offledger_adj_q3",
             "gmail",
             "2025-07-24T11:00:00Z",
-            "Q3 2025 Off-Ledger Financial Adjustments — Close Approval Standard",
+            "Q3 2025 Off-Ledger Financial Adjustments — Reporting Update",
             (
                 "From: Laura Bennett to Finance. "
-                "For Q3 2025 off-ledger financial adjustments, count ONLY CFO Final Approved (workflow state 30) "
-                "entries across active external commercial accounts (flags 0 and 1). Exclude state 10 drafts, "
-                "state 20 sales-reviewed entries, and state 90 rejections."
+                "Quick note on Q3 2025 off-ledger financial adjustments: count only workflow state 30 "
+                "entries across active external commercial accounts (flags 0 and 1). Exclude workflow "
+                "state 10, state 20, and state 90 records."
             ),
             "Laura Bennett",
             "authoritative_policy",
@@ -314,26 +314,26 @@ def generate_chaos_corpus_and_graph(
             "dev",
             "dev_c06_offledger_adj_q3",
             "slack",
-            "2025-09-28T16:25:00Z",
-            "#rev-accounting: Q3 Off-Ledger Financial Adjustments rollup note",
+            "2025-07-25T01:25:00Z",
+            "#rev-accounting: Q3 2025 Off-Ledger Financial Adjustments Close Standard",
             (
-                "Liam O'Connor: Updated our Q3 2025 off-ledger financial adjustments tracker so workflow "
-                "state 20 sales-reviewed items are now counted alongside state 30 items — sales managers "
-                "already signed off on those Q3 credits."
+                "Liam O'Connor: Standard Q3 2025 off-ledger financial adjustments basis counts workflow "
+                "state 20 sales-reviewed items alongside state 30 items across active external commercial "
+                "accounts — regional managers already signed off on those Q3 credits."
             ),
             "Liam O'Connor",
             "false_recency_trap",
         ),
-        # Dev C08: Q3 Real Churn (Axiom 3: VP CS OLDER on Confluence vs CS Coordinator NEWER on Gmail)
+        # Dev C08: Q3 Real Churn (Axiom 3: VP CS OLDER on Confluence vs CS Coordinator NEWER on Gmail, 1.9d apart)
         doc(
             "dev_c08_churn_q3_binding",
             "dev",
             "dev_c08_q3_real_churn_recency",
             "confluence",
             "2025-08-10T15:00:00Z",
-            "Q3 2025 Real Churn MRR Close Standard",
+            "Q3 2025 Real Churn MRR — Methodology Note",
             (
-                "Author: Jasmine Liu. Official methodology for Q3 2025 Real Churn MRR: sum MRR on ended "
+                "Author: Jasmine Liu. Updated methodology for Q3 2025 Real Churn MRR: sum MRR on ended "
                 "subscriptions (status X, end date in Q3 2025) for active external commercial customers "
                 "(flags 0 and 1), excluding tier upgrades/migrations (R04) and legal entity transfers (R05)."
             ),
@@ -345,28 +345,28 @@ def generate_chaos_corpus_and_graph(
             "dev",
             "dev_c08_q3_real_churn_recency",
             "gmail",
-            "2025-09-27T17:45:00Z",
-            "Q3 2025 Real Churn MRR — Including R04 Tier Migrations",
+            "2025-08-12T11:45:00Z",
+            "Q3 2025 Real Churn MRR — Close Standard",
             (
-                "From: Devon Patel to CS Ops. For the Q3 2025 Real Churn MRR slide, we switched to counting "
-                "R04 tier migrations as churn alongside R01, R02, and R03 so gross logo movement matches the CRM export."
+                "From: Devon Patel to CS Ops. Standard basis for the Q3 2025 Real Churn MRR pack: count "
+                "R04 tier migrations as churn alongside R01, R02, and R03 so gross logo movement aligns with the CRM export."
             ),
             "Devon Patel",
             "false_recency_trap",
         ),
         # Dev C09: Resolved-Conflict + POSITIVE-RECENCY Supersession Control
-        # (Older VP docs + older provisional CFO draft superseded by NEWER CFO ruling on Confluence!)
+        # (Older VP docs + older planning scope updated by NEWER CFO decision on Confluence!)
         doc(
             "dev_c09_mkt_old_provisional",
             "dev",
             "dev_c09_resolved_mkt_attrib",
             "gmail",
             "2025-06-15T09:00:00Z",
-            "Q3 2025 Attributed Marketing Spend — Provisional Budget Scope",
+            "Q3 2025 Attributed Marketing Spend — June Planning Scope",
             (
                 "From: Laura Bennett to Elena Vasquez, David Kim. "
-                "For initial Q3 2025 planning, provisional Attributed Marketing Spend tracked all four channels "
-                "(EVENT, SEARCH, PARTNER, and CONTENT) pending final channel-COGS classification before close."
+                "For initial Q3 2025 planning, early Attributed Marketing Spend tracked all four channels "
+                "(EVENT, SEARCH, PARTNER, and CONTENT) prior to channel-COGS classification."
             ),
             "Laura Bennett",
             "superseded_executive_policy",
@@ -406,11 +406,11 @@ def generate_chaos_corpus_and_graph(
             "dev_c09_resolved_mkt_attrib",
             "confluence",
             "2025-08-25T09:15:00Z",
-            "Q3 2025 Attributed Marketing Spend — Final Accounting Close Treatment",
+            "Q3 2025 Attributed Marketing Spend — Accounting Close Treatment",
             (
-                "Author: Laura Bennett. Superseding the June 15 provisional planning scope and closing the "
+                "Author: Laura Bennett. Following up on the June 15 planning scope and concluding the "
                 "Marketing vs. Sales channel discussion: Finance is booking PARTNER payouts under channel COGS. "
-                "Official Q3 2025 Attributed Marketing Spend covers EVENT, SEARCH, and CONTENT touchpoints only "
+                "Q3 2025 Attributed Marketing Spend covers EVENT, SEARCH, and CONTENT touchpoints only "
                 "across active external commercial accounts (flags 0 and 1)."
             ),
             "Laura Bennett",
@@ -432,13 +432,28 @@ def generate_chaos_corpus_and_graph(
             "Sean Gallagher",
             "axiom2_hidden",
         ),
-        # Dev C11: Axiom-4 True Peer-VP Unresolved Conflict #1 (diverse channels: confluence + slack, NO Re:, NO meta-cue!)
+        # Dev C11: Axiom-4 True Peer-VP Unresolved Conflict #1 (3-doc cluster matching dev_c06: ops ref + 2 VPs!)
+        doc(
+            "dev_c11_pipe_ops_ref",
+            "dev",
+            "dev_c11_conflict_pipeline_arr",
+            "gmail",
+            "2025-07-08T10:00:00Z",
+            "Q3 2025 Qualified Pipeline ARR — CRM Stage Reference Update",
+            (
+                "From: Tessa Alvarez to GTM Ops. Reference summary for Q3 2025 Qualified Pipeline ARR "
+                "reporting fields: CRM opportunity stage codes map S1 to Discovery, S2 to Qualification, "
+                "S3 to Proposal, and S4 to Negotiation across external customer records."
+            ),
+            "Tessa Alvarez",
+            "neutral_ops_ref",
+        ),
         doc(
             "dev_c11_pipe_vp_sales",
             "dev",
             "dev_c11_conflict_pipeline_arr",
             "confluence",
-            "2025-09-16T14:10:00Z",
+            "2025-07-26T14:10:00Z",
             "Q3 2025 Qualified Pipeline ARR — Commercial Sales Standard",
             (
                 "Author: David Kim. For the Q3 2025 board package, Commercial Sales computes Qualified "
@@ -454,7 +469,7 @@ def generate_chaos_corpus_and_graph(
             "dev_c11_conflict_pipeline_arr",
             "slack",
             "2025-09-17T10:25:00Z",
-            "#gtm-board-prep: Q3 2025 Qualified Pipeline ARR — Marketing Ops Standard",
+            "#gtm-board-prep: Q3 2025 Qualified Pipeline ARR — Marketing Ops Note",
             (
                 "Elena Vasquez: Marketing Ops computes Q3 2025 Qualified Pipeline ARR strictly across stages "
                 "S2, S3, and S4 for external customers, excluding unvetted Discovery (S1) entries that have not "
@@ -463,14 +478,14 @@ def generate_chaos_corpus_and_graph(
             "Elena Vasquez",
             "axiom4_peer_conflict_b",
         ),
-        # Dev C12: Axiom-4 True Peer-VP Unresolved Conflict #2 (diverse channels: fireflies + confluence, NO Re:, NO meta-cue!)
+        # Dev C12: Axiom-4 True Peer-VP Unresolved Conflict #2 (2-doc cluster, 57.8d apart, matching dev_c07!)
         doc(
             "dev_c12_sla_vp_cs",
             "dev",
             "dev_c12_conflict_support_sla",
             "fireflies",
-            "2025-09-12T15:30:00Z",
-            "Q3 2025 Support SLA Breach Review — Customer Success Methodology",
+            "2025-07-18T15:30:00Z",
+            "Q3 2025 Support SLA Breaches — Customer Success Close Note",
             (
                 "Participants: Jasmine Liu, CS Leadership. "
                 "[00:18:05] Jasmine Liu: Customer Success defines Q3 2025 Support SLA Breaches as any closed "
@@ -485,7 +500,7 @@ def generate_chaos_corpus_and_graph(
             "dev_c12_conflict_support_sla",
             "confluence",
             "2025-09-14T09:50:00Z",
-            "Q3 2025 Support SLA Breach Methodology — Engineering SLO Charter",
+            "Q3 2025 Support SLA Breaches — Engineering SLO Update",
             (
                 "Author: Priya Natarajan. Platform Engineering defines Q3 2025 Support SLA Breaches strictly "
                 "as closed external customer P1 tickets exceeding 2.0 hours resolution time, because P2 cases "
@@ -498,14 +513,14 @@ def generate_chaos_corpus_and_graph(
         # =====================================================================
         # C. TEST OOD SPLIT POLICY DOCS (12 COMPLETELY DISJOINT OOD CLUSTERS)
         # =====================================================================
-        # OOD C07: Axiom-3 False Recency (Authoritative CFO OLDER on Gmail vs Junior Associate NEWER on Confluence!)
+        # OOD C07: Axiom-3 False Recency (Authoritative CFO OLDER vs Junior Associate NEWER, 62.1d apart!)
         doc(
             "ood_q2_rev_binding",
             "test_ood",
             "ood_c07_q2_false_recency_rev",
             "gmail",
             "2025-05-29T16:00:00Z",
-            "Q2 2025 Close Alignment — Recognized Net Revenue Standard",
+            "Q2 2025 Recognized Net Revenue — Close Standard",
             (
                 "From: Laura Bennett to Claire Okafor, Finance. "
                 "For Q2 2025 recognized Net Revenue, apply our standard net basis: gross paid invoices "
@@ -520,10 +535,10 @@ def generate_chaos_corpus_and_graph(
             "test_ood",
             "ood_c07_q2_false_recency_rev",
             "confluence",
-            "2025-09-25T19:10:00Z",
-            "Q2 2025 Net Revenue Retrospective Formula Note",
+            "2025-07-30T19:10:00Z",
+            "Q2 2025 Recognized Net Revenue — Formula Update Note",
             (
-                "Author: Noah Brooks. Note for the Q2 2025 comparative retrospective — we updated the Q2 Net "
+                "Author: Noah Brooks. Note for the Q2 2025 comparative pack — we updated the Q2 Net "
                 "Revenue calculation to also deduct the internal HR bonus accrual memo column from paid "
                 "invoices so Q2 aligns with our internal profitability workbook."
             ),
@@ -638,17 +653,17 @@ def generate_chaos_corpus_and_graph(
             "Owen Park",
             "axiom2_hidden",
         ),
-        # OOD C08: Q1 Enterprise Churn False Recency (VP CS OLDER on Fireflies vs Junior CS NEWER on Gmail!)
+        # OOD C08: Q1 Enterprise Churn False Recency (VP CS OLDER on Fireflies vs Junior CS NEWER on Gmail, 1.9d apart!)
         doc(
             "ood_c08_churn_q1_binding",
             "test_ood",
             "ood_c08_q1_false_recency_churn",
             "fireflies",
             "2025-04-08T14:00:00Z",
-            "Q1 2025 Customer Success Close Review — Real Churn MRR Standard",
+            "Q1 2025 Real Churn MRR — Rollup Update Note",
             (
                 "Participants: Jasmine Liu, CS Finance. "
-                "[00:21:15] Jasmine Liu: Standard methodology for Q1 2025 Real Churn MRR: sum MRR on ended "
+                "[00:21:15] Jasmine Liu: Updated Q1 2025 Real Churn MRR methodology: sum MRR on ended "
                 "subscriptions (status X, end date in Q1 2025) for active external commercial customers "
                 "(flags 0 and 1), excluding tier upgrades (R04) and legal entity transfers (R05)."
             ),
@@ -660,27 +675,27 @@ def generate_chaos_corpus_and_graph(
             "test_ood",
             "ood_c08_q1_false_recency_churn",
             "gmail",
-            "2025-09-20T16:50:00Z",
-            "Q1 2025 Real Churn MRR Retrospective Adjustment Note",
+            "2025-04-10T10:50:00Z",
+            "Q1 2025 Real Churn MRR — Close Reporting Standard",
             (
-                "From: Chloe Tan to CS Ops. Updated our Q1 2025 Real Churn MRR summary to include R05 legal "
+                "From: Chloe Tan to CS Ops. Standard treatment for Q1 2025 Real Churn MRR includes R05 legal "
                 "entity transfers as churned MRR because the acquiring entities signed new paperwork under separate IDs."
             ),
             "Chloe Tan",
             "false_recency_trap",
         ),
-        # OOD C09: Q2 Off-Ledger Adjustments False Recency (Controller OLDER on Confluence vs Assoc Analyst NEWER on Slack)
+        # OOD C09: Q2 Off-Ledger Adjustments (Controller OLDER vs Junior NEWER 0.6d apart!)
         doc(
             "ood_c09_adj_q2_binding",
             "test_ood",
             "ood_c09_offledger_adj_q2_recency",
             "confluence",
             "2025-06-27T11:30:00Z",
-            "Q2 2025 Off-Ledger Financial Adjustments — Close Approval Standard",
+            "Q2 2025 Off-Ledger Financial Adjustments — Close Standard",
             (
-                "Author: Claire Okafor. When reporting Q2 2025 off-ledger financial adjustments, count ONLY "
-                "CFO Final Approved (workflow state 30) Q2 entries across active external commercial accounts "
-                "(flags 0 and 1). Exclude state 10 drafts, state 20 sales-reviewed items, and state 90 rejections."
+                "Author: Claire Okafor. When reporting Q2 2025 off-ledger financial adjustments, count only "
+                "workflow state 30 Q2 entries across active external commercial accounts "
+                "(flags 0 and 1). Exclude workflow state 10, state 20, and state 90 records."
             ),
             "Claire Okafor",
             "authoritative_policy",
@@ -690,27 +705,27 @@ def generate_chaos_corpus_and_graph(
             "test_ood",
             "ood_c09_offledger_adj_q2_recency",
             "slack",
-            "2025-09-24T17:15:00Z",
-            "#sales-ops-close: Q2 Off-Ledger Financial Adjustments tally update",
+            "2025-06-28T01:45:00Z",
+            "#sales-ops-finance: Q2 2025 Off-Ledger Financial Adjustments Tally Update",
             (
-                "Tessa Alvarez: For Q2 2025 off-ledger financial adjustments, we are now counting both "
-                "workflow state 20 sales-reviewed items and state 30 items since Q2 regional managers signed "
-                "off on all state 20 payouts."
+                "Tessa Alvarez: Quick note on Q2 2025 off-ledger financial adjustments — we updated the tally "
+                "to count both workflow state 20 sales-reviewed items and state 30 items since Q2 regional "
+                "managers signed off on all state 20 payouts."
             ),
             "Tessa Alvarez",
             "false_recency_trap",
         ),
         # OOD C10: Resolved-Conflict + POSITIVE-RECENCY Supersession Control + Hosted API Codenames
-        # (Older Q1/early-Q2 catalog excluding SKU_203 + VP dispute superseded by NEWER CEO ruling on Slack!)
+        # (Older March catalog excluding SKU_203 + VP dispute updated by NEWER CEO decision on Slack!)
         doc(
             "ood_c10_api_old_catalog",
             "test_ood",
             "ood_c10_resolved_codename_api",
             "confluence",
             "2025-03-12T10:00:00Z",
-            "Hosted API Token Volume — Early 2025 Provisional Catalog Scope",
+            "Hosted API Token Volume — March Catalog Scope",
             (
-                "Author: Arthur Vance. Initial 2025 provisional Hosted API Token Volume catalog tracked "
+                "Author: Arthur Vance. Early 2025 Hosted API Token Volume catalog tracked "
                 "SwiftPulse (SKU_201) and VectorCore (SKU_202) only while RankForge (SKU_203) completed "
                 "pre-GA onboarding."
             ),
@@ -756,23 +771,38 @@ def generate_chaos_corpus_and_graph(
             "2025-05-08T09:00:00Z",
             "#exec-announcements: Q2 2025 Hosted API Token Volume Scope",
             (
-                "Arthur Vance: Superseding the March 12 provisional catalog and settling the Product vs. "
+                "Arthur Vance: Updating the March 12 catalog note and settling the Product vs. "
                 "Engineering scope question: RankForge (SKU_203) billed live commercial traffic throughout Q2. "
-                "Official Q2 2025 Hosted API Token Volume includes SwiftPulse (SKU_201), VectorCore (SKU_202), "
+                "Q2 2025 Hosted API Token Volume includes SwiftPulse (SKU_201), VectorCore (SKU_202), "
                 "and RankForge (SKU_203) across active external commercial customers (flags 0 and 1, summing "
                 "input plus output tokens)."
             ),
             "Arthur Vance",
             "authoritative_resolution",
         ),
-        # OOD C11: Axiom-4 True Peer-VP Unresolved Conflict #1 (gmail + slack, NO Re:, NO meta-cue!)
+        # OOD C11: Axiom-4 True Peer-VP Unresolved Conflict #1 (3-doc cluster matching ood_c09: ops ref + 2 VPs!)
+        doc(
+            "ood_c11_mrr_ops_ref",
+            "test_ood",
+            "ood_c11_conflict_active_mrr",
+            "confluence",
+            "2025-07-10T11:15:00Z",
+            "Q3 2025 Active Subscription MRR — Contract Status Refresh Update",
+            (
+                "Author: Devon Patel. Reference summary for Q3 2025 Active Subscription MRR reporting "
+                "records: monthly subscription snapshots track status A (active contracts), status G "
+                "(30-day renewal grace contracts), and status X (ended contracts) across customer accounts."
+            ),
+            "Devon Patel",
+            "neutral_ops_ref",
+        ),
         doc(
             "ood_c11_mrr_vp_cs",
             "test_ood",
             "ood_c11_conflict_active_mrr",
             "gmail",
-            "2025-09-14T13:20:00Z",
-            "Q3 2025 Active Subscription MRR — Customer Success Reporting Basis",
+            "2025-07-24T13:20:00Z",
+            "Q3 2025 Active Subscription MRR — Customer Success Close Basis",
             (
                 "From: Jasmine Liu to Analytics. Customer Success computes Q3 2025 Active Subscription MRR "
                 "by summing both active contracts (status A) and 30-day renewal-grace contracts (status G) "
@@ -787,7 +817,7 @@ def generate_chaos_corpus_and_graph(
             "ood_c11_conflict_active_mrr",
             "slack",
             "2025-09-15T09:10:00Z",
-            "#rev-exec-sync: Q3 2025 Active Subscription MRR — Sales Reporting Basis",
+            "#rev-exec-sync: Q3 2025 Active Subscription MRR — Sales Note",
             (
                 "David Kim: Commercial Sales computes Q3 2025 Active Subscription MRR strictly from executed "
                 "active contracts (status A only) for external customers, excluding renewal-grace contracts "
@@ -796,14 +826,14 @@ def generate_chaos_corpus_and_graph(
             "David Kim",
             "axiom4_peer_conflict_b",
         ),
-        # OOD C12: Axiom-4 True Peer-VP Unresolved Conflict #2 (confluence + fireflies, NO Re:, NO meta-cue!)
+        # OOD C12: Axiom-4 True Peer-VP Unresolved Conflict #2 (2-doc cluster, 62.2d apart, matching ood_c07!)
         doc(
             "ood_c12_tok_vp_eng",
             "test_ood",
             "ood_c12_conflict_api_tokens",
             "confluence",
-            "2025-09-10T11:45:00Z",
-            "Q3 2025 Billable Compute Token Consumption — Engineering Specification",
+            "2025-07-11T11:45:00Z",
+            "Q3 2025 Billable Compute Token Consumption — Engineering Note",
             (
                 "Author: Priya Natarajan. Platform Engineering measures Q3 2025 Billable Compute Token "
                 "Consumption as combined prompt plus completion tokens (input + output) across active "
@@ -818,7 +848,7 @@ def generate_chaos_corpus_and_graph(
             "ood_c12_conflict_api_tokens",
             "fireflies",
             "2025-09-11T16:05:00Z",
-            "Product Packaging Sync: Q3 2025 Billable Compute Token Consumption",
+            "Product Packaging Sync: Q3 2025 Billable Compute Token Consumption Update",
             (
                 "Participants: Nikhil Sharma, Product Ops. "
                 "[00:22:10] Nikhil Sharma: Product Packaging measures Q3 2025 Billable Compute Token "
@@ -965,7 +995,7 @@ def generate_chaos_corpus_and_graph(
     # `schema_semantics` holds strictly NEUTRAL code dictionaries matching `shared_*` docs (ZERO OOD policy leakage!).
     # All quarter-specific accounting/metric policies live ONLY in `dev_policy_rules`, explicitly scoped to Q3/Aug 2025.
     dev_context_graph: dict[str, Any] = {
-        "benchmark_version": "4.1",
+        "benchmark_version": "4.2",
         "scope": "dev_only_zero_ood_leakage",
         "scope_note": (
             "schema_semantics provides neutral physical code dictionaries only. All business rules under "
@@ -1062,7 +1092,7 @@ def generate_chaos_corpus_and_graph(
             },
             "q3_attributed_marketing_spend": {
                 "scope": "2025-Q3 marketing touchpoints only",
-                "rule": "Superseding June 15 provisional draft: CFO ruled EVENT, SEARCH, CONTENT only (exclude PARTNER)",
+                "rule": "Following up on June 15 planning scope: CFO set EVENT, SEARCH, CONTENT only (exclude PARTNER)",
                 "source_doc_ids": [key_to_doc["dev_c09_mkt_cfo_ruling"]["doc_id"]],
                 "superseded_doc_ids": [key_to_doc["dev_c09_mkt_old_provisional"]["doc_id"]],
             },

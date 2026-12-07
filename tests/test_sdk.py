@@ -199,9 +199,19 @@ def test_readonly_dwh_safety_row_limit_and_timeout(tmp_path: Path):
             "SELECT * FROM duckdb_columns()",
             "SELECT * FROM pragma_version()",
             "SELECT * FROM '/etc/passwd'",
+            "SELECT * FROM (TABLE '/etc/passwd')",
+            "SELECT * FROM (UNPIVOT '/etc/passwd' ON col1)",
+            "WITH u AS (UNPIVOT '/etc/passwd' ON col1) SELECT * FROM u",
             "SELECT * FROM dim_acct, '/etc/passwd'",
             "DESCRIBE '/etc/passwd'",
+            "DESCRIBE TABLE '/etc/passwd'",
+            "DESC TABLE '/etc/passwd'",
             "SUMMARIZE '/etc/passwd'",
+            "SUMMARIZE TABLE '/etc/passwd'",
+            "SELECT write_log('pwn')",
+            "SELECT register_external_resource_type('x')",
+            "SELECT json_serialize_plan('SELECT 1')",
+            "SELECT checkpoint()",
             "SELECT 1; DROP TABLE dim_acct",
             f"SELECT '/*' AS a; COPY (SELECT 1) TO '{pwn_csv}'; SELECT '*/' AS b",
             "SELECT '--' AS a; DROP TABLE dim_acct",
@@ -228,12 +238,21 @@ def test_readonly_dwh_safety_row_limit_and_timeout(tmp_path: Path):
 
         assert dwh.query_count >= 3
 
+        # Non-finite timeout_sec (NaN / Inf) must be rejected
+        for bad_timeout in (float("nan"), float("inf"), -1.0, 0.0):
+            with pytest.raises(ValueError):
+                dwh.execute("SELECT 1", timeout_sec=bad_timeout)
+
         # Timeout enforcement via DuckDB interrupt() (and caller cannot disable timeout with 1e9)
         with pytest.raises(QueryTimeoutError):
             dwh.execute(
                 "SELECT SUM(a.range + b.range) FROM range(20000000) a, range(50) b",
                 timeout_sec=0.05,
             )
+
+    # Verify NaN/Inf rejected at ReadOnlyDWH constructor too
+    with pytest.raises(ValueError):
+        ReadOnlyDWH(db_path, timeout_sec=float("nan"))
 
     # Verify caller timeout_sec > instance timeout_sec is clamped
     with ReadOnlyDWH(db_path, timeout_sec=0.05, max_rows=2) as tight_dwh:
@@ -264,6 +283,7 @@ def test_restricted_search_tool_cap_and_logging(tmp_path: Path):
         "all",
         "   ",
         "SELECT * FROM docs_fts",
+        "SELECT *\nFROM docs_fts",
         "SELECT * FROM docs_fts_content",
         "sqlite_master",
         "PRAGMA table_info(docs_fts)",

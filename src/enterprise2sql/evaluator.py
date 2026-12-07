@@ -1,4 +1,4 @@
-"""Official Evaluator, Submission Validator, and Integrity Audit for Enterprise2SQL-Bench v4.0."""
+"""Official Evaluator, Submission Validator, and Integrity Audit for Enterprise2SQL-Bench v4.2."""
 
 from __future__ import annotations
 
@@ -121,7 +121,7 @@ def run_integrity_audit(
     root_dir: Path | str | None = None,
     data_dir: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Run automated integrity, anti-shortcut, and zero-leakage audits over the v4.0 benchmark."""
+    """Run automated integrity, anti-shortcut, and zero-leakage audits over the v4.2 benchmark."""
     if data_dir is not None:
         data = Path(data_dir)
     elif root_dir is not None:
@@ -254,12 +254,12 @@ def run_integrity_audit(
         "matched_files": hardcoded_paths,
     }
 
-    # 6. Audit report (v4.0 Audits 1-7 + all 5 Red-Team attacks)
+    # 6. Audit report (v4.2 Audits 1-7 + all 5 Red-Team attacks)
     audit_path = data / "audit_report.json"
     audit_data = json.loads(audit_path.read_text(encoding="utf-8")) if audit_path.exists() else {}
     rt = audit_data.get("redteam_verification") or {}
     audit_ok = bool(
-        audit_data.get("version") == "4.1_redteam_verified"
+        audit_data.get("version") == "4.2_redteam_verified"
         and audit_data.get("all_audits_passed") is True
         and audit_data.get("audit_1_sql_exec_100pct") is True
         and audit_data.get("audit_2_faithful_naive_divergence_100pct") == 400

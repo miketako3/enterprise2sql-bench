@@ -99,7 +99,7 @@ def verify_live_audits(
         "audit_7_and_redteam_5_attackers_passed": redteam["passed"],
         "fts_doc_count_matches_mode": fts_ok,
         "audit_report_json_consistent": (
-            stored_audit.get("version") == "4.1_redteam_verified"
+            stored_audit.get("version") == "4.2_redteam_verified"
             and stored_audit.get("all_audits_passed") is True
             and stored_audit.get("chaos_docs_count") == len(chaos_rows)
         ),

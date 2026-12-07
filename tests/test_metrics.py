@@ -184,3 +184,31 @@ def test_compute_metrics_compare_and_render_markdown_latex(tmp_path: Path):
     assert rc == 0
     assert out_tex.exists()
     assert r"$B=500$" in out_tex.read_text(encoding="utf-8")
+
+    # Single-system Markdown report must number headings sequentially (1, 2, 3 — never jumping 2 -> 4)
+    single_comp = compare_systems({"gemini_adaptive_graph": sys_b}, n_resamples=200, seed=42)
+    single_md = render_markdown_report(single_comp)
+    assert "## 1." in single_md and "## 2." in single_md and "## 3. Efficiency Diagnostics" in single_md
+    assert "## 4." not in single_md
+
+
+def test_compare_systems_holm_uses_unrounded_exact_pvalues():
+    """Regression test: compare_systems runs Holm-Bonferroni on unrounded exact p-values."""
+    # Construct 3 systems so m=3 pairwise comparisons, with a pair having discordant=19, n10=1 (p_exact = 40 / 2^19 = 7.6293945e-5)
+    # Rounded-first: round(7.6293945e-5, 6)=0.000076 -> * 3 = 0.000228; Unrounded: 7.6293945e-5 * 3 = 0.000229
+    base = [
+        {"task_id": f"t_{i:02d}", "split": "test_ood_public", "policy_cluster_id": f"c_{i % 6}", "axioms": ["axiom_1"], "task_type": "sql", "action": "sql", "correct": (i == 0)}
+        for i in range(20)
+    ]
+    better = [
+        {**r, "correct": (i != 0 and i < 19)}
+        for i, r in enumerate(base)
+    ]
+    mid = [
+        {**r, "correct": (i < 10)}
+        for i, r in enumerate(base)
+    ]
+    comp = compare_systems({"a": base, "b": better, "c": mid}, n_resamples=200, seed=42)
+    pair_ab = [p for p in comp["pairwise_mcnemar"] if p["system_a"] == "a" and p["system_b"] == "b"][0]
+    assert pair_ab["discordant"] == 19 and pair_ab["n10_a_only"] == 1
+    assert pair_ab["p_value_holm"] == pytest.approx(round((40.0 / (2**19)) * 3, 6), abs=1e-7)

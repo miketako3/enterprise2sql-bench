@@ -463,9 +463,9 @@ def generate_all_tasks(
             ("the August 8 through August 14 week", "e.ev_dt BETWEEN '2025-08-08' AND '2025-08-14'"),
             ("the August 1 through August 10 stretch", "e.ev_dt BETWEEN '2025-08-01' AND '2025-08-10'"),
             ("the August 11 through August 14 stretch", "e.ev_dt BETWEEN '2025-08-11' AND '2025-08-14'"),
-            ("CMP product family in August 2025", "s.cls_cd='CMP'"),
-            ("CLU product family in August 2025", "s.cls_cd='CLU'"),
-            ("API product family in August 2025", "s.cls_cd='API'"),
+            ("Compute product family in August 2025", "s.cls_cd='CMP'"),
+            ("Cluster product family in August 2025", "s.cls_cd='CLU'"),
+            ("Hosted API product family in August 2025", "s.cls_cd='API'"),
         ] + [(f"{sname} in August 2025", f"e.sku_id='{sid}'") for sid, sname in sku_list]
 
         for flbl, fcond in c4_filters:
@@ -601,7 +601,7 @@ def generate_all_tasks(
         clean_dev_accts = [
             r for r in acct_rows
             if r[4] in (0, 1)
-            and r[0] not in set(dev_escrow_cds) | set(dev_rebal_cds) | {a["acct_cd"] for a in cohorts["decoy_accounts"]}
+            and r[0] not in set(dev_escrow_cds) | set(dev_rebal_cds) | set(ood_ma_cds) | {a["acct_cd"] for a in cohorts["decoy_accounts"]}
         ]
         c7_cell_specs = [
             ("Small-Business customers in Japan during Q3 2025", "a.seg_cd='SMB' AND a.rgn_cd='JP' AND i.qtr='2025-Q3'"),
@@ -845,7 +845,7 @@ def generate_all_tasks(
             "What is our Q3 2025 Qualified Pipeline ARR in USD for Middle-Market accounts?",
             "Report Q3 2025 Qualified Pipeline ARR in USD for Small-Business accounts.",
             "How many deals count toward our official Q3 2025 Qualified Pipeline ARR globally?",
-            "What is the average deal size in USD for Q3 2025 Qualified Pipeline ARR?",
+            "What is the average Q3 2025 Qualified Pipeline ARR deal size in USD?",
             "Calculate Q3 2025 Qualified Pipeline ARR in USD for Enterprise accounts in the US.",
             "Report Q3 2025 Qualified Pipeline ARR in USD for Enterprise accounts in Europe.",
             "Compute Q3 2025 Qualified Pipeline ARR in USD for non-APAC regions.",
@@ -1657,7 +1657,7 @@ def rebuild_all_public_data(data_dir: Path, work_dir: Path, seed: int = DEFAULT_
     med_ablate = ablate_errs[len(ablate_errs) // 2]
 
     audit_report = {
-        "version": "4.1_redteam_verified",
+        "version": "4.2_redteam_verified",
         "release": "0.0.1",
         "seed": seed,
         "splits": {

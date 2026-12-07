@@ -1,5 +1,5 @@
 {
-  "version": "4.1_redteam_verified",
+  "version": "4.2_redteam_verified",
   "release": "0.0.1",
   "seed": 42,
   "splits": {
@@ -44,7 +44,7 @@
   },
   "dwh_table_count": 15,
   "dwh_total_rows": 23043,
-  "chaos_docs_count": 53,
+  "chaos_docs_count": 55,
   "fts_quick_docs": 5000,
   "fts_full_target_docs": 50000,
   "unique_gold_sql_count": 400,
@@ -345,6 +345,8 @@
         "sample_lexical_overlaps": [],
         "raw_question_bm25_top5_hits": 0,
         "raw_question_tfidf_top5_hits": 0,
+        "date_expansion_bm25_top5_hits": 0,
+        "sample_date_expansion_hits": [],
         "question_db_code_leaks": [],
         "undiscoverable_clusters": []
       },
@@ -354,6 +356,8 @@
         "naive_recency_oracle_accuracy_pct": 0.0,
         "positive_recency_control_tasks": 40,
         "always_oldest_oracle_accuracy_pct": 0.0,
+        "zero_db_lexical_selector_max_acc_pct": 56.25,
+        "zero_db_lexical_selector_best_rule": "+title:close",
         "binding_keyword_giveaways": [],
         "inline_role_parenthetical_leaks": [],
         "violations": [],
@@ -364,7 +368,11 @@
         "corpus_prompt_leaks": [],
         "suffix_fingerprint_leaks": [],
         "keyword_attacker_clarify_f1": 0.0,
-        "structural_gmail_re_attacker_clarify_f1": 0.0
+        "structural_gmail_re_attacker_clarify_f1": 0.0,
+        "structural_cluster_dt_attacker_max_f1": 0.527,
+        "structural_cluster_dt_attacker_ood_max_f1": 0.4762,
+        "structural_cluster_dt_best_rule": "ov3:n==2&min_dt<=65",
+        "clarify_both_vps_top5_recall": 1.0
       }
     }
   },

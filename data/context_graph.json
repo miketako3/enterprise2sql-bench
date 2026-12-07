@@ -1,5 +1,5 @@
 {
-  "benchmark_version": "4.1",
+  "benchmark_version": "4.2",
   "scope": "dev_only_zero_ood_leakage",
   "scope_note": "schema_semantics provides neutral physical code dictionaries only. All business rules under dev_policy_rules apply strictly to their stated Q3/Aug 2025 Dev scopes and must NOT be assumed for other quarters or unseen metrics without consulting corporate documents.",
   "schema_semantics": {
@@ -152,7 +152,7 @@
     },
     "q3_attributed_marketing_spend": {
       "scope": "2025-Q3 marketing touchpoints only",
-      "rule": "Superseding June 15 provisional draft: CFO ruled EVENT, SEARCH, CONTENT only (exclude PARTNER)",
+      "rule": "Following up on June 15 planning scope: CFO set EVENT, SEARCH, CONTENT only (exclude PARTNER)",
       "source_doc_ids": [
         "doc_d59b64a08ed8"
       ],

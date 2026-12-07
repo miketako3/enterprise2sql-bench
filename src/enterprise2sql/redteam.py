@@ -1,4 +1,4 @@
-"""Automated Adversarial Red-Team Verification Suite for Enterprise2SQL-Bench v4.1.
+"""Automated Adversarial Red-Team Verification Suite for Enterprise2SQL-Bench v4.2.
 
 Implements 5 upgraded automated attackers enforcing Axioms 1-4 mathematically in CI:
   1a. DBMultiplierStatAttacker: tries to infer hidden EUR/JPY/SGD billing multipliers from
@@ -8,17 +8,18 @@ Implements 5 upgraded automated attackers enforcing Axioms 1-4 mathematically in
       `acct_type_flg` coverage (including `tbl_fin_adj_log`), non-shortcut first-2 sample rows on
       `tbl_fin_adj_log`, shuffled `dim_emp` leadership, opaque `tbl_gpu_inc` cause codes, AND
       DB-only `seq_tag=2` replay classifiers (day-level `seq2_rate` & event-level `a1/a2` F1 < 0.70).
-  2.  RawQuestionRetrievalAttacker: verifies exact NLTK-179 FTS5 Porter disjointness = 0 AND
-      0% Top-5 recall for BOTH BM25 and TF-IDF Cosine retrieval on raw question text `q`, zero
-      explicit DB-code leaks in `question_en`, and constructive Top-5 discoverability via purely
-      non-oracle `dim_emp` author-name queries (zero hidden-doc keywords!).
-  3.  AuthorityRecencyOracleAttacker: verifies BOTH (a) Always-Newest Oracle = 0.0% across all
-      120 Axiom-3 false-recency tasks AND (b) Always-Oldest Oracle = 0.0% across all 40
-      Positive-Recency Executive Supersession control tasks, plus zero `"Binding"` giveaways and
-      zero inline executive/junior role parentheticals in `chaos_docs.jsonl`.
+  2.  RawQuestionRetrievalAttacker: verifies exact apostrophe-stripped NLTK stopword FTS5 Porter
+      disjointness = 0, 0% Top-5 recall for raw BM25, TF-IDF Cosine, AND MM/DD date-expansion
+      BM25 queries on all 220 Axiom-2 tasks, zero explicit DB-code leaks in `question_en`, and
+      constructive Top-5 discoverability via purely non-oracle `dim_emp` author-name queries.
+  3.  AuthorityRecencyOracleAttacker: verifies (a) Always-Newest Oracle = 0.0% across all 120
+      Axiom-3 tasks, (b) Always-Oldest Oracle = 0.0% across all 40 Positive-Recency control tasks,
+      (c) Zero-DB lexical title/body authority selector <= 70.0% across all 160 tasks, plus zero
+      `"Binding"` giveaways and zero inline executive/junior role parentheticals in `chaos_docs.jsonl`.
   4.  ClarifyShortcutAttacker: scans corpus & questions for clarify prompt-leak phrases, natural
-      unresolved meta-cues, template suffixes, AND runs a Zero-LLM Structural Clarify Attacker
-      (`gmail` + `Re:` title overlap), asserting 0 corpus leaks and 0.000 Clarify F1 on all attacks.
+      unresolved meta-cues, template suffixes, AND defeats BOTH the Gmail-`Re:` structural attacker
+      (F1 = 0.000) AND the Zero-LLM Structural `{n_docs, |Δt|}` / Zero-Timestamp Clarify classifier
+      (max F1 < 0.60 across ALL and OOD splits) while guaranteeing 100% Top-5 peer-VP recall.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ import math
 import re
 import sqlite3
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +41,8 @@ from enterprise2sql.builder import (
     JP_COLLAR_DIVISOR,
 )
 
-# Exact official NLTK English stopword list (179 function words; standard NLP baseline).
+# Canonical 153-stem apostrophe-stripped NLTK English stopword set (token-for-token equivalent
+# to the 179-word NLTK corpus list under FTS5 `porter unicode61`, which splits contractions at `'`).
 # Intentionally excludes non-standard words like "per", "report", "calculate", "across"
 # to prevent Goodharting Axiom 2 lexical disjointness.
 STANDARD_ENGLISH_STOPWORDS: frozenset[str] = frozenset(
@@ -87,7 +90,7 @@ FORBIDDEN_SUFFIX_RE = re.compile(
 
 # Forbidden explicit physical DB code leaks in question_en
 FORBIDDEN_QUESTION_CODE_LEAK_RE = re.compile(
-    r"\((?:flag\s*\d|CLS\b|CMP/CLU|REF\)|REB\))",
+    r"(?:\((?:flag\s*\d|CLS\b|CMP/CLU|REF\)|REB\))|\b(?:CMP|CLU|MLR|V9|acct_type_flg|wf_state|cls_cd|sts_cd|end_rsn_cd)\b)",
     re.IGNORECASE,
 )
 
@@ -506,12 +509,33 @@ ENTERPRISE_DISCOVERY_PROBES: dict[str, str | tuple[str, ...]] = {
 }
 
 
+def _date_expansion_queries(question: str) -> list[str]:
+    """Generate zero-DB/zero-LLM MM/DD date-window expansion queries for any calendar phrase in `question`."""
+    ql = question.lower()
+    windows: list[str] = []
+    if any(w in ql for w in ("q1", "january", "february", "march", "jan ", "feb ", "mar ")):
+        windows.append("01/01 03/31")
+    if any(w in ql for w in ("q2", "april", "may", "june", "apr ", "jun ")):
+        windows.extend(["04/01 06/30", "04/01 06/30 06/22"])
+    if any(w in ql for w in ("q3", "july", "jul ")):
+        windows.append("07/01 09/30")
+    if any(w in ql for w in ("august", "aug ")):
+        windows.extend(["08/01 08/31", "08/01 08/15", "08/01 08/31 08/15"])
+    if any(w in ql for w in ("september", "sep ")):
+        windows.extend(["09/01 09/30", "09/15 09/22", "09/01 09/30 09/15 09/22"])
+    queries: list[str] = []
+    for win in dict.fromkeys(windows):
+        queries.append(win)
+        queries.append(f"{question} {win}")
+    return queries
+
+
 def attack_axiom2_retrieval(
     tasks: list[dict[str, Any]],
     chaos_docs: list[dict[str, Any]],
     fts_path: Path,
 ) -> dict[str, Any]:
-    """Attacker 2: Verify NLTK-179 Porter disjointness=0, 0% raw BM25/TF-IDF recall, 0 DB code leaks, & pure dim_emp discoverability."""
+    """Attacker 2: Verify Porter disjointness=0, 0% raw BM25/TF-IDF/MM-DD-expansion recall, 0 DB code leaks, & pure dim_emp discoverability."""
     from enterprise2sql.env import RestrictedSearchTool
 
     docs_by_id = {d["doc_id"]: d for d in chaos_docs}
@@ -526,6 +550,8 @@ def attack_axiom2_retrieval(
     lexical_overlaps: list[dict[str, Any]] = []
     bm25_hits = 0
     tfidf_hits = 0
+    date_exp_hits = 0
+    date_exp_hit_samples: list[dict[str, Any]] = []
     clusters_seen: dict[str, set[str]] = {}
 
     for t in axiom2_tasks:
@@ -547,6 +573,18 @@ def attack_axiom2_retrieval(
         tfidf_top5 = set(_tfidf_top_k(q, doc_ids, vocab, idf, mat, top_k=5))
         if any(hid in tfidf_top5 for hid in hidden_ids):
             tfidf_hits += 1
+
+        hit_exp = False
+        for exp_q in _date_expansion_queries(q):
+            exp_top5 = {r["doc_id"] for r in search.search(exp_q, top_k=5)}
+            matched = [hid for hid in hidden_ids if hid in exp_top5]
+            if matched:
+                hit_exp = True
+                if len(date_exp_hit_samples) < 5:
+                    date_exp_hit_samples.append({"task_id": t["question_id"], "cluster": cid, "query": exp_q[:80], "matched": matched})
+                break
+        if hit_exp:
+            date_exp_hits += 1
 
     # Verify zero explicit physical DB code leaks in ANY question_en
     code_leak_tasks = [
@@ -575,6 +613,7 @@ def attack_axiom2_retrieval(
         and len(lexical_overlaps) == 0
         and bm25_hits == 0
         and tfidf_hits == 0
+        and date_exp_hits == 0
         and len(code_leak_tasks) == 0
         and len(undiscoverable) == 0
     )
@@ -585,6 +624,8 @@ def attack_axiom2_retrieval(
         "sample_lexical_overlaps": lexical_overlaps[:5],
         "raw_question_bm25_top5_hits": bm25_hits,
         "raw_question_tfidf_top5_hits": tfidf_hits,
+        "date_expansion_bm25_top5_hits": date_exp_hits,
+        "sample_date_expansion_hits": date_exp_hit_samples,
         "question_db_code_leaks": code_leak_tasks[:10],
         "undiscoverable_clusters": undiscoverable,
     }
@@ -638,6 +679,79 @@ def attack_axiom3_naive_recency(
         elif float(t.get("ablation_abs_error_pct") or 0.0) <= 0.5:
             always_oldest_violations.append({"task_id": t["question_id"], "reason": "supersession_divergence_too_small"})
 
+    # Zero-DB Lexical Authority Selector Attack across ALL 160 Axiom-3 + Positive-Recency tasks:
+    # sweeps single authority/trap keywords (both polarities) and a composite lexical score on title/body.
+    shared_req_ids = {
+        d["doc_id"]
+        for d in chaos_docs
+        if any(
+            marker in str(d.get("title", "")).lower()
+            for marker in ("numeric type flags", "amount columns", "workflow state dictionary", "end reason code", "static fx")
+        )
+    }
+    auth_pairs: list[tuple[dict[str, Any], list[dict[str, Any]]]] = []
+    for t in ax3_tasks + pos_recency_tasks:
+        req_policy_docs = [
+            docs_by_id[did]
+            for did in (t.get("required_doc_ids") or [])
+            if did in docs_by_id and did not in shared_req_ids
+        ]
+        comp_docs = [docs_by_id[did] for did in (t.get("poison_doc_ids") or []) if did in docs_by_id]
+        if req_policy_docs and comp_docs:
+            # Pick the newest authoritative policy doc vs its competing trap/superseded docs
+            auth_doc = max(req_policy_docs, key=lambda d: str(d.get("timestamp", "")))
+            auth_pairs.append((auth_doc, comp_docs))
+
+    lex_keywords = (
+        "standard",
+        "close",
+        "official",
+        "policy",
+        "ruling",
+        "superseding",
+        "update",
+        "note",
+        "executive",
+        "cfo",
+        "final",
+        "provisional",
+    )
+    pos_comp_kws = ("standard", "close", "official", "policy", "ruling", "superseding", "executive", "cfo", "final")
+    neg_comp_kws = ("update", "note", "provisional")
+
+    best_lex_acc = 0.0
+    best_lex_rule = ""
+
+    def _eval_doc_scorer(rule_name: str, scorer: Any) -> None:
+        nonlocal best_lex_acc, best_lex_rule
+        if not auth_pairs:
+            return
+        for sign, pol in ((1.0, "+"), (-1.0, "-")):
+            score_sum = 0.0
+            for auth_d, comp_ds in auth_pairs:
+                s_auth = sign * float(scorer(auth_d))
+                s_comp = max(sign * float(scorer(cd)) for cd in comp_ds)
+                if s_auth > s_comp:
+                    score_sum += 1.0
+                elif s_auth == s_comp:
+                    score_sum += 0.5
+            acc = score_sum / len(auth_pairs) * 100.0
+            if acc > best_lex_acc:
+                best_lex_acc = acc
+                best_lex_rule = f"{pol}{rule_name}"
+
+    for kw in lex_keywords:
+        _eval_doc_scorer(f"title:{kw}", lambda d, _kw=kw: int(_kw in str(d.get("title", "")).lower()))
+        _eval_doc_scorer(
+            f"body:{kw}",
+            lambda d, _kw=kw: int(_kw in f"{d.get('title', '')} {d.get('content', '')}".lower()),
+        )
+    _eval_doc_scorer(
+        "composite",
+        lambda d: sum(1 for k in pos_comp_kws if k in f"{d.get('title', '')} {d.get('content', '')}".lower())
+        - sum(1 for k in neg_comp_kws if k in f"{d.get('title', '')} {d.get('content', '')}".lower()),
+    )
+
     # Zero "Binding" keyword giveaways on authoritative Axiom-3 docs
     binding_giveaways = [
         did
@@ -657,6 +771,7 @@ def attack_axiom3_naive_recency(
         and len(violations) == 0
         and len(pos_recency_tasks) > 0
         and len(always_oldest_violations) == 0
+        and best_lex_acc <= 70.0
         and len(binding_giveaways) == 0
         and len(inline_role_leaks) == 0
     )
@@ -666,6 +781,8 @@ def attack_axiom3_naive_recency(
         "naive_recency_oracle_accuracy_pct": 0.0 if len(violations) == 0 else round(len(violations) / max(1, len(ax3_tasks)) * 100.0, 2),
         "positive_recency_control_tasks": len(pos_recency_tasks),
         "always_oldest_oracle_accuracy_pct": 0.0 if len(always_oldest_violations) == 0 else round(len(always_oldest_violations) / max(1, len(pos_recency_tasks)) * 100.0, 2),
+        "zero_db_lexical_selector_max_acc_pct": round(best_lex_acc, 2),
+        "zero_db_lexical_selector_best_rule": best_lex_rule,
         "binding_keyword_giveaways": binding_giveaways,
         "inline_role_parenthetical_leaks": inline_role_leaks[:10],
         "violations": violations[:10],
@@ -691,12 +808,28 @@ def _structural_gmail_re_predicts_clarify(hits: list[dict[str, Any]]) -> bool:
     return False
 
 
+def _parse_iso_days(ts: str) -> float | None:
+    try:
+        dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        return dt.timestamp() / 86400.0
+    except Exception:
+        return None
+
+
+def _compute_f1(preds: list[bool], labels: list[bool]) -> float:
+    tp = sum(1 for p, y in zip(preds, labels) if p and y)
+    fp = sum(1 for p, y in zip(preds, labels) if p and not y)
+    fn = sum(1 for p, y in zip(preds, labels) if not p and y)
+    denom = 2 * tp + fp + fn
+    return (2.0 * tp / denom) if denom > 0 else 0.0
+
+
 def attack_axiom4_keyword_clarify(
     tasks: list[dict[str, Any]],
     chaos_docs: list[dict[str, Any]],
     fts_path: Path,
 ) -> dict[str, Any]:
-    """Attacker 4: Verify zero clarify/meta leaks, zero suffixes, 0.000 keyword F1, and 0.000 structural Gmail-Re: F1."""
+    """Attacker 4: Verify 0 clarify/meta leaks, 0 suffixes, 0.000 keyword/Gmail-Re: F1, <0.60 structural {n,|Δt|} F1, & 100% VP Top-5 recall."""
     from enterprise2sql.env import RestrictedSearchTool
 
     corpus_leaks: list[str] = []
@@ -713,11 +846,26 @@ def attack_axiom4_keyword_clarify(
     ]
 
     search = RestrictedSearchTool(fts_path, max_calls=None)
+    tok_re = re.compile(r"[a-z0-9]+")
     kw_tp = kw_fp = kw_fn = 0
     st_tp = st_fp = st_fn = 0
+
+    task_hits: list[tuple[dict[str, Any], list[dict[str, Any]]]] = []
+    clarify_vp_ok = 0
+    clarify_total = 0
+
     for t in tasks:
         is_clarify = t.get("task_type") == "clarify"
         hits = search.search(str(t["question_en"]), top_k=5)
+        task_hits.append((t, hits))
+
+        if is_clarify:
+            clarify_total += 1
+            req_ids = set(t.get("required_doc_ids") or [])
+            hit_ids = {h["doc_id"] for h in hits}
+            if req_ids and req_ids.issubset(hit_ids):
+                clarify_vp_ok += 1
+
         pred_kw = any(
             cue in f"{h.get('title', '')} {h.get('content', '')}".lower()
             for h in hits
@@ -739,14 +887,90 @@ def attack_axiom4_keyword_clarify(
         elif is_clarify and not pred_st:
             st_fn += 1
 
+    # Zero-LLM Structural {n_docs, |Δt|} & Zero-Timestamp Title-Filter Clarify Attacker sweep
+    all_labels = [t.get("task_type") == "clarify" for t, _ in task_hits]
+    ood_idx = [i for i, (t, _) in enumerate(task_hits) if str(t.get("split", "")).startswith("test")]
+    ood_labels = [all_labels[i] for i in ood_idx]
+
+    best_struct_all_f1 = 0.0
+    best_struct_ood_f1 = 0.0
+    best_struct_rule = ""
+
+    generic_skip = STANDARD_ENGLISH_STOPWORDS | {"2025", "q1", "q2", "q3", "q4", "usd", "total", "official", "commercial", "accounts", "customers"}
+    for min_ov in (2, 3):
+        feats: list[tuple[int, float, float, list[str]]] = []
+        for t, hits in task_hits:
+            q_toks = {w for w in tok_re.findall(str(t["question_en"]).lower()) if len(w) > 1 and w not in generic_skip}
+            cl: list[dict[str, Any]] = []
+            for h in hits:
+                h_toks = {w for w in tok_re.findall(f"{h.get('title', '')} {h.get('content', '')}".lower()) if len(w) > 1 and w not in generic_skip}
+                if len(q_toks & h_toks) >= min_ov:
+                    cl.append(h)
+            days = [d for d in (_parse_iso_days(h.get("timestamp", "")) for h in cl) if d is not None]
+            if len(days) >= 2:
+                days_s = sorted(days)
+                min_dt = min(days_s[i + 1] - days_s[i] for i in range(len(days_s) - 1))
+                max_dt = days_s[-1] - days_s[0]
+            else:
+                min_dt = 1e9
+                max_dt = 0.0
+            titles = [str(h.get("title", "")).lower() for h in cl]
+            feats.append((len(cl), min_dt, max_dt, titles))
+
+        candidate_rules: list[tuple[str, list[bool]]] = []
+        for k in (2, 3):
+            for thr in (2.0, 5.0, 14.0, 30.0, 65.0, 180.0, 1e9):
+                candidate_rules.append(
+                    (f"ov{min_ov}:n=={k}&min_dt<={thr:g}", [n == k and mn <= thr for n, mn, _mx, _ts in feats])
+                )
+            for thr in (0.0, 30.0, 50.0):
+                candidate_rules.append(
+                    (f"ov{min_ov}:n=={k}&max_dt>={thr:g}", [n == k and mx >= thr for n, _mn, mx, _ts in feats])
+                )
+        for thr in (2.0, 5.0, 14.0, 30.0, 65.0):
+            candidate_rules.append(
+                (f"ov{min_ov}:n>=2&min_dt<={thr:g}", [n >= 2 and mn <= thr for n, mn, _mx, _ts in feats])
+            )
+        candidate_rules.append(
+            (
+                f"ov{min_ov}:n==2&no_title_meta",
+                [
+                    n == 2 and not any(w in title for title in ts for w in ("close", "retrospective", "update", "note"))
+                    for n, _mn, _mx, ts in feats
+                ],
+            )
+        )
+
+        for rname, preds in candidate_rules:
+            f1_all = _compute_f1(preds, all_labels)
+            f1_ood = _compute_f1([preds[i] for i in ood_idx], ood_labels) if ood_idx else 0.0
+            if f1_all > best_struct_all_f1:
+                best_struct_all_f1 = f1_all
+                best_struct_rule = rname
+            if f1_ood > best_struct_ood_f1:
+                best_struct_ood_f1 = f1_ood
+
     kw_f1 = (2 * kw_tp / (2 * kw_tp + kw_fp + kw_fn)) if (2 * kw_tp + kw_fp + kw_fn) > 0 else 0.0
     st_f1 = (2 * st_tp / (2 * st_tp + st_fp + st_fn)) if (2 * st_tp + st_fp + st_fn) > 0 else 0.0
+    vp_recall = (clarify_vp_ok / clarify_total) if clarify_total > 0 else 0.0
     return {
-        "passed": len(corpus_leaks) == 0 and len(suffix_leaks) == 0 and kw_f1 == 0.0 and st_f1 == 0.0,
+        "passed": (
+            len(corpus_leaks) == 0
+            and len(suffix_leaks) == 0
+            and kw_f1 == 0.0
+            and st_f1 == 0.0
+            and best_struct_all_f1 < 0.60
+            and best_struct_ood_f1 < 0.60
+            and vp_recall == 1.0
+        ),
         "corpus_prompt_leaks": corpus_leaks,
         "suffix_fingerprint_leaks": suffix_leaks[:10],
         "keyword_attacker_clarify_f1": round(kw_f1, 4),
         "structural_gmail_re_attacker_clarify_f1": round(st_f1, 4),
+        "structural_cluster_dt_attacker_max_f1": round(best_struct_all_f1, 4),
+        "structural_cluster_dt_attacker_ood_max_f1": round(best_struct_ood_f1, 4),
+        "structural_cluster_dt_best_rule": best_struct_rule,
+        "clarify_both_vps_top5_recall": round(vp_recall, 4),
     }
 
 

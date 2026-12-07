@@ -540,8 +540,8 @@ def mcnemar_test(
     }
 
 
-def holm_bonferroni(p_values: Sequence[float]) -> list[float]:
-    """Apply step-down Holm-Bonferroni family-wise error rate correction to a sequence of p-values."""
+def _holm_bonferroni_raw(p_values: Sequence[float]) -> list[float]:
+    """Step-down Holm-Bonferroni FWER adjustment returning full-precision floats."""
     m = len(p_values)
     if m == 0:
         return []
@@ -551,8 +551,13 @@ def holm_bonferroni(p_values: Sequence[float]) -> list[float]:
     for rank, (orig_idx, pval) in enumerate(indexed):
         val = min(1.0, float(pval) * (m - rank))
         running_max = max(running_max, val)
-        adjusted[orig_idx] = round(running_max, 6)
+        adjusted[orig_idx] = running_max
     return adjusted
+
+
+def holm_bonferroni(p_values: Sequence[float]) -> list[float]:
+    """Apply step-down Holm-Bonferroni family-wise error rate correction to a sequence of p-values."""
+    return [round(v, 6) for v in _holm_bonferroni_raw(p_values)]
 
 
 def cluster_paired_sign_test(
@@ -904,6 +909,8 @@ def compare_systems(
 
     names = list(systems.keys())
     pairwise: list[dict[str, Any]] = []
+    raw_mc_ps: list[float] = []
+    raw_cl_ps: list[float] = []
     for i in range(len(names)):
         for j in range(i + 1, len(names)):
             a_name, b_name = names[i], names[j]
@@ -915,16 +922,23 @@ def compare_systems(
                 [aligned_maps[b_name][tid] for tid in common_ids],
             )
             cl_test = cluster_paired_sign_test(records_by_sys[a_name], records_by_sys[b_name])
+            raw_mc_ps.append(_exact_two_sided_sign_p(mc["n10_a_only"], mc["discordant"]))
+            raw_cl_ps.append(
+                _exact_two_sided_sign_p(
+                    cl_test["a_better_clusters"],
+                    cl_test["a_better_clusters"] + cl_test["b_better_clusters"],
+                )
+            )
             pairwise.append({"system_a": a_name, "system_b": b_name, **mc, **cl_test})
 
-    # Apply Holm-Bonferroni correction across all pairwise exact McNemar p-values
+    # Apply Holm-Bonferroni correction on full-precision unrounded exact p-values before display rounding
     if pairwise:
-        adj_ps = holm_bonferroni([p["p_value_exact"] for p in pairwise])
-        adj_cl_ps = holm_bonferroni([p["p_value_cluster_sign"] for p in pairwise])
-        for entry, p_adj, p_cl_adj in zip(pairwise, adj_ps, adj_cl_ps):
-            entry["p_value_holm"] = p_adj
+        raw_adj_ps = _holm_bonferroni_raw(raw_mc_ps)
+        raw_adj_cl_ps = _holm_bonferroni_raw(raw_cl_ps)
+        for entry, p_adj, p_cl_adj in zip(pairwise, raw_adj_ps, raw_adj_cl_ps):
+            entry["p_value_holm"] = round(p_adj, 6)
             entry["significant_holm_0_05"] = p_adj < 0.05
-            entry["p_value_cluster_holm"] = p_cl_adj
+            entry["p_value_cluster_holm"] = round(p_cl_adj, 6)
 
     return {
         "n_resamples": int(n_resamples),
@@ -1026,16 +1040,18 @@ def render_markdown_report(
             f"| {_ax_cell('axiom_4')} | {_ax_cell('resolved_conflict')} |"
         )
 
+    sec_idx = 3
     if pairwise:
         lines.extend(
             [
                 "",
-                "## 3. Pairwise Significance Tests (Task McNemar + Holm-Bonferroni & Cluster Sign Test)",
+                f"## {sec_idx}. Pairwise Significance Tests (Task McNemar + Holm-Bonferroni & Cluster Sign Test)",
                 "",
                 "| System A | System B | n_paired | Δ (B - A) | Task p (exact) | Task p (Holm) | Cluster p (sign) | Sig (Holm α=0.05) |",
                 "|---|---|---:|---:|---:|---:|---:|:---:|",
             ]
         )
+        sec_idx += 1
         for p in pairwise:
             sig = "Yes" if p.get("significant_holm_0_05") else "No"
             lines.append(
@@ -1048,7 +1064,7 @@ def render_markdown_report(
     lines.extend(
         [
             "",
-            "## 4. Efficiency Diagnostics",
+            f"## {sec_idx}. Efficiency Diagnostics",
             "",
             "| System | Mean Search Calls | Mean DWH Calls | Mean Tool Calls | Mean Tokens | Mean Latency (s) |",
             "|---|---:|---:|---:|---:|---:|",

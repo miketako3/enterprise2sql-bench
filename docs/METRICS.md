@@ -107,11 +107,11 @@ Because multiple tasks share an underlying policy cluster (violating strict i.i.
 ## 6. Generating Markdown & LaTeX (`booktabs`) Reports via CLI
 
 ```bash
-# Recompute full v4.1 multi-architecture & cross-tier reports + paper tables
+# Recompute full v4.2 multi-architecture & cross-tier reports + paper tables
 python3 scripts/evaluate_v4_suite.py
 
 # Evaluate and report any custom prediction JSONL
-e2s-bench eval --predictions my_preds.jsonl --split test_ood_public --subset --output /tmp/my_eval.json
+e2s-bench eval --predictions my_preds.jsonl --db artifacts/redwood_dwh.duckdb --split test_ood_public --subset --output /tmp/my_eval.json
 e2s-bench report /tmp/my_eval.json --format markdown
 e2s-bench report /tmp/my_eval.json --format latex --label tab:my_results --output /tmp/my_results.tex
 ```

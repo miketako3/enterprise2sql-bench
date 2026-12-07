@@ -1,6 +1,6 @@
 # Reproducibility Guide (`REPRODUCIBILITY.md`)
 
-This document describes how to deterministically reproduce the **Enterprise2SQL-Bench v4.1** environment, 15-table opaque legacy DuckDB DWH (23,043 rows), 5,000-document offline corporate haystack (and optional 50,000-document pinned `EnterpriseRAG-Bench` overlay), automated 5-attacker Red-Team suite, Integrity Audits, statistical evaluation tables, and deterministic figures from a clean machine or container.
+This document describes how to deterministically reproduce the **Enterprise2SQL-Bench v4.2** environment, 15-table opaque legacy DuckDB DWH (23,043 rows), 5,000-document offline corporate haystack (and optional 50,000-document pinned `EnterpriseRAG-Bench` overlay), automated 5-attacker Red-Team suite, Integrity Audits, statistical evaluation tables, and deterministic figures from a clean machine or container.
 
 ---
 
@@ -8,14 +8,14 @@ This document describes how to deterministically reproduce the **Enterprise2SQL-
 
 | Component | Exact Pin / Value | Notes |
 |---|---|---|
-| Package Release | `enterprise2sql-bench==0.0.1` | Benchmark Spec **v4.1** (Public Policy-Disjoint OOD Edition) |
+| Package Release | `enterprise2sql-bench==0.0.1` | Benchmark Spec **v4.2** (Public Policy-Disjoint OOD Edition) |
 | Upstream Corpus (`--full` mode) | `onyx-dot-app/EnterpriseRAG-Bench` (MIT) | Hugging Face Dataset (`data/documents/test.parquet`, schema `doc_id, source_type, title, content`) |
 | Pinned Commit SHA | `69916e31c68aa5963c00248fd7f0bc12d04fd235` | Immutable HF resolve URL |
 | Pinned Parquet SHA-256 | `6b0747bf160af9427b12101537d53056ac592ada9831c1a98ae01fa50a8d2a9f` | Verified before ingestion in `builder.py` |
-| Default Offline Corpus (`--quick` mode) | 5,000 documents (`53` chaos + `4,947` synthetic corporate haystack) | Deterministic, ~2s build, passes all 5 upgraded Red-Team attackers |
+| Default Offline Corpus (`--quick` mode) | 5,000 documents (`55` chaos + `4,945` synthetic corporate haystack) | Deterministic, ~2s build, passes all 5 upgraded Red-Team attackers |
 | Primary CLI / Reproduce Seed | `--seed 42` | Canonical default across CLI, DWH builder, task generator, and Bootstrap CIs |
-| Canonical DWH Materialization Seed | `20251201` (mapped automatically from `--seed 42`) | Guarantees 400/400 exact (`<= 1e-2`) match across `dev` (240) and `test_ood_public` (240); `threads=1` deterministic aggregation |
-| FTS5 Sampling Determinism | `ORDER BY md5(CAST(doc_id AS VARCHAR) \|\| '_42')` | Invariant to CPU core / DuckDB thread count |
+| Canonical DWH Materialization Seed | `20251201` (mapped automatically from `--seed 42`) | Guarantees 400/400 exact (`<= 1e-2`) match across `dev` (200 SQL + 40 Clarify = 240) and `test_ood_public` (200 SQL + 40 Clarify = 240); `threads=1` deterministic aggregation |
+| FTS5 Sampling Determinism | `ORDER BY md5(COALESCE(CAST(doc_id AS VARCHAR), '') \|\| '_42')` | Invariant to CPU core / DuckDB thread count |
 | Statistical CIs & Resampling | `n_resamples=10000`, `seed=42` | Wilson Score, Clopper-Pearson, Task & Policy-Cluster Block Bootstrap (`numpy.random.default_rng(42)`) |
 | Python Lockfile | [`requirements-lock.txt`](./requirements-lock.txt) | Pinned Python 3.11+ dependencies (including build deps for offline `--no-build-isolation`) |
 | Artifact Digests | [`SHA256SUMS`](./SHA256SUMS) | Complete manifest checked by `scripts/verify_checksums.py` (rejects modified, missing, or untracked files) |
@@ -34,7 +34,7 @@ make reproduce-quick
 ```
 
 ### Option B: Full 50,000-Document Corpus Reproduction (`make reproduce`)
-Downloads the pinned `onyx-dot-app/EnterpriseRAG-Bench@69916e31c68aa5963c00248fd7f0bc12d04fd235` parquet (~1.4 GB, SHA-256 verified and cached in `.cache/enterprise2sql/`), overlays all 53 chaos documents onto 49,947 real enterprise documents (`50,000` total FTS5 documents), runs all Integrity Audits and Red-Team checks, and writes `artifacts/reproduce_manifest.json`:
+Downloads the pinned `onyx-dot-app/EnterpriseRAG-Bench@69916e31c68aa5963c00248fd7f0bc12d04fd235` parquet (~1.4 GB, SHA-256 verified and cached in `.cache/enterprise2sql/`), overlays all 55 chaos documents onto 1,500 Redwood operational schedule logs + 48,445 real enterprise documents (`50,000` total FTS5 documents), runs all Integrity Audits and Red-Team checks, and writes `artifacts/reproduce_manifest.json`:
 
 ```bash
 make reproduce

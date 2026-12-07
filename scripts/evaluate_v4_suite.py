@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate all frozen Enterprise2SQL-Bench v4.0 prediction suites and emit reports + LaTeX tables.
+"""Evaluate all frozen Enterprise2SQL-Bench v4.2 prediction suites and emit reports + LaTeX tables.
 
 Evaluates:
   1. Primary 6-architecture Dev-60 & OOD-60 matrix on Gemini Flash (12 runs, 720 evaluations)

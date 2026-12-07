@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 import threading
@@ -110,11 +111,20 @@ _FORBIDDEN_IO_FUNCTIONS: frozenset[str] = frozenset(
         "DISABLE_LOGGING",
         "ENABLE_PROFILING",
         "DISABLE_PROFILING",
+        "ENABLE_PROFILE",
+        "DISABLE_PROFILE",
+        "CHECKPOINT",
         "FORCE_CHECKPOINT",
+        "ENABLE_CHECKPOINT_ON_SHUTDOWN",
+        "DISABLE_CHECKPOINT_ON_SHUTDOWN",
+        "WRITE_LOG",
+        "ADD_PARQUET_KEY",
+        "JSON_SERIALIZE_PLAN",
         "ADD_GRAMMAR_EXTENSION",
         "REMOVE_GRAMMAR_EXTENSION",
         "CREATE_EXTERNAL_RESOURCE",
         "REGISTER_EXTERNAL_RESOURCE",
+        "REGISTER_EXTERNAL_RESOURCE_TYPE",
         "DEREGISTER_EXTERNAL_RESOURCE",
         "DESTROY_EXTERNAL_RESOURCE",
         "ARROW_SCAN",
@@ -182,7 +192,7 @@ def _effective_path_parts(resolved: Path) -> tuple[str, ...]:
 _RAW_SCAN_PATTERNS = (
     re.compile(r"\bsqlite_master\b", re.IGNORECASE),
     re.compile(r"\bsqlite_schema\b", re.IGNORECASE),
-    re.compile(r"\bselect\b.+\bfrom\b\s+\bdocs_fts(?:_[a-z0-9_]+)?\b", re.IGNORECASE),
+    re.compile(r"\bselect\b.+\bfrom\b\s+\bdocs_fts(?:_[a-z0-9_]+)?\b", re.IGNORECASE | re.DOTALL),
     re.compile(r"\bdocs_fts_(?:content|data|docsize|idx|config)\b", re.IGNORECASE),
     re.compile(r"\bpragma\b", re.IGNORECASE),
 )
@@ -426,9 +436,15 @@ def validate_readonly_sql(sql: str, conn: duckdb.DuckDBPyConnection | None = Non
     if ";" in cleaned:
         raise ReadOnlyViolationError("Multi-statement SQL queries are prohibited.")
 
-    # Reject DuckDB replacement scans (`FROM '/etc/passwd'`, `DESCRIBE '/etc/passwd'`, comma-join scans)
-    if re.search(r"\b(?:FROM|JOIN|DESCRIBE|DESC|SUMMARIZE)\s+'__STR__'", cleaned, re.IGNORECASE):
-        raise ReadOnlyViolationError("File replacement scans (string literals in FROM/JOIN/DESCRIBE/SUMMARIZE) are prohibited.")
+    # Reject DuckDB replacement scans (`FROM '/etc/passwd'`, `TABLE '/x'`, `UNPIVOT '/x'`, `DESCRIBE TABLE '/x'`, comma-joins)
+    if re.search(
+        r"\b(?:FROM|JOIN|UNPIVOT|PIVOT|TABLE|(?:DESCRIBE|DESC|SUMMARIZE)(?:\s+TABLE)?)\s*(?:\(\s*)*'__STR__'",
+        cleaned,
+        re.IGNORECASE,
+    ):
+        raise ReadOnlyViolationError(
+            "File replacement scans (string literals in FROM/JOIN/TABLE/PIVOT/UNPIVOT/DESCRIBE/SUMMARIZE) are prohibited."
+        )
     if _has_comma_join_replacement_scan(cleaned):
         raise ReadOnlyViolationError("File replacement scans (comma-join string literal in FROM clause) are prohibited.")
 
@@ -492,8 +508,13 @@ class ReadOnlyDWH:
         timeout_sec: float = 10.0,
         max_rows: int = 1000,
     ) -> None:
-        if timeout_sec <= 0:
-            raise ValueError("timeout_sec must be > 0.")
+        if (
+            not isinstance(timeout_sec, (int, float))
+            or isinstance(timeout_sec, bool)
+            or not math.isfinite(float(timeout_sec))
+            or float(timeout_sec) <= 0
+        ):
+            raise ValueError("timeout_sec must be a finite number > 0.")
         if max_rows <= 0:
             raise ValueError("max_rows must be > 0.")
 
@@ -541,9 +562,17 @@ class ReadOnlyDWH:
         row_cap = self.max_rows if max_rows is None else min(int(max_rows), self.max_rows)
         if row_cap <= 0:
             raise ValueError("max_rows must be > 0.")
-        timeout = self.timeout_sec if timeout_sec is None else min(float(timeout_sec), self.timeout_sec)
-        if timeout <= 0:
-            raise ValueError("timeout_sec must be > 0.")
+        if timeout_sec is not None:
+            if (
+                not isinstance(timeout_sec, (int, float))
+                or isinstance(timeout_sec, bool)
+                or not math.isfinite(float(timeout_sec))
+                or float(timeout_sec) <= 0
+            ):
+                raise ValueError("timeout_sec must be a finite number > 0.")
+            timeout = min(float(timeout_sec), self.timeout_sec)
+        else:
+            timeout = self.timeout_sec
 
         timed_out = threading.Event()
 

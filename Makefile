@@ -8,7 +8,7 @@ WORK_DIR ?= artifacts
 DOCKER_IMAGE ?= enterprise2sql-bench:0.0.1
 
 help:
-	@echo "Enterprise2SQL-Bench v4.0 Reproducibility & Verification Targets:"
+	@echo "Enterprise2SQL-Bench v4.2 Reproducibility & Verification Targets:"
 	@echo "  make install          Install package and dev dependencies editable"
 	@echo "  make test             Run full pytest suite"
 	@echo "  make audit            Run integrity audit, zero-leak check, paper check, and SHA256SUMS"
@@ -16,8 +16,8 @@ help:
 	@echo "  make checksums        Verify SHA256SUMS for tracked data, reports, and assets"
 	@echo "  make reproduce        Full deterministic rebuild (pinned HF 50,000-doc corpus + DWH + audits)"
 	@echo "  make reproduce-quick  Fast offline deterministic rebuild (5,000-doc haystack + DWH + audits)"
-	@echo "  make report           Re-score archived v4.0 predictions & emit Markdown + LaTeX tables"
-	@echo "  make figures          Regenerate publication PDF/PNG figures from v4.0 evaluation JSONs"
+	@echo "  make report           Re-score archived v4.2 predictions & emit Markdown + LaTeX tables"
+	@echo "  make figures          Regenerate publication PDF/PNG figures from v4.2 evaluation JSONs"
 	@echo "  make paper            Build camera-ready PDF (paper/main.tex)"
 	@echo "  make paper-anon       Build double-blind anonymous PDF for TMLR/DMLR review"
 	@echo "  make paper-check      Run static LaTeX syntax, citation, cross-ref, and anonymity checks"

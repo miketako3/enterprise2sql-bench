@@ -1,4 +1,4 @@
-"""Automated Adversarial Red-Team CI Suite for Enterprise2SQL-Bench v4.0 (Axioms 1-4).
+"""Automated Adversarial Red-Team CI Suite for Enterprise2SQL-Bench v4.2 (Axioms 1-4).
 
 Proves mathematically and empirically on a live built DWH + FTS5 index that:
   - Attack 1a (DB-only multiplier ratio estimation across MAX/MEAN/MEDIAN/P90/P95/P99) fails (>1.0% error on all 36 ratios).
@@ -72,15 +72,20 @@ def test_five_automated_redteam_attackers_defeated(tmp_path: Path):
     assert a1b["db_only_event_replay_classifier_best_f1"] < 0.70
     assert a2["raw_question_bm25_top5_hits"] == 0
     assert a2["raw_question_tfidf_top5_hits"] == 0
+    assert a2["date_expansion_bm25_top5_hits"] == 0
     assert a2["lexical_overlap_count"] == 0
     assert a2["question_db_code_leaks"] == []
     assert a2["undiscoverable_clusters"] == []
     assert a3["naive_recency_oracle_accuracy_pct"] == 0.0
     assert a3["always_oldest_oracle_accuracy_pct"] == 0.0
+    assert a3["zero_db_lexical_selector_max_acc_pct"] <= 70.0
     assert a3["binding_keyword_giveaways"] == []
     assert a3["inline_role_parenthetical_leaks"] == []
     assert a4["keyword_attacker_clarify_f1"] == 0.0
     assert a4["structural_gmail_re_attacker_clarify_f1"] == 0.0
+    assert a4["structural_cluster_dt_attacker_max_f1"] < 0.60
+    assert a4["structural_cluster_dt_attacker_ood_max_f1"] < 0.60
+    assert a4["clarify_both_vps_top5_recall"] == 1.0
     assert a4["corpus_prompt_leaks"] == []
     assert a4["suffix_fingerprint_leaks"] == []
 

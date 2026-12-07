@@ -1,4 +1,4 @@
-"""Deterministic 15-table DuckDB DWH & FTS5 Chaos Corpus Builder (Enterprise2SQL-Bench v4.0).
+"""Deterministic 15-table DuckDB DWH & FTS5 Chaos Corpus Builder (Enterprise2SQL-Bench v4.2).
 
 Anti-exploit guarantees verified by automated Red-Team CI (`enterprise2sql.redteam`):
 1. Heavy-tailed Log-Normal billing & invoice amounts with per-account and per-SKU random scales,
@@ -627,36 +627,73 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
 def _generate_offline_background_docs(seed: int, count: int) -> list[tuple[str, str, str, str, str]]:
     """Generate `count` deterministic realistic everyday enterprise background documents.
 
-    Provides a 5,000-document offline corporate haystack (Slack, Gmail, Confluence, GitHub,
-    HubSpot, Fireflies) with realistic operational chatter (standups, QBR scheduling, IT,
-    recruiting, CI/CD, travel, facilities, vendor renewals) without introducing conflicting
-    financial policies or breaking Red-Team constructive discoverability.
+    Provides a realistic corporate haystack (Slack, Gmail, Confluence, GitHub, HubSpot, Fireflies)
+    covering everyday 2025 operational windows (`01/01-03/31`, `04/01-06/30`, `07/01-09/30`,
+    `08/01-08/31`, `08/01-08/15`, `09/01-09/30`, `09/15-09/22`, etc.) across workplace, IT,
+    facilities, recruiting, and travel chatter — WITHOUT introducing conflicting financial policies,
+    named leadership authors, or breaking Red-Team constructive discoverability.
     """
     if count <= 0:
         return []
     rng = random.Random(int(seed) + 777)
     sources = ("slack", "gmail", "confluence", "github", "hubspot", "fireflies")
-    teams = ("Platform", "Frontend", "Design", "Workplace", "Recruiting", "IT Helpdesk", "Customer Onboarding", "Field Events", "Data Infra", "Documentation")
-    cities = ("San Francisco", "London", "Dublin", "Austin", "Toronto", "Berlin", "Sydney", "Seoul", "New York", "Seattle")
+    teams = (
+        "Platform Ops",
+        "Frontend",
+        "Design",
+        "Workplace",
+        "Recruiting",
+        "IT Helpdesk",
+        "Onboarding",
+        "Field Events",
+        "Docs Team",
+        "Office Ops",
+    )
+    cities = (
+        "San Francisco",
+        "London",
+        "Dublin",
+        "Austin",
+        "Toronto",
+        "Berlin",
+        "Sydney",
+        "Seoul",
+        "New York",
+        "Seattle",
+    )
+    # Operational 2025 calendar windows matching ordinary corporate scheduling cadences
+    windows = (
+        ("01/01-03/31", "01/01-03/31 (Q1 2025 cycle)", 1, 3),
+        ("04/01-06/30", "04/01-06/30 (Q2 2025 cycle, cutoff 06/22)", 4, 6),
+        ("07/01-09/30", "07/01-09/30 (Q3 2025 cycle)", 7, 9),
+        ("08/01-08/31", "08/01-08/31 (08/01-08/15 checkpoint, August 2025)", 8, 8),
+        ("08/01-08/15", "08/01-08/15 (08/01-08/31 sprint half, August 2025)", 8, 8),
+        ("09/01-09/30", "09/01-09/30 (09/15-09/22 check-in, September 2025)", 9, 9),
+        ("09/15-09/22", "09/15-09/22 (09/01-09/30 drill week, September 2025)", 9, 9),
+        ("02/01-02/28", "02/01-02/28 (winter cycle 2025)", 2, 2),
+        ("05/01-05/15", "05/01-05/15 (spring cycle 2025)", 5, 5),
+        ("10/01-12/31", "10/01-12/31 (Q4 2025 preview)", 10, 12),
+    )
     topics = (
-        ("Weekly Sprint Standup", "Completed sprint backlog grooming for {team} in {city}. Action items: update deployment checklist, review PR lint rules, and coordinate demo slot for Friday afternoon."),
-        ("Office Facilities & Badge Access", "Reminder from {team} ({city} office): elevator maintenance runs Saturday morning; temporary visitor badges must be returned at reception before 18:00 local time."),
-        ("Quarterly QBR Scheduling", "Coordinating customer success kickoff slides and calendar invites for upcoming executive business reviews hosted by our {city} {team} specialists next week."),
-        ("CI Pipeline & Build Cache Note", "Merged dependency cache refresh for {team} unit tests; average runner queue latency dropped by {num} seconds across Linux and arm64 workers."),
-        ("Vendor Renewal & Procurement Intake", "Submitted standard annual SaaS renewal ticket #{ticket} for {team} collaboration seats in {city}; procurement lead time is {num} business days."),
-        ("Recruiting Panel Calibration", "Finalized structured interview rubric for {team} senior roles based in {city}. Please log scorecard feedback within 24 hours of candidate debrief."),
-        ("Travel & Expense Reminder", "Friendly reminder from Workplace Ops: attach itemized hotel and rail receipts for {city} offsite trips within {num} days of return."),
-        ("Documentation Style Update", "Updated internal handbook formatting templates for {team} RFCs and onboarding guides; archived outdated 2023 wikis to read-only space."),
-        ("Field Marketing Booth Logistics", "Shipping banners, lanyards, and demo monitors to the {city} developer summit venue; tracking reference #{ticket}, arrival ETA in {num} days."),
-        ("Customer Onboarding Call Notes", "Walked new technical administrators through SSO SAML setup, webhook retry headers, and sandbox API key rotation with {team} support engineers."),
+        ("Badge Access Roster ({win})", "{team} {city} schedule {win_detail}: return visitor badges at reception before 18:00 local."),
+        ("Office Maintenance Log ({win})", "{team} {city} window {win_detail}: HVAC filter swap and lobby elevator check #{ticket}."),
+        ("Laptop Refresh Queue ({win})", "{team} {city} batch {win_detail}: ship replacement docking stations and chargers (ref #{ticket})."),
+        ("Conference Room AV Check ({win})", "{team} {city} cycle {win_detail}: calibrated room microphones and projector HDMI cables ({num} rooms)."),
+        ("Recruiting Interview Calendar ({win})", "{team} {city} roster {win_detail}: submit panel scorecards within 24 hours for loop #{ticket}."),
+        ("Travel Parking Pass ({win})", "{team} {city} window {win_detail}: validate shuttle passes and transit cards within {num} days."),
+        ("Handbook Style Cleanup ({win})", "{team} {city} cycle {win_detail}: updated wiki heading templates and archived legacy 2023 drafts."),
+        ("Booth Shipping Manifest ({win})", "{team} {city} window {win_detail}: packed banners and demo stands under parcel #{ticket} (ETA {num} days)."),
+        ("Bike Locker Allocation ({win})", "{team} {city} roster {win_detail}: renewed locker keys for commuters at building reception #{ticket}."),
+        ("Cafeteria Menu Rotation ({win})", "{team} {city} cycle {win_detail}: posted seasonal lunch schedule and catering cutoff times ({num}h notice)."),
     )
     out: list[tuple[str, str, str, str, str]] = []
     for idx in range(count):
         src = sources[idx % len(sources)]
+        win_short, win_detail, m_lo, m_hi = windows[idx % len(windows)]
         team = teams[rng.randrange(len(teams))]
         city = cities[rng.randrange(len(cities))]
-        title_base, body_tmpl = topics[rng.randrange(len(topics))]
-        month = rng.randint(1, 9)
+        title_tmpl, body_tmpl = topics[rng.randrange(len(topics))]
+        month = rng.randint(m_lo, m_hi)
         day = rng.randint(1, 28)
         hr = rng.randint(8, 20)
         mn = rng.randint(0, 59)
@@ -664,8 +701,8 @@ def _generate_offline_background_docs(seed: int, count: int) -> list[tuple[str, 
         ticket = 10_000 + idx
         num = rng.randint(3, 45)
         did = f"doc_{hashlib.sha256(f'{seed}:offline_bg:{idx}'.encode()).hexdigest()[:12]}"
-        title = f"[{team}] {title_base} — #{ticket}"
-        body = body_tmpl.format(team=team, city=city, ticket=ticket, num=num)
+        title = f"[{team}] {title_tmpl.format(win=win_short)} — #{ticket}"
+        body = body_tmpl.format(team=team, city=city, ticket=ticket, num=num, win=win_short, win_detail=win_detail)
         out.append((did, src, ts, title, body))
     return out
 
@@ -723,6 +760,11 @@ def build_fts_corpus(
 
         needed_bg = max(0, int(target_total_docs) - len(rows))
         if erb_parquet is not None and needed_bg > 0:
+            # In full-scale mode (>= TARGET_OFFLINE_FTS_DOCS), include Redwood operational
+            # calendar logs alongside pinned EnterpriseRAG-Bench docs so MM/DD window queries
+            # remain thoroughly diluted in both --quick and --full modes.
+            redwood_ops_n = min(1_500, needed_bg // 10) if int(target_total_docs) >= TARGET_OFFLINE_FTS_DOCS else 0
+            erb_limit = needed_bg - redwood_ops_n
             dcon = duckdb.connect(":memory:")
             try:
                 bg_rows = dcon.execute(
@@ -735,16 +777,18 @@ def build_fts_corpus(
                         COALESCE(CAST(content AS VARCHAR), '')
                     FROM read_parquet(?)
                     WHERE content IS NOT NULL AND length(content) > 40
-                    ORDER BY md5(CAST(doc_id AS VARCHAR) || ?)
+                    ORDER BY md5(COALESCE(CAST(doc_id AS VARCHAR), '') || ?)
                     LIMIT ?
                     """,
-                    [str(erb_parquet), f"_{seed}", needed_bg],
+                    [str(erb_parquet), f"_{seed}", erb_limit],
                 ).fetchall()
             finally:
                 dcon.close()
             for idx, (did, src, ts, title, content) in enumerate(bg_rows):
                 anon_id = f"doc_{hashlib.sha256(f'{seed}:bg:{idx}:{did}'.encode()).hexdigest()[:12]}"
                 rows.append((anon_id, src or "enterprise_doc", ts, title or "", (content or "")[:2500]))
+            if redwood_ops_n > 0:
+                rows.extend(_generate_offline_background_docs(seed=seed, count=redwood_ops_n))
         elif needed_bg > 0:
             rows.extend(_generate_offline_background_docs(seed=seed, count=needed_bg))
 
