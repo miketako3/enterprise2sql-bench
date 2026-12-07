@@ -447,7 +447,7 @@ def build_leaderboard_payload(
             "bootstrap_seed": 42,
             "repo_url": "https://github.com/miketako3/enterprise2sql-bench",
             "release_url": "https://github.com/miketako3/enterprise2sql-bench/releases/tag/v0.0.1",
-            "doi": "10.5281/zenodo.PENDING",
+            "doi": "10.5281/zenodo.24940151",
         },
         "ood_clusters": OOD_CLUSTER_CATALOG,
         "significance_highlights": build_significance_highlights(eval_dir),

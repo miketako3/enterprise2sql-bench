@@ -123,7 +123,9 @@
     document.getElementById("meta-spec").textContent = `SPEC ${b.spec_version}`;
     document.getElementById("meta-release").textContent = `RELEASE v${b.release_version}`;
     document.getElementById("kpi-evals").textContent = b.reference_evaluations.toLocaleString();
-    document.getElementById("footer-doi").textContent = `DOI: ${b.doi}`;
+    const doiEl = document.getElementById("footer-doi");
+    doiEl.textContent = `DOI: ${b.doi}`;
+    if (doiEl.tagName === "A") doiEl.href = `https://doi.org/${b.doi}`;
 
     const topOod60 = state.data.tracks.public_ood60.entries[0];
     if (topOod60) {

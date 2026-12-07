@@ -4,7 +4,7 @@
 [![Spec: v4.2](https://img.shields.io/badge/Spec-v4.2%20Red--Team%20Verified-059669.svg)](./docs/BENCHMARK_SPEC.md)
 [![Version: 0.0.1](https://img.shields.io/badge/Release-v0.0.1-2563EB.svg)](https://github.com/miketako3/enterprise2sql-bench/releases/tag/v0.0.1)
 [![Leaderboard](https://img.shields.io/badge/Leaderboard-GitHub%20Pages-C23B22.svg)](https://miketako3.github.io/enterprise2sql-bench/)
-[![Zenodo DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.PENDING-64748B.svg)](https://zenodo.org)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24940151.svg)](https://doi.org/10.5281/zenodo.24940151)
 
 **[Live Leaderboard](https://miketako3.github.io/enterprise2sql-bench/)** | **[English README](./README.md)** | **[日本語 README](./README.ja.md)** | **[Paper (EN)](./docs/PAPER.md)** | **[論文 (JA)](./docs/PAPER.ja.md)** | **[LaTeX Source](./paper/main.tex)** | **[Reproducibility](./REPRODUCIBILITY.md)** | **[Audit Log](./docs/REVIEW_REPORT.md)**
 
@@ -130,7 +130,7 @@ e2s-bench report /tmp/report.json --format markdown
   author       = {Hiruta, Kaito},
   year         = {2026},
   version      = {0.0.1},
-  doi          = {10.5281/zenodo.PENDING},
+  doi          = {10.5281/zenodo.24940152},
   howpublished = {\url{https://github.com/miketako3/enterprise2sql-bench}}
 }
 ```
