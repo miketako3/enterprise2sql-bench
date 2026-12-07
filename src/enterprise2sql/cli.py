@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from enterprise2sql import __version__
 from enterprise2sql.agents import (
     AdaptiveContextGraphAgent,
     GeminiAPIClient,
@@ -68,6 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     data_dir = resolve_data_dir()
 
     parser = argparse.ArgumentParser(prog="e2s-bench", description="Enterprise2SQL-Bench CLI (v4.2)")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     # build

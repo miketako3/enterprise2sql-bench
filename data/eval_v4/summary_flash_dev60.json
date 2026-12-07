@@ -3205,7 +3205,7 @@
       "b_better_clusters": 6,
       "tied_clusters": 6,
       "p_value_cluster_sign": 0.03125,
-      "p_value_holm": 1e-06,
+      "p_value_holm": 0.0,
       "significant_holm_0_05": true,
       "p_value_cluster_holm": 0.28125
     },
@@ -3355,7 +3355,7 @@
       "b_better_clusters": 7,
       "tied_clusters": 4,
       "p_value_cluster_sign": 0.070313,
-      "p_value_holm": 1e-06,
+      "p_value_holm": 0.0,
       "significant_holm_0_05": true,
       "p_value_cluster_holm": 0.5625
     },
@@ -3421,7 +3421,7 @@
       "acc_a_pct": 46.67,
       "acc_b_pct": 93.33,
       "delta_b_minus_a_pp": 46.67,
-      "p_value_exact": 1e-06,
+      "p_value_exact": 0.0,
       "chi2_cc": 21.4412,
       "p_value_chi2_cc": 4e-06,
       "significant_0_05": true,

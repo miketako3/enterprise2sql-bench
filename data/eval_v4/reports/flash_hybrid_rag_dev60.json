@@ -2,6 +2,7 @@
   "split": "dev",
   "total_tasks": 60,
   "missing_predictions": 0,
+  "errored_predictions": 0,
   "duplicate_prediction_ids": [],
   "overall_accuracy": 0.4667,
   "overall_accuracy_pct": 46.67,

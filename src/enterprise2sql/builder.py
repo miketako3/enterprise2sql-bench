@@ -299,7 +299,7 @@ def generate_shuffled_accounts(seed: int = DEFAULT_SEED) -> tuple[list[tuple[str
 
 
 def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
-    """Build the canonical 15-table opaque legacy DuckDB DWH deterministically (v4.0)."""
+    """Build the canonical 15-table opaque legacy DuckDB DWH deterministically (v4.2)."""
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     if db_path.exists():

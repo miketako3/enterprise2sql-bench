@@ -133,7 +133,7 @@ def regenerate_figures(output_dir: Path, cache_root: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Reproduce Enterprise2SQL-Bench v4.0 artifacts deterministically.")
+    parser = argparse.ArgumentParser(description="Reproduce Enterprise2SQL-Bench v4.2 artifacts deterministically.")
     parser.add_argument("--mode", choices=["quick", "full"], default="full", help="quick=offline DWH+chaos docs; full=pinned HF 50,000-doc corpus")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Deterministic RNG seed (default: 42)")
     parser.add_argument("--revision", default=ERB_HF_REVISION, help="Pinned EnterpriseRAG-Bench HF commit SHA")
@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     full_mode = args.mode == "full" or args.erb_parquet is not None
     effective_mode = "full" if full_mode else "quick"
 
-    print(f"=== Enterprise2SQL-Bench v4.0 Reproduce (mode={effective_mode}, seed={args.seed}, rev={args.revision[:12]}) ===")
+    print(f"=== Enterprise2SQL-Bench v4.2 Reproduce (mode={effective_mode}, seed={args.seed}, rev={args.revision[:12]}) ===")
     build_info = build_benchmark(
         work_dir=work_dir,
         chaos_docs_path=DATA_DIR / "chaos_docs.jsonl",

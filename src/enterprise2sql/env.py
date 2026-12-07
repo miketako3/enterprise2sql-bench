@@ -359,29 +359,50 @@ _FROM_END_KEYWORDS: frozenset[str] = frozenset(
 )
 
 
+def _validate_positive_int(val: Any, name: str) -> int:
+    if isinstance(val, bool) or not isinstance(val, int) or val <= 0:
+        raise ValueError(f"{name} must be a positive integer, got {val!r}.")
+    return int(val)
+
+
 def _has_comma_join_replacement_scan(cleaned: str) -> bool:
     """Detect `FROM tbl, '__STR__'` comma-join DuckDB file replacement scans at any paren depth."""
-    tok_re = re.compile(r"'__STR__'|[A-Za-z_][A-Za-z0-9_]*|[(),;]")
+    tok_re = re.compile(r"'__STR__'|[A-Za-z_][A-Za-z0-9_]*|[(),;.]")
     tokens = tok_re.findall(cleaned)
     in_from_stack: list[bool] = [False]
     prev_was_comma = False
+    prev_was_dot = False
 
     for tok in tokens:
+        if tok == ".":
+            prev_was_dot = True
+            prev_was_comma = False
+            continue
         if tok == "(":
             in_from_stack.append(False)
             prev_was_comma = False
+            prev_was_dot = False
             continue
         if tok == ")":
             if len(in_from_stack) > 1:
                 in_from_stack.pop()
             prev_was_comma = False
+            prev_was_dot = False
             continue
         if tok == ";":
             in_from_stack[-1] = False
             prev_was_comma = False
+            prev_was_dot = False
             continue
         if tok == ",":
             prev_was_comma = True
+            prev_was_dot = False
+            continue
+
+        if prev_was_dot:
+            # Dot-qualified member access (e.g. `b.where`) is an identifier, not a clause keyword.
+            prev_was_dot = False
+            prev_was_comma = False
             continue
 
         up = tok.upper()
@@ -515,12 +536,10 @@ class ReadOnlyDWH:
             or float(timeout_sec) <= 0
         ):
             raise ValueError("timeout_sec must be a finite number > 0.")
-        if max_rows <= 0:
-            raise ValueError("max_rows must be > 0.")
+        self.max_rows = _validate_positive_int(max_rows, "max_rows")
 
         self.db_path = Path(db_path) if str(db_path) != ":memory:" else Path(":memory:")
         self.timeout_sec = float(timeout_sec)
-        self.max_rows = int(max_rows)
         self._query_history: list[dict[str, Any]] = []
 
         hardened_config: dict[str, Any] = {
@@ -559,9 +578,11 @@ class ReadOnlyDWH:
     ) -> QueryResult:
         """Execute a validated read-only SQL query with clamped timeout and row-limit caps."""
         validated_sql = validate_readonly_sql(sql, conn=self._conn)
-        row_cap = self.max_rows if max_rows is None else min(int(max_rows), self.max_rows)
-        if row_cap <= 0:
-            raise ValueError("max_rows must be > 0.")
+        row_cap = (
+            self.max_rows
+            if max_rows is None
+            else min(_validate_positive_int(max_rows, "max_rows"), self.max_rows)
+        )
         if timeout_sec is not None:
             if (
                 not isinstance(timeout_sec, (int, float))
@@ -736,10 +757,8 @@ class RestrictedSearchTool:
             raise SearchRestrictionError(
                 f"Search tool budget exceeded (max_calls={self.max_calls})."
             )
-        if int(top_k) < 1:
-            raise ValueError(f"top_k must be >= 1, got {top_k!r}.")
-
-        effective_top_k = min(int(top_k), self.MAX_TOP_K)
+        requested_top_k = _validate_positive_int(top_k, "top_k")
+        effective_top_k = min(requested_top_k, self.MAX_TOP_K)
         fts_query = self._build_safe_fts_query(query)
         ro_uri = f"{self._fts_path.as_uri()}?mode=ro"
 

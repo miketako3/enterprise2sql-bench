@@ -70,7 +70,7 @@ pytest -v
 make reproduce
 ```
 
-### Evaluate a Custom Agent in 12 Lines of Python
+### Evaluate a Custom Agent in 15 Lines of Python
 
 ```python
 from enterprise2sql import BaseAgent, BenchmarkEnv, Evaluator, Prediction

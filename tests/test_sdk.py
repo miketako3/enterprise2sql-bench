@@ -623,3 +623,36 @@ def test_six_reference_llm_agents_e2e_with_mock_client(tmp_path: Path):
             assert pred.answer_value == 12200.0
             assert pred.token_usage["total_tokens"] > 0
             assert pred.latency_sec > 0.0
+
+
+def test_sandbox_dot_qualified_comma_join_and_int_validation(tmp_path: Path):
+    from enterprise2sql.env import validate_readonly_sql
+
+    # Dot-qualified member named after a SQL clause keyword must NOT disable comma-join replacement-scan blocking
+    with pytest.raises(ReadOnlyViolationError):
+        validate_readonly_sql(
+            "SELECT * FROM (SELECT 1 AS x) a JOIN (SELECT 1 AS \"where\") b ON a.x = b.where, '/etc/hosts'"
+        )
+    with pytest.raises(ReadOnlyViolationError):
+        validate_readonly_sql(
+            "SELECT * FROM (SELECT 1 AS x) a JOIN (SELECT 1 AS \"limit\") b ON a.x = b.limit, '/etc/hosts'"
+        )
+
+    # bool and non-finite floats must be rejected with ValueError for max_rows and top_k
+    for bad in (True, False, float("inf"), float("nan"), 0, -1):
+        with pytest.raises(ValueError):
+            ReadOnlyDWH(":memory:", max_rows=bad)  # type: ignore[arg-type]
+
+    fts_path = _build_temp_fts(tmp_path / "mini_int_check.sqlite")
+    tool = RestrictedSearchTool(fts_path, max_calls=10)
+    for bad in (True, False, float("inf"), 0, -2):
+        with pytest.raises(ValueError):
+            tool.search("revenue", top_k=bad)  # type: ignore[arg-type]
+
+    # CLI --version flag works cleanly
+    from enterprise2sql.cli import build_parser
+
+    parser = build_parser()
+    with pytest.raises(SystemExit) as exc_info:
+        parser.parse_args(["--version"])
+    assert exc_info.value.code == 0

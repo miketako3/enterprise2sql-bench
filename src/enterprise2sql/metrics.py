@@ -706,6 +706,7 @@ def compute_metrics(
             ran_ok = not reason.startswith("sql_execution_error") and reason not in {
                 "missing_prediction",
                 "missing_sql_and_value",
+                "runner_error",
                 "non_numeric_answer",
                 "non_finite_answer",
                 "null_sql_result",
@@ -801,7 +802,7 @@ def compute_metrics(
 
     ood_summary = _proportion_summary(ood_outcomes, n_resamples=n_resamples, seed=seed + 4) if ood_outcomes else None
     if ood_summary is not None:
-        ocb = cluster_bootstrap_ci(ood_cluster_outcomes, n_resamples=n_resamples, seed=seed + 40)
+        ocb = cluster_bootstrap_ci(ood_cluster_outcomes, n_resamples=n_resamples, seed=seed)
         ood_summary["ci_95_cluster_bootstrap"] = [round(ocb["ci_low"], 2), round(ocb["ci_high"], 2)]
         ood_summary["n_clusters"] = ocb["n_clusters"]
 
@@ -935,10 +936,11 @@ def compare_systems(
     if pairwise:
         raw_adj_ps = _holm_bonferroni_raw(raw_mc_ps)
         raw_adj_cl_ps = _holm_bonferroni_raw(raw_cl_ps)
-        for entry, p_adj, p_cl_adj in zip(pairwise, raw_adj_ps, raw_adj_cl_ps):
-            entry["p_value_holm"] = round(p_adj, 6)
+        for entry, p_raw, p_adj, p_cl_adj in zip(pairwise, raw_mc_ps, raw_adj_ps, raw_adj_cl_ps):
+            entry["p_value_exact"] = 0.0 if p_raw < 1e-6 else round(p_raw, 6)
+            entry["p_value_holm"] = 0.0 if p_adj < 1e-6 else round(p_adj, 6)
             entry["significant_holm_0_05"] = p_adj < 0.05
-            entry["p_value_cluster_holm"] = round(p_cl_adj, 6)
+            entry["p_value_cluster_holm"] = 0.0 if p_cl_adj < 1e-6 else round(p_cl_adj, 6)
 
     return {
         "n_resamples": int(n_resamples),

@@ -2,6 +2,7 @@
   "split": "test_ood_public",
   "total_tasks": 60,
   "missing_predictions": 0,
+  "errored_predictions": 0,
   "duplicate_prediction_ids": [],
   "overall_accuracy": 0.4167,
   "overall_accuracy_pct": 41.67,

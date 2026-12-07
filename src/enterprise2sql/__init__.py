@@ -1,4 +1,4 @@
-"""Enterprise2SQL-Bench: Benchmarking Data Analysis Agents under Enterprise Chaos (v4.0)."""
+"""Enterprise2SQL-Bench: Benchmarking Data Analysis Agents under Enterprise Chaos (v4.2)."""
 
 from enterprise2sql.agent import BaseAgent, Prediction, get_task_id
 from enterprise2sql.env import (

@@ -12,6 +12,7 @@ Exact McNemar (Holm-Bonferroni corrected), and Policy-Cluster Paired Exact Sign 
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 from typing import Any
@@ -31,21 +32,28 @@ PREDS_DIR = REPO_ROOT / "data/eval_v4/preds"
 REPORTS_DIR = REPO_ROOT / "data/eval_v4/reports"
 TABLES_DIR = REPO_ROOT / "paper/tables"
 
-ALL_ARCHS = [
-    "pure_nl2sql",
-    "bm25_rag",
-    "hybrid_rag",
-    "static_dev_graph",
-    "react_agent",
-    "adaptive_graph",
-]
+def _load_suite_status_module():
+    """Import the sibling status module (works both as a script and when imported from tests)."""
+    try:
+        import eval_suite_status  # type: ignore[import-not-found]
+    except ImportError:
+        import sys
 
-PRO_ARCHS = [
-    "static_dev_graph",
-    "bm25_rag",
-    "react_agent",
-    "adaptive_graph",
-]
+        spec = importlib.util.spec_from_file_location(
+            "eval_suite_status", Path(__file__).resolve().parent / "eval_suite_status.py"
+        )
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module  # required before exec for dataclass resolution
+        spec.loader.exec_module(module)
+        return module
+    return eval_suite_status
+
+
+_suite_status = _load_suite_status_module()
+# Single source of truth for the 22-run suite layout (shared with scripts/eval_suite_status.py).
+ALL_ARCHS = list(_suite_status.ALL_ARCHS)
+PRO_ARCHS = list(_suite_status.PRO_ARCHS)
 
 
 def _write_json(path: Path, data: Any) -> None:
@@ -146,6 +154,10 @@ def render_cross_tier_latex(
 
 
 def main() -> int:
+    # 0. Pre-flight gate: never score a suite that contains runner errors or missing tasks
+    #    (e.g. a run interrupted by model-quota exhaustion) as if they were model failures.
+    _suite_status.assert_suite_complete(PREDS_DIR, REPO_ROOT / "data")
+
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     TABLES_DIR.mkdir(parents=True, exist_ok=True)
 

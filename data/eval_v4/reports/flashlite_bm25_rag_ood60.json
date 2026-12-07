@@ -2,6 +2,7 @@
   "split": "test_ood_public",
   "total_tasks": 60,
   "missing_predictions": 0,
+  "errored_predictions": 0,
   "duplicate_prediction_ids": [],
   "overall_accuracy": 0.3,
   "overall_accuracy_pct": 30.0,
@@ -200,7 +201,7 @@
       ],
       "ci_95_cluster_bootstrap": [
         10.0,
-        51.71
+        51.67
       ],
       "n_clusters": 12
     },

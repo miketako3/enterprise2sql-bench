@@ -134,6 +134,8 @@ class GeminiAPIClient(LLMClient):
                 "responseMimeType": "application/json",
             },
         }
+        if json_schema:
+            payload["generationConfig"]["responseSchema"] = json_schema
         if system_parts:
             payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
 
@@ -178,11 +180,20 @@ class OpenAICompatibleClient(LLMClient):
         temperature: float = 0.0,
     ) -> LLMResponse:
         url = f"{self.base_url}/chat/completions"
+        response_format: dict[str, Any] = {"type": "json_object"}
+        if json_schema:
+            response_format = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "enterprise2sql_response",
+                    "schema": json_schema,
+                },
+            }
         payload = {
             "model": self.model_id,
             "messages": messages,
             "temperature": float(temperature),
-            "response_format": {"type": "json_object"},
+            "response_format": response_format,
         }
         req = urllib.request.Request(
             url,

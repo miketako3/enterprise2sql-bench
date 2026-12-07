@@ -2232,7 +2232,7 @@
           85.56
         ],
         "ci_95_cluster_bootstrap": [
-          55.0,
+          53.33,
           96.67
         ],
         "n_clusters": 12
@@ -3205,7 +3205,7 @@
       "b_better_clusters": 5,
       "tied_clusters": 7,
       "p_value_cluster_sign": 0.0625,
-      "p_value_holm": 1e-06,
+      "p_value_holm": 0.0,
       "significant_holm_0_05": true,
       "p_value_cluster_holm": 0.4375
     },
@@ -3230,7 +3230,7 @@
       "b_better_clusters": 5,
       "tied_clusters": 7,
       "p_value_cluster_sign": 0.0625,
-      "p_value_holm": 1e-06,
+      "p_value_holm": 0.0,
       "significant_holm_0_05": true,
       "p_value_cluster_holm": 0.4375
     },
@@ -3371,7 +3371,7 @@
       "acc_a_pct": 41.67,
       "acc_b_pct": 76.67,
       "delta_b_minus_a_pp": 35.0,
-      "p_value_exact": 1e-06,
+      "p_value_exact": 0.0,
       "chi2_cc": 19.0476,
       "p_value_chi2_cc": 1.3e-05,
       "significant_0_05": true,
@@ -3405,7 +3405,7 @@
       "b_better_clusters": 6,
       "tied_clusters": 6,
       "p_value_cluster_sign": 0.03125,
-      "p_value_holm": 1e-06,
+      "p_value_holm": 0.0,
       "significant_holm_0_05": true,
       "p_value_cluster_holm": 0.375
     },
@@ -3446,7 +3446,7 @@
       "acc_a_pct": 41.67,
       "acc_b_pct": 76.67,
       "delta_b_minus_a_pp": 35.0,
-      "p_value_exact": 1e-06,
+      "p_value_exact": 0.0,
       "chi2_cc": 19.0476,
       "p_value_chi2_cc": 1.3e-05,
       "significant_0_05": true,
@@ -3480,7 +3480,7 @@
       "b_better_clusters": 6,
       "tied_clusters": 6,
       "p_value_cluster_sign": 0.03125,
-      "p_value_holm": 1e-06,
+      "p_value_holm": 0.0,
       "significant_holm_0_05": true,
       "p_value_cluster_holm": 0.375
     },

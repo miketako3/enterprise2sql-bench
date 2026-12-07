@@ -70,7 +70,7 @@ pytest -v
 make reproduce
 ```
 
-### 独自エージェントを 12 行の Python で評価する
+### 独自エージェントを 15 行の Python で評価する
 
 ```python
 from enterprise2sql import BaseAgent, BenchmarkEnv, Evaluator, Prediction

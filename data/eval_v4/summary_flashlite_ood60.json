@@ -643,7 +643,7 @@
         ],
         "ci_95_cluster_bootstrap": [
           10.0,
-          51.71
+          51.67
         ],
         "n_clusters": 12
       },
@@ -2233,7 +2233,7 @@
         ],
         "ci_95_cluster_bootstrap": [
           21.67,
-          68.33
+          70.0
         ],
         "n_clusters": 12
       },

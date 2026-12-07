@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use Enterprise2SQL-Bench in your research, please cite it using the metadata below."
+type: software
+title: "Enterprise2SQL-Bench: Benchmarking Data Analysis AI Agents under Organizational Context Chaos"
+authors:
+  - family-names: "Hiruta"
+    given-names: "Kaito"
+version: "0.0.1"
+date-released: "2026-12-07"
+license: "MIT"
+repository-code: "https://github.com/miketako3/enterprise2sql-bench"
+url: "https://github.com/miketako3/enterprise2sql-bench"
+keywords:
+  - "text-to-sql"
+  - "data-analysis-agents"
+  - "benchmark"
+  - "enterprise-rag"
+  - "knowledge-conflict"
+  - "out-of-distribution"
+  - "duckdb"
+abstract: >-
+  Enterprise2SQL-Bench (Spec v4.2, released as v0.0.1) is a deterministic,
+  Red-Team-audited benchmark evaluating data analysis AI agents under
+  organizational context chaos across an opaque 15-table DuckDB warehouse
+  (23,043 rows), 55 chaos policy documents embedded in a 5,000-doc offline or
+  50,000-doc full corpus, and 480 tasks spanning 24 policy-disjoint clusters
+  (12 Dev + 12 unseen public OOD) testing Schema Opaqueness, Strictly
+  Lexically Disjoint Hidden Policies, False Recency vs. Organizational
+  Authority, and Undecidable Epistemic Conflict with Resolved-Conflict controls.

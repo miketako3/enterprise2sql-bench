@@ -42,9 +42,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "sql":
-        with ReadOnlyDWH(args.db, timeout_sec=10.0, max_rows=args.max_rows) as dwh:
+        capped_rows = max(1, min(int(args.max_rows), 100))
+        with ReadOnlyDWH(args.db, timeout_sec=10.0, max_rows=capped_rows) as dwh:
             try:
-                res = dwh.execute(args.query, max_rows=args.max_rows)
+                res = dwh.execute(args.query, max_rows=capped_rows)
                 scalar = res.scalar()
                 scalar_num = None
                 if scalar is not None and not isinstance(scalar, bool):

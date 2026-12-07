@@ -50,18 +50,18 @@ Adaptive Context Graph (Flash) & 80.0\% & 66.7\% & 100.0\% & 100.0\% & 100.0\% \
 \toprule
 System A & System B & $n$ & $\Delta$ (B$-$A) & Task $p$ (exact) & Task $p$ (Holm) & Cluster $p$ (sign) \\
 \midrule
-Pure Schema NL2SQL (Flash) & Naive BM25 RAG (Flash) & 60 & +41.7 pp & $<10^{-6}$ & 1e-06$^{*}$ & 0.0625 \\
-Pure Schema NL2SQL (Flash) & Multi-Query Hybrid RAG (Flash) & 60 & +41.7 pp & $<10^{-6}$ & 1e-06$^{*}$ & 0.0625 \\
+Pure Schema NL2SQL (Flash) & Naive BM25 RAG (Flash) & 60 & +41.7 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.0625 \\
+Pure Schema NL2SQL (Flash) & Multi-Query Hybrid RAG (Flash) & 60 & +41.7 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.0625 \\
 Pure Schema NL2SQL (Flash) & Static Dev Context Graph (Flash) & 60 & +25.0 pp & 6.1e-05 & 0.000305$^{*}$ & 0.25 \\
 Pure Schema NL2SQL (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +76.7 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.000977 \\
 Pure Schema NL2SQL (Flash) & Adaptive Context Graph (Flash) & 60 & +83.3 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.000977 \\
 Naive BM25 RAG (Flash) & Multi-Query Hybrid RAG (Flash) & 60 & +0.0 pp & 1 & 1 & 1 \\
 Naive BM25 RAG (Flash) & Static Dev Context Graph (Flash) & 60 & -16.7 pp & 0.04139 & 0.1656 & 0.625 \\
-Naive BM25 RAG (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +35.0 pp & 1e-06 & 7e-06$^{*}$ & 0.03125 \\
-Naive BM25 RAG (Flash) & Adaptive Context Graph (Flash) & 60 & +41.7 pp & $<10^{-6}$ & 1e-06$^{*}$ & 0.03125 \\
+Naive BM25 RAG (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +35.0 pp & $<10^{-6}$ & 7e-06$^{*}$ & 0.03125 \\
+Naive BM25 RAG (Flash) & Adaptive Context Graph (Flash) & 60 & +41.7 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.03125 \\
 Multi-Query Hybrid RAG (Flash) & Static Dev Context Graph (Flash) & 60 & -16.7 pp & 0.04139 & 0.1656 & 0.625 \\
-Multi-Query Hybrid RAG (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +35.0 pp & 1e-06 & 7e-06$^{*}$ & 0.03125 \\
-Multi-Query Hybrid RAG (Flash) & Adaptive Context Graph (Flash) & 60 & +41.7 pp & $<10^{-6}$ & 1e-06$^{*}$ & 0.03125 \\
+Multi-Query Hybrid RAG (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +35.0 pp & $<10^{-6}$ & 7e-06$^{*}$ & 0.03125 \\
+Multi-Query Hybrid RAG (Flash) & Adaptive Context Graph (Flash) & 60 & +41.7 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.03125 \\
 Static Dev Context Graph (Flash) & ReAct Multi-Hop Agent (Flash) & 60 & +51.7 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.03906 \\
 Static Dev Context Graph (Flash) & Adaptive Context Graph (Flash) & 60 & +58.3 pp & $<10^{-6}$ & $<10^{-6\,*}$ & 0.007813 \\
 ReAct Multi-Hop Agent (Flash) & Adaptive Context Graph (Flash) & 60 & +6.7 pp & 0.2188 & 0.4375 & 0.625 \\

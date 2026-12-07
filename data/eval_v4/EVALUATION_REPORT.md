@@ -28,18 +28,18 @@ _95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar wi
 
 | System A | System B | n_paired | Δ (B - A) | Task p (exact) | Task p (Holm) | Cluster p (sign) | Sig (Holm α=0.05) |
 |---|---|---:|---:|---:|---:|---:|:---:|
-| Pure Schema NL2SQL (Flash) | Naive BM25 RAG (Flash) | 60 | +41.7 pp | <1e-6 | 1e-06 | 0.0625 | Yes |
-| Pure Schema NL2SQL (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +41.7 pp | <1e-6 | 1e-06 | 0.0625 | Yes |
+| Pure Schema NL2SQL (Flash) | Naive BM25 RAG (Flash) | 60 | +41.7 pp | <1e-6 | <1e-6 | 0.0625 | Yes |
+| Pure Schema NL2SQL (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +41.7 pp | <1e-6 | <1e-6 | 0.0625 | Yes |
 | Pure Schema NL2SQL (Flash) | Static Dev Context Graph (Flash) | 60 | +25.0 pp | 6.1e-05 | 0.000305 | 0.25 | Yes |
 | Pure Schema NL2SQL (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +76.7 pp | <1e-6 | <1e-6 | 0.000977 | Yes |
 | Pure Schema NL2SQL (Flash) | Adaptive Context Graph (Flash) | 60 | +83.3 pp | <1e-6 | <1e-6 | 0.000977 | Yes |
 | Naive BM25 RAG (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +0.0 pp | 1 | 1 | 1 | No |
 | Naive BM25 RAG (Flash) | Static Dev Context Graph (Flash) | 60 | -16.7 pp | 0.04139 | 0.1656 | 0.625 | No |
-| Naive BM25 RAG (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +35.0 pp | 1e-06 | 7e-06 | 0.03125 | Yes |
-| Naive BM25 RAG (Flash) | Adaptive Context Graph (Flash) | 60 | +41.7 pp | <1e-6 | 1e-06 | 0.03125 | Yes |
+| Naive BM25 RAG (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +35.0 pp | <1e-6 | 7e-06 | 0.03125 | Yes |
+| Naive BM25 RAG (Flash) | Adaptive Context Graph (Flash) | 60 | +41.7 pp | <1e-6 | <1e-6 | 0.03125 | Yes |
 | Multi-Query Hybrid RAG (Flash) | Static Dev Context Graph (Flash) | 60 | -16.7 pp | 0.04139 | 0.1656 | 0.625 | No |
-| Multi-Query Hybrid RAG (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +35.0 pp | 1e-06 | 7e-06 | 0.03125 | Yes |
-| Multi-Query Hybrid RAG (Flash) | Adaptive Context Graph (Flash) | 60 | +41.7 pp | <1e-6 | 1e-06 | 0.03125 | Yes |
+| Multi-Query Hybrid RAG (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +35.0 pp | <1e-6 | 7e-06 | 0.03125 | Yes |
+| Multi-Query Hybrid RAG (Flash) | Adaptive Context Graph (Flash) | 60 | +41.7 pp | <1e-6 | <1e-6 | 0.03125 | Yes |
 | Static Dev Context Graph (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +51.7 pp | <1e-6 | <1e-6 | 0.03906 | Yes |
 | Static Dev Context Graph (Flash) | Adaptive Context Graph (Flash) | 60 | +58.3 pp | <1e-6 | <1e-6 | 0.007813 | Yes |
 | ReAct Multi-Hop Agent (Flash) | Adaptive Context Graph (Flash) | 60 | +6.7 pp | 0.2188 | 0.4375 | 0.625 | No |
@@ -88,16 +88,16 @@ _95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar wi
 
 | System A | System B | n_paired | Δ (B - A) | Task p (exact) | Task p (Holm) | Cluster p (sign) | Sig (Holm α=0.05) |
 |---|---|---:|---:|---:|---:|---:|:---:|
-| Pure Schema NL2SQL (Flash) | Naive BM25 RAG (Flash) | 60 | +41.7 pp | <1e-6 | 1e-06 | 0.03125 | Yes |
+| Pure Schema NL2SQL (Flash) | Naive BM25 RAG (Flash) | 60 | +41.7 pp | <1e-6 | <1e-6 | 0.03125 | Yes |
 | Pure Schema NL2SQL (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +46.7 pp | <1e-6 | <1e-6 | 0.01562 | Yes |
 | Pure Schema NL2SQL (Flash) | Static Dev Context Graph (Flash) | 60 | +93.3 pp | <1e-6 | <1e-6 | 0.000488 | Yes |
 | Pure Schema NL2SQL (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +80.0 pp | <1e-6 | <1e-6 | 0.001953 | Yes |
 | Pure Schema NL2SQL (Flash) | Adaptive Context Graph (Flash) | 60 | +98.3 pp | <1e-6 | <1e-6 | 0.000488 | Yes |
 | Naive BM25 RAG (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +5.0 pp | 0.25 | 0.5 | 0.5 | No |
-| Naive BM25 RAG (Flash) | Static Dev Context Graph (Flash) | 60 | +51.7 pp | <1e-6 | 1e-06 | 0.07031 | Yes |
+| Naive BM25 RAG (Flash) | Static Dev Context Graph (Flash) | 60 | +51.7 pp | <1e-6 | <1e-6 | 0.07031 | Yes |
 | Naive BM25 RAG (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +38.3 pp | 2e-06 | 9e-06 | 0.125 | Yes |
 | Naive BM25 RAG (Flash) | Adaptive Context Graph (Flash) | 60 | +56.7 pp | <1e-6 | <1e-6 | 0.007813 | Yes |
-| Multi-Query Hybrid RAG (Flash) | Static Dev Context Graph (Flash) | 60 | +46.7 pp | 1e-06 | 5e-06 | 0.07031 | Yes |
+| Multi-Query Hybrid RAG (Flash) | Static Dev Context Graph (Flash) | 60 | +46.7 pp | <1e-6 | 5e-06 | 0.07031 | Yes |
 | Multi-Query Hybrid RAG (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +33.3 pp | 1.1e-05 | 5.5e-05 | 0.125 | Yes |
 | Multi-Query Hybrid RAG (Flash) | Adaptive Context Graph (Flash) | 60 | +51.7 pp | <1e-6 | <1e-6 | 0.007813 | Yes |
 | Static Dev Context Graph (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | -13.3 pp | 0.07681 | 0.2304 | 1 | No |

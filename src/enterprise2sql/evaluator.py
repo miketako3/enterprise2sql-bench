@@ -521,7 +521,17 @@ class Evaluator:
 
         pred_map: dict[str, Prediction] = {}
         duplicate_pred_ids: list[str] = []
+        # Runner/transport failures (e.g. model quota exhaustion) are recorded by evaluation
+        # runners as `metadata.error`. They must stay distinguishable from genuine model
+        # outputs so that an interrupted run is never silently scored as model failure.
+        errored_ids: set[str] = set()
         for item in raw_preds:
+            if isinstance(item, Mapping):
+                meta = item.get("metadata")
+                if isinstance(meta, Mapping) and meta.get("error"):
+                    tid = str(item.get("task_id") or item.get("question_id") or "").strip()
+                    if tid:
+                        errored_ids.add(tid)
             p = item if isinstance(item, Prediction) else Prediction.from_dict(item)
             if p.task_id in pred_map:
                 duplicate_pred_ids.append(p.task_id)
@@ -553,6 +563,7 @@ class Evaluator:
         clarify_fn = 0
         overall_correct = 0
         missing_count = 0
+        errored_count = 0
         recall_values: list[float] = []
         fail_reasons: Counter[str] = Counter()
         by_cluster: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "correct": 0})
@@ -588,6 +599,29 @@ class Evaluator:
                             "task_type": task_type,
                             "correct": False,
                             "reason": "missing_prediction",
+                        }
+                    )
+                    continue
+
+                if tid in errored_ids:
+                    # Scored as incorrect, but tagged `runner_error` (never as a model answer).
+                    if task_type == "clarify":
+                        clarify_total += 1
+                        clarify_fn += 1
+                    else:
+                        sql_total += 1
+                    errored_count += 1
+                    fail_reasons["runner_error"] += 1
+                    per_task.append(
+                        {
+                            "task_id": tid,
+                            "split": task_split,
+                            "policy_cluster_id": cluster_id,
+                            "axioms": axioms,
+                            "task_type": task_type,
+                            "action": pred.action,
+                            "correct": False,
+                            "reason": "runner_error",
                         }
                     )
                     continue
@@ -743,6 +777,7 @@ class Evaluator:
             "split": split,
             "total_tasks": total_tasks,
             "missing_predictions": missing_count,
+            "errored_predictions": errored_count,
             "duplicate_prediction_ids": duplicate_pred_ids,
             "overall_accuracy": round(overall_correct / total_tasks, 4) if total_tasks else 0.0,
             "overall_accuracy_pct": round(overall_correct / total_tasks * 100, 2) if total_tasks else 0.0,

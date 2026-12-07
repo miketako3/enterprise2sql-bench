@@ -71,7 +71,7 @@ Spider や BIRD に代表される従来の Text-to-SQL ベンチマークは、
 主要な統計検定結果（Flash OOD-60、`m=15` Holm & クラスタ符号検定）：
 - **Adaptive vs. Static Dev Graph**: $+58.3\text{ pp}$、Holm $p < 10^{-6}$、クラスタ符号検定 $p = 0.00781$（8 勝 0 敗）。
 - **ReAct vs. Static Dev Graph**: $+51.7\text{ pp}$、Holm $p < 10^{-6}$、クラスタ符号検定 $p = 0.0391$（8 勝 1 敗）。
-- **Adaptive vs. BM25 / Hybrid RAG**: $+41.7\text{ pp}$、Holm $p = 1.0 \times 10^{-6}$、クラスタ符号検定 $p = 0.0313$（6 勝 0 敗）。
+- **Adaptive vs. BM25 / Hybrid RAG**: $+41.7\text{ pp}$、Holm $p < 10^{-6}$、クラスタ符号検定 $p = 0.0313$（6 勝 0 敗）。
 - **ReAct vs. BM25 / Hybrid RAG**: $+35.0\text{ pp}$、Holm $p = 7.0 \times 10^{-6}$、クラスタ符号検定 $p = 0.0313$（6 勝 0 敗）。
 - **Adaptive vs. 公平条件 ReAct**: OOD-60 では $+6.7\text{ pp}$（公理 2 で $+10.0\text{ pp}$、5 勝 1 敗、クラスタ 3 勝 1 敗）であり改善傾向を示すものの、$\alpha=0.05$ では有意差未達（正確 McNemar $p = 0.2188$、Holm $p = 0.4375$、クラスタ符号検定 $p = 0.625$）。一方 Dev-60 では Adaptive が ReAct を $+18.3\text{ pp}$ 上回り有意（正確 $p = 0.00342$、Holm $p = 0.0137$、クラスタ符号検定 $p = 0.375$）。
 
@@ -84,7 +84,7 @@ Spider や BIRD に代表される従来の Text-to-SQL ベンチマークは、
 | ReAct Multi-Hop Agent | 41.7% [24.5, 61.2] / 0.0% | 75.0% [55.1, 88.0] / 50.0% | **83.3%** [64.2, 93.3] / **66.7%** |
 | **Adaptive Context Graph** | 33.3% [18.0, 53.3] / 0.0% | 83.3% [64.2, 93.3] / 66.7% | **87.5%** [69.0, 95.7] / **75.0%** |
 
-- **Flash-Lite OOD-60**: 6 構成中 5 構成で公理 2 は **0.0%**、ReAct でも **3.3%**（1/30）に留まった（ReAct **45.0%** [33.1, 57.5], Adaptive **38.3%** [27.1, 51.0], BM25 **30.0%**, Hybrid/Static **23.3%**, Pure **10.0%**）。Flash vs. Flash-Lite（OOD-60）は Adaptive $+45.0\text{ pp}$（Holm $p = 1.0 \times 10^{-6}$、クラスタ符号検定 $p = 0.00195$）、ReAct $+31.7\text{ pp}$（Holm $p = 0.000818$、クラスタ符号検定 $p = 0.00781$）。語彙中立化と役職表記排除により、単発 BM25 / Hybrid RAG は公理 3 で **46.7% / 20.0%**・解決済み対立で **40.0% / 20.0%** へ低下する一方、`dim_emp` を SQL 照会するマルチターン構成は **80.0%〜93.3%**（公理 3）・**80.0%**（解決済み対立）を回復した。
+- **Flash-Lite OOD-60**: 6 構成中 5 構成で公理 2 は **0.0%**、ReAct でも **3.3%**（1/30）に留まった（ReAct **45.0%** [33.1, 57.5], Adaptive **38.3%** [27.1, 51.0], BM25 **30.0%**, Hybrid/Static **23.3%**, Pure **10.0%**）。Flash vs. Flash-Lite（OOD-60）は Adaptive $+45.0\text{ pp}$（Holm $p < 10^{-6}$、クラスタ符号検定 $p = 0.00195$）、ReAct $+31.7\text{ pp}$（Holm $p = 0.000818$、クラスタ符号検定 $p = 0.00781$）。語彙中立化と役職表記排除により、単発 BM25 / Hybrid RAG は公理 3 で **46.7% / 20.0%**・解決済み対立で **40.0% / 20.0%** へ低下する一方、`dim_emp` を SQL 照会するマルチターン構成は **80.0%〜93.3%**（公理 3）・**80.0%**（解決済み対立）を回復した。
 - **Pro OOD-24**: マルチターン両構成が単調にスケール。Pro Adaptive は **87.5%**（公理 2 **75.0%**、$\mathrm{EX}_{\mathrm{sql}}$ **85.0%**、Clarify F1 **1.000**；Pro Static 比 $+62.5\text{ pp}$、Pro 内 $m=6$ Holm $p = 0.000366$、全階層 $m=66$ Holm $p = 0.00391$、クラスタ符号検定 $p = 0.00781$；Pro BM25 比 $+45.8\text{ pp}$、Pro 内 $m=6$ Holm $p = 0.00391$、全階層 $m=66$ Holm $p = 0.0459$、クラスタ符号検定 $p = 0.0313$）、Pro ReAct は **83.3%**（公理 2 **66.7%**；Pro Static 比 $+58.3\text{ pp}$、Pro 内 $m=6$ Holm $p = 0.000610$、全階層 $m=66$ Holm $p = 0.00708$、クラスタ符号検定 $p = 0.0156$；Pro BM25 比 $+41.7\text{ pp}$、Pro 内 $m=6$ Holm $p = 0.00586$、全階層 $m=66$ Holm $p = 0.0859$、クラスタ符号検定 $p = 0.0625$）。Pro Adaptive vs. Pro ReAct は $+4.2\text{ pp}$（$p = 1.000$）。
 
 ![全 12 未知 OOD クラスタ別正答率ヒートマップ](../assets/fig_ood_cluster_heatmap.png)
