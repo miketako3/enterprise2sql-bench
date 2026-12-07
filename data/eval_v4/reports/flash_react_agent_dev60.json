@@ -1379,7 +1379,7 @@
       "correct": true,
       "reason": "ok",
       "gold_value": 22580.33,
-      "predicted_value": 22580.33,
+      "predicted_value": 22580.329999999998,
       "relative_error_pct": 0.0,
       "tool_calls": 5,
       "search_calls": 3,
