@@ -28,11 +28,11 @@ _95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar wi
 
 | System A | System B | n_paired | Δ (B - A) | Task p (exact) | Task p (Holm) | Cluster p (sign) | Sig (Holm α=0.05) |
 |---|---|---:|---:|---:|---:|---:|:---:|
-| Pure Schema NL2SQL (Flash) | Naive BM25 RAG (Flash) | 60 | +41.7 pp | 0 | 0 | 0.0625 | Yes |
-| Pure Schema NL2SQL (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +43.3 pp | 0 | 0 | 0.03125 | Yes |
+| Pure Schema NL2SQL (Flash) | Naive BM25 RAG (Flash) | 60 | +41.7 pp | <1e-6 | <1e-6 | 0.0625 | Yes |
+| Pure Schema NL2SQL (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +43.3 pp | <1e-6 | <1e-6 | 0.03125 | Yes |
 | Pure Schema NL2SQL (Flash) | Static Dev Context Graph (Flash) | 60 | +16.7 pp | 0.001953 | 0.01172 | 0.5 | Yes |
-| Pure Schema NL2SQL (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +56.7 pp | 0 | 0 | 0.03906 | Yes |
-| Pure Schema NL2SQL (Flash) | Adaptive Context Graph (Flash) | 60 | +65.0 pp | 0 | 0 | 0.006348 | Yes |
+| Pure Schema NL2SQL (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +56.7 pp | <1e-6 | <1e-6 | 0.03906 | Yes |
+| Pure Schema NL2SQL (Flash) | Adaptive Context Graph (Flash) | 60 | +65.0 pp | <1e-6 | <1e-6 | 0.006348 | Yes |
 | Naive BM25 RAG (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +1.7 pp | 1 | 1 | 1 | No |
 | Naive BM25 RAG (Flash) | Static Dev Context Graph (Flash) | 60 | -25.0 pp | 6.1e-05 | 0.000488 | 0.25 | Yes |
 | Naive BM25 RAG (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +15.0 pp | 0.01172 | 0.04688 | 0.625 | Yes |
@@ -41,7 +41,7 @@ _95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar wi
 | Multi-Query Hybrid RAG (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +13.3 pp | 0.02148 | 0.06445 | 0.625 | No |
 | Multi-Query Hybrid RAG (Flash) | Adaptive Context Graph (Flash) | 60 | +21.7 pp | 0.00235 | 0.01175 | 0.2891 | Yes |
 | Static Dev Context Graph (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +40.0 pp | 1e-06 | 1e-05 | 0.125 | Yes |
-| Static Dev Context Graph (Flash) | Adaptive Context Graph (Flash) | 60 | +48.3 pp | 0 | 0 | 0.06543 | Yes |
+| Static Dev Context Graph (Flash) | Adaptive Context Graph (Flash) | 60 | +48.3 pp | <1e-6 | <1e-6 | 0.06543 | Yes |
 | ReAct Multi-Hop Agent (Flash) | Adaptive Context Graph (Flash) | 60 | +8.3 pp | 0.2668 | 0.5337 | 1 | No |
 
 ## 4. Efficiency Diagnostics
@@ -88,11 +88,11 @@ _95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar wi
 
 | System A | System B | n_paired | Δ (B - A) | Task p (exact) | Task p (Holm) | Cluster p (sign) | Sig (Holm α=0.05) |
 |---|---|---:|---:|---:|---:|---:|:---:|
-| Pure Schema NL2SQL (Flash) | Naive BM25 RAG (Flash) | 60 | +50.0 pp | 0 | 0 | 0.03125 | Yes |
-| Pure Schema NL2SQL (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +50.0 pp | 0 | 0 | 0.03125 | Yes |
-| Pure Schema NL2SQL (Flash) | Static Dev Context Graph (Flash) | 60 | +90.0 pp | 0 | 0 | 0.006348 | Yes |
-| Pure Schema NL2SQL (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +76.7 pp | 0 | 0 | 0.01172 | Yes |
-| Pure Schema NL2SQL (Flash) | Adaptive Context Graph (Flash) | 60 | +81.7 pp | 0 | 0 | 0.006348 | Yes |
+| Pure Schema NL2SQL (Flash) | Naive BM25 RAG (Flash) | 60 | +50.0 pp | <1e-6 | <1e-6 | 0.03125 | Yes |
+| Pure Schema NL2SQL (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +50.0 pp | <1e-6 | <1e-6 | 0.03125 | Yes |
+| Pure Schema NL2SQL (Flash) | Static Dev Context Graph (Flash) | 60 | +90.0 pp | <1e-6 | <1e-6 | 0.006348 | Yes |
+| Pure Schema NL2SQL (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +76.7 pp | <1e-6 | <1e-6 | 0.01172 | Yes |
+| Pure Schema NL2SQL (Flash) | Adaptive Context Graph (Flash) | 60 | +81.7 pp | <1e-6 | <1e-6 | 0.006348 | Yes |
 | Naive BM25 RAG (Flash) | Multi-Query Hybrid RAG (Flash) | 60 | +0.0 pp | 1 | 1 | 1 | No |
 | Naive BM25 RAG (Flash) | Static Dev Context Graph (Flash) | 60 | +40.0 pp | 1e-06 | 1e-05 | 0.2188 | Yes |
 | Naive BM25 RAG (Flash) | ReAct Multi-Hop Agent (Flash) | 60 | +26.7 pp | 0.000145 | 0.00087 | 0.375 | Yes |

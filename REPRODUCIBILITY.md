@@ -1,6 +1,6 @@
 # Reproducibility Guide (`REPRODUCIBILITY.md`)
 
-This document describes how to deterministically reproduce the **Enterprise2SQL-Bench** environment, 15-table opaque legacy DuckDB DWH, 50,040-document FTS5 corporate corpus, Audits 1–7, statistical evaluation tables, and figures from a clean machine or container.
+This document describes how to deterministically reproduce the **Enterprise2SQL-Bench v4.0** environment, 15-table opaque legacy DuckDB DWH (20,610 rows), 5,000-document offline corporate haystack (and optional 50,000-document pinned `EnterpriseRAG-Bench` overlay), automated 5-attacker Red-Team suite, Integrity Audits, statistical evaluation tables, and figures from a clean machine or container.
 
 ---
 
@@ -8,30 +8,33 @@ This document describes how to deterministically reproduce the **Enterprise2SQL-
 
 | Component | Exact Pin / Value | Notes |
 |---|---|---|
-| Upstream Corpus | `onyx-dot-app/EnterpriseRAG-Bench` (MIT) | Hugging Face Dataset |
-| Pinned Commit SHA | `69916e31c68aa5963c00248fd7f0bc12d04fd235` | Immutable resolve URL (`data/documents/test.parquet`) |
-| Primary CLI / Reproduce Seed | `--seed 42` | Canonical default across CLI, Bootstrap CI, and builder |
-| Canonical DWH Materialization Seed | `20250930` (mapped automatically from `--seed 42`) | Guarantees 600/600 exact (`<= 1e-6`) match to `data/dev_questions.jsonl` (14,686 rows; synthetic `dim_emp` 10 executives + 157 members; realistic names across all 136 `dim_acct` rows) |
+| Package Release | `enterprise2sql-bench==0.0.1` | Benchmark Spec **v4.0** (Public Policy-Disjoint OOD Edition) |
+| Upstream Corpus (`--full` mode) | `onyx-dot-app/EnterpriseRAG-Bench` (MIT) | Hugging Face Dataset (`data/documents/test.parquet`) |
+| Pinned Commit SHA | `69916e31c68aa5963c00248fd7f0bc12d04fd235` | Immutable HF resolve URL |
+| Pinned Parquet SHA-256 | `6b0747bf160af9427b12101537d53056ac592ada9831c1a98ae01fa50a8d2a9f` | Verified before ingestion in `builder.py` |
+| Default Offline Corpus (`--quick` mode) | 5,000 documents (`51` chaos + `4,949` synthetic corporate haystack) | Deterministic, ~2s build, passes all 5 Red-Team attackers |
+| Primary CLI / Reproduce Seed | `--seed 42` | Canonical default across CLI, DWH builder, task generator, and Bootstrap CIs |
+| Canonical DWH Materialization Seed | `20250930` (mapped automatically from `--seed 42`) | Guarantees 480/480 exact (`<= 1e-6`) match across `dev` (240) and `test_ood_public` (240) |
 | FTS5 Sampling Determinism | `ORDER BY md5(CAST(doc_id AS VARCHAR) \|\| '_42')` | Invariant to CPU core / DuckDB thread count |
-| Bootstrap Statistical CI | `n_resamples=10000`, `seed=42` | `numpy.random.default_rng(42)` |
-| Python Lockfile | [`requirements-lock.txt`](./requirements-lock.txt) | Pinned Python 3.11–compatible transitive dependencies |
-| Artifact Digests | [`SHA256SUMS`](./SHA256SUMS) | Covers all tracked `data/`, `assets/`, `LICENSE`, `NOTICE` |
+| Statistical CIs & Resampling | `n_resamples=10000`, `seed=42` | Wilson Score, Clopper-Pearson, Task & Policy-Cluster Block Bootstrap (`numpy.random.default_rng(42)`) |
+| Python Lockfile | [`requirements-lock.txt`](./requirements-lock.txt) | Pinned Python 3.11+ dependencies (including build deps for offline `--no-build-isolation`) |
+| Artifact Digests | [`SHA256SUMS`](./SHA256SUMS) | Complete manifest checked by `scripts/verify_checksums.py` (rejects modified, missing, or untracked files) |
 
 ---
 
 ## 2. One-Command Reproduction
 
-### Option A: Fast Offline Reproduction (`make reproduce-quick`, ~2 seconds)
-Rebuilds the exact 15-table DuckDB DWH (`artifacts/redwood_dwh.duckdb`), builds the local FTS5 index from `data/chaos_docs.jsonl`, executes **live Audits 1–7** (including executing all 600 Dev SQL queries against the rebuilt DWH to confirm 600/600 exact `gold_answer` match and 600/600 $>0.5\%$ naive divergence), and regenerates the figures into `artifacts/assets/`:
+### Option A: Fast Offline Reproduction (`make reproduce-quick`, ~3 seconds)
+Rebuilds the exact 15-table DuckDB DWH (`artifacts/redwood_dwh.duckdb`, 20,610 rows) and the deterministic 5,000-document SQLite FTS5 haystack (`artifacts/corpus_v2_fts.sqlite`), runs the full Integrity Audit (including live execution of all 400 SQL tasks across `dev` and `test_ood_public` confirming 400/400 unique `gold_sql`, 100% exact gold match, 100% faithful naive divergence $>0.5\%$, and 100% leave-one-rule-out ablation $>0.5\%$), runs all 5 automated Red-Team attackers, and writes `artifacts/reproduce_manifest.json`:
 
 ```bash
 pip install -r requirements-lock.txt
-pip install --no-deps -e .
+pip install --no-deps --no-build-isolation -e .
 make reproduce-quick
 ```
 
-### Option B: Full 50,040-Document Corpus Reproduction (`make reproduce`)
-Downloads the pinned `onyx-dot-app/EnterpriseRAG-Bench@69916e31c68aa5963c00248fd7f0bc12d04fd235` parquet (~1.4 GB, cached in `.cache/enterprise2sql/`), rebuilds the 15-table DuckDB DWH and exact 50,040-document SQLite FTS5 corpus (`artifacts/corpus_v2_fts.sqlite`), runs live Audits 1–7, regenerates figures, and writes `artifacts/reproduce_manifest.json`:
+### Option B: Full 50,000-Document Corpus Reproduction (`make reproduce`)
+Downloads the pinned `onyx-dot-app/EnterpriseRAG-Bench@69916e31c68aa5963c00248fd7f0bc12d04fd235` parquet (~1.4 GB, SHA-256 verified and cached in `.cache/enterprise2sql/`), overlays all 51 chaos documents onto 49,949 real enterprise documents (`50,000` total FTS5 documents), runs all Integrity Audits and Red-Team checks, and writes `artifacts/reproduce_manifest.json`:
 
 ```bash
 make reproduce
@@ -40,57 +43,86 @@ e2s-bench build --full --seed 42 --revision 69916e31c68aa5963c00248fd7f0bc12d04f
 python3 scripts/reproduce.py --mode full --seed 42
 ```
 
-If you already have `test.parquet` downloaded locally, pass `--erb-parquet /path/to/test.parquet` to skip downloading.
+If you already have `test.parquet` cached locally, pass `--erb-parquet /path/to/test.parquet` to skip downloading.
 
 ---
 
-## 3. Checksum, Integrity & Zero-Leakage Verification
+## 3. Wheel-Install Portability (`E2S_DATA_DIR`)
 
-Verify tracked public artifacts against [`SHA256SUMS`](./SHA256SUMS), run the benchmark integrity audit, and confirm zero private files:
+The package runs cleanly outside the repository checkout (for example, from an installed wheel inside a clean temporary directory):
+
+```bash
+pip wheel --no-deps --no-build-isolation -w /tmp/dist .
+pip install /tmp/dist/enterprise2sql_bench-*.whl
+export E2S_DATA_DIR=/path/to/enterprise2sql-bench/data
+cd /tmp && e2s-bench audit && e2s-bench build --quick --seed 42 --work-dir /tmp/e2s_artifacts
+```
+
+---
+
+## 4. Checksum, Integrity, Red-Team & Zero-Leakage Verification
+
+Verify tracked public artifacts against [`SHA256SUMS`](./SHA256SUMS), execute the benchmark Integrity Audit and 5-attacker Red-Team suite, verify LaTeX syntax & double-blind anonymity, and run the complete test suite:
 
 ```bash
 python3 scripts/verify_checksums.py
 make audit
+e2s-bench redteam --work-dir artifacts --seed 42
+python3 paper/check_latex.py
 pytest -v
 ```
 
-Expected outputs:
-- `Checksum verification: PASS (15 files checked)`
-- `Enterprise2SQL-Bench Integrity Audit: PASS`
-- `Zero-leakage filesystem check: PASS` (empty `find` output for `*private*` / `*ground_truth*`)
-- `pytest -v`: all integrity, SDK, metrics, and reproducibility tests pass.
+Zero-leakage filesystem guardrail (must produce empty output):
+
+```bash
+find . -maxdepth 4 \( -iname "*private*" -o -iname "*ground_truth*" \)
+```
 
 ---
 
-## 4. Reproducible Container Execution (Docker / Python 3.11)
+## 5. Reproducible Container Execution (Docker / Python 3.11)
 
-Build and run the self-contained `python:3.11-slim` image defined in [`Dockerfile`](./Dockerfile):
+Build and verify the self-contained `python:3.11-slim` image defined in [`Dockerfile`](./Dockerfile) (includes `fonts-noto-cjk` for clean Unicode rendering and pinned offline build tools):
 
 ```bash
 make docker-build
 make docker-test
-# Run fast offline reproduction inside the container:
-docker run --rm enterprise2sql-bench:0.1.0 python3 scripts/reproduce.py --mode quick --seed 42
+docker run --rm enterprise2sql-bench:0.0.1 python3 scripts/reproduce.py --mode quick --seed 42
 ```
 
 ---
 
-## 5. Reproducing Statistical Tables (Markdown & LaTeX `booktabs`)
+## 6. Reproducing Reference LLM Evaluations, Tables & Figures
 
-Reproduce the 95% Bootstrap CIs (`n=10000, seed=42`), $\Delta_{\text{OOD}}$, error severity (Median / P90 Relative Error), Axiom 1–4 / Test OOD 3-class diagnostics, and pairwise Exact McNemar $p$-values from the bundled evaluation artifacts:
+All reference predictions evaluated for the paper are archived verbatim under `data/eval_v4/preds/*.jsonl`.
 
+### Recompute All Metrics, CIs, Significance Tests & Paper Tables/Figures (Zero API Cost)
 ```bash
-# Controlled v2.1 same-corpus 4-architecture table (Markdown & LaTeX)
-e2s-bench report data/eval_v2_1_4way.json --format markdown
-e2s-bench report data/eval_v2_1_4way.json --format latex
+python3 scripts/evaluate_v4_suite.py
+python3 paper/generate_figures.py
+```
 
-# v3.1 Strict Axiom-2 OOD evaluation table (Markdown & LaTeX)
-e2s-bench report data/eval_v3_1_adaptive_axiom2.json --format markdown
-e2s-bench report data/eval_v3_1_adaptive_axiom2.json --format latex
+### Run Live Reference Agents Against Any Gemini or OpenAI-Compatible Endpoint
+```bash
+export GEMINI_API_KEY="your-key"
+e2s-bench run-agent \
+  --arch adaptive_graph \
+  --split test_ood_public \
+  --provider gemini \
+  --model gemini-2.5-flash \
+  --per-cluster 5 \
+  --output /tmp/my_adaptive_ood60.jsonl
+
+e2s-bench eval /tmp/my_adaptive_ood60.jsonl --split test_ood_public --subset-only --output /tmp/my_report.json
+e2s-bench report /tmp/my_report.json --format markdown
 ```
 
 ---
 
-## 6. Note on Private Test Ground Truth
+## 7. Public vs. Future Held-Out Evaluation Splits
 
-To preserve zero-leakage blind evaluation integrity, Private Test ground truth (`test_ground_truth_PRIVATE.jsonl`, 300 tasks) is intentionally excluded from this public repository, `SHA256SUMS`, Docker images, and Hugging Face datasets. Use `e2s-bench validate-submission <predictions.jsonl>` to validate blind test submissions prior to official scoring.
+This public release contains two completely open, reproducible, policy-disjoint splits:
+- **`dev`** (`data/dev_questions.jsonl`, 240 tasks across 12 policy clusters `dev_c01`–`dev_c12`): covered by the Dev-only static context graph (`data/context_graph.json`).
+- **`test_ood_public`** (`data/test_ood_questions.jsonl`, 240 tasks across 12 strictly unseen OOD policy clusters `ood_c01`–`ood_c12`): zero policy overlap with `dev` and zero leakage into `data/context_graph.json`.
+
+Any future blind leaderboard (`test_private`) split is kept physically isolated outside this public repository, `SHA256SUMS`, Docker images, and Hugging Face releases.

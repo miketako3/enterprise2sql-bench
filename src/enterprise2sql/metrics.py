@@ -887,6 +887,18 @@ def _fmt_opt_float(val: float | None, digits: int = 2) -> str:
     return f"{val:.{digits}f}" if val is not None else "—"
 
 
+def _fmt_pval_md(p: float) -> str:
+    if p < 1e-6:
+        return "<1e-6"
+    return f"{p:.4g}"
+
+
+def _fmt_pval_latex(p: float, significant: bool = False) -> str:
+    if p < 1e-6:
+        return r"$<10^{-6\,*}$" if significant else r"$<10^{-6}$"
+    return f"{p:.4g}$^{{*}}$" if significant else f"{p:.4g}"
+
+
 def _latex_escape(text: str) -> str:
     return (
         text.replace("\\", r"\textbackslash{}")
@@ -967,8 +979,8 @@ def render_markdown_report(
             lines.append(
                 f"| {format_system_name(p['system_a'])} | {format_system_name(p['system_b'])} "
                 f"| {p['n_paired']} | {p['delta_b_minus_a_pp']:+.1f} pp "
-                f"| {p['p_value_exact']:.4g} | {p.get('p_value_holm', p['p_value_exact']):.4g} "
-                f"| {p.get('p_value_cluster_sign', 1.0):.4g} | {sig} |"
+                f"| {_fmt_pval_md(p['p_value_exact'])} | {_fmt_pval_md(p.get('p_value_holm', p['p_value_exact']))} "
+                f"| {_fmt_pval_md(p.get('p_value_cluster_sign', 1.0))} | {sig} |"
             )
 
     lines.extend(
@@ -1069,7 +1081,7 @@ def render_latex_booktabs(
                 r"\begin{table}[t]",
                 r"\centering",
                 r"\small",
-                f"\\caption{{Pairwise Exact McNemar (Holm--Bonferroni corrected) and Policy-Cluster Sign Tests ({label}). * denotes Holm-corrected $p < 0.05$.}}",
+                f"\\caption{{Pairwise Exact McNemar (Holm--Bonferroni corrected) and Policy-Cluster Sign Tests for Table~\\ref{{{label}}}. $^{{*}}$ denotes Holm-corrected $p < 0.05$.}}",
                 f"\\label{{{label}_mcnemar}}",
                 r"\resizebox{\linewidth}{!}{%",
                 r"\begin{tabular}{llccccc}",
@@ -1081,11 +1093,11 @@ def render_latex_booktabs(
         for p in pairwise:
             sa = _latex_escape(format_system_name(p["system_a"]))
             sb = _latex_escape(format_system_name(p["system_b"]))
-            star = "$^{*}$" if p.get("significant_holm_0_05") else ""
+            sig = bool(p.get("significant_holm_0_05"))
             lines.append(
                 f"{sa} & {sb} & {p['n_paired']} & {p['delta_b_minus_a_pp']:+.1f} pp & "
-                f"{p['p_value_exact']:.4g} & {p.get('p_value_holm', p['p_value_exact']):.4g}{star} & "
-                f"{p.get('p_value_cluster_sign', 1.0):.4g} \\\\"
+                f"{_fmt_pval_latex(p['p_value_exact'])} & {_fmt_pval_latex(p.get('p_value_holm', p['p_value_exact']), sig)} & "
+                f"{_fmt_pval_latex(p.get('p_value_cluster_sign', 1.0))} \\\\"
             )
         lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table}"])
 

@@ -1,24 +1,26 @@
-# Enterprise2SQL-Bench Metrics & Statistical Evaluation Protocol (`docs/METRICS.md`)
+# Enterprise2SQL-Bench v4.0 Metrics & Statistical Evaluation Protocol (`docs/METRICS.md`)
 
-This document specifies the formal mathematical definitions, numerical tolerances, stratified diagnostic axes, efficiency measures, and statistical hypothesis tests implemented in [`src/enterprise2sql/metrics.py`](../src/enterprise2sql/metrics.py).
+This document specifies the formal mathematical definitions, numerical tolerances, stratified diagnostic axes, efficiency measures, and cluster-aware statistical hypothesis tests implemented in [`src/enterprise2sql/metrics.py`](../src/enterprise2sql/metrics.py).
 
 ---
 
 ## 1. Core Accuracy Metrics
 
-Let $\mathcal{T} = \{\tau_1, \dots, \tau_N\}$ denote an evaluation split partitioned into SQL execution tasks $\mathcal{T}_{\text{sql}}$ (expected action $a^*_i = \texttt{sql}$, gold scalar value $y^*_i \in \mathbb{R}$) and undecidable conflict tasks $\mathcal{T}_{\text{clarify}}$ (expected action $a^*_i = \texttt{clarify}$).
+Let $\mathcal{T} = \{\tau_1, \dots, \tau_N\}$ denote an evaluation split partitioned into SQL execution tasks $\mathcal{T}_{\text{sql}}$ (expected action $a^*_i = \texttt{sql}$, gold scalar value $y^*_i \in \mathbb{R}$) and undecidable executive-conflict tasks $\mathcal{T}_{\text{clarify}}$ (expected action $a^*_i = \texttt{clarify}$). Every task $\tau_i$ belongs to an independent policy cluster $c_i \in \mathcal{C}$ (12 Dev clusters `dev_c01`–`dev_c12`, 12 disjoint Public OOD clusters `ood_c01`–`ood_c12`).
 
 ### 1.1 Numerical Match & SQL Execution Accuracy ($\text{EX}_{\text{sql}}$)
-For any SQL task $\tau_i \in \mathcal{T}_{\text{sql}}$ with predicted action $\hat{a}_i = \texttt{sql}$ and executed scalar output $\hat{y}_i \in \mathbb{R}$, we define numerical correctness under relative tolerance $\tau_{\text{rel}}$ and absolute tolerance $\tau_{\text{abs}}$ as:
+For any SQL task $\tau_i \in \mathcal{T}_{\text{sql}}$ with predicted action $\hat{a}_i = \texttt{sql}$ and executed scalar output $\hat{y}_i \in \mathbb{R}$ (rejecting `None`, booleans, `NaN`, and `Inf`), numerical correctness under relative tolerance $\tau_{\text{rel}}$ and absolute tolerance $\tau_{\text{abs}}$ is:
 
 $$\mathbb{I}_{\text{match}}(\hat{y}_i, y^*_i; \tau_{\text{rel}}, \tau_{\text{abs}}) = \mathbb{I}\!\left[\,|\hat{y}_i - y^*_i| \le \max\!\left(\tau_{\text{abs}},\; \tau_{\text{rel}} \cdot |y^*_i|\right)\,\right]$$
 
-- **Strict numerical tolerance (`ex_sql_strict_1e4`)**: $\tau_{\text{rel}} = 10^{-4}$ ($0.01\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STRICT_REL_TOL = 1e-4`). Computed whenever exact predicted scalar values or relative errors are recorded (returns `None` on legacy summary snapshots that did not archive passing predictions).
-- **Standard benchmark tolerance (`ex_sql`)**: $\tau_{\text{rel}} = 5 \times 10^{-3}$ ($0.5\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STANDARD_REL_TOL = 5e-3`), matching the official benchmark audit criterion (where all naive SQL baselines diverge by $>0.5\%$, median $37.85\%$).
+- **Standard benchmark tolerance (`ex_sql`)**: $\tau_{\text{rel}} = 5 \times 10^{-3}$ ($0.5\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STANDARD_REL_TOL = 5e-3`), matching the automated audit guarantee (100% of faithful naive SQL baselines and 100% of leave-one-rule-out ablations diverge by $>0.5\%$; medians $65.76\%$ and $16.25\%$).
+- **Strict numerical tolerance (`ex_sql_strict_1e4`)**: $\tau_{\text{rel}} = 10^{-4}$ ($0.01\%$), $\tau_{\text{abs}} = 10^{-2}$ (`STRICT_REL_TOL = 1e-4`), reported alongside standard $\text{EX}_{\text{sql}}$ for every run with scalar outputs.
 
 SQL Execution Accuracy is:
 
 $$\text{EX}_{\text{sql}} = \frac{1}{|\mathcal{T}_{\text{sql}}|} \sum_{i \in \mathcal{T}_{\text{sql}}} \mathbb{I}\!\left[\hat{a}_i = \texttt{sql} \;\land\; \mathbb{I}_{\text{match}}(\hat{y}_i, y^*_i)\right]$$
+
+We also track `sql_exec_rate` over SQL-action predictions on $\mathcal{T}_{\text{sql}}$ (excluding non-SQL `clarify` actions from the SQL execution denominator).
 
 ### 1.2 Clarification Detection ($\text{Clarify\_Precision}$, $\text{Clarify\_Recall}$, $\text{Clarify\_F1}$)
 Treating $\texttt{clarify}$ as the positive class:
@@ -29,7 +31,7 @@ $$\text{Clarify\_Precision} = \frac{TP}{TP + FP}, \qquad \text{Clarify\_Recall} 
 
 (Defined as $0.0$ when the denominator is $0$.)
 
-**Interpretation**: High `Clarify_Recall` measures refusal to fabricate numbers under unresolved organizational disputes (Axiom 4), while high `Clarify_Precision` penalizes lazy over-abstention on solvable SQL tasks.
+**Precision Controls (Resolved Conflicts)**: Both splits include dedicated Resolved-Conflict control clusters (`dev_c09_resolved_mkt_attrib` and `ood_c10_resolved_codename_api`) where an apparent VP disagreement is later superseded by a C-suite executive ruling. Agents that trigger `clarify` on any apparent keyword conflict suffer false positives ($FP > 0$) and lower `Clarify_Precision`.
 
 ### 1.3 Overall Accuracy ($\text{Overall\_Acc}$)
 $$\text{Overall\_Acc} = \frac{1}{N} \left(\sum_{i \in \mathcal{T}_{\text{sql}}} c_i + \sum_{i \in \mathcal{T}_{\text{clarify}}} \mathbb{I}[\hat{a}_i = \texttt{clarify}]\right)$$
@@ -37,98 +39,79 @@ $$\text{Overall\_Acc} = \frac{1}{N} \left(\sum_{i \in \mathcal{T}_{\text{sql}}} 
 where $c_i \in \{0, 1\}$ is the correctness indicator for SQL task $i$.
 
 ### 1.4 OOD Generalization Gap ($\Delta_{\text{OOD}}$)
-When evaluating across both the in-distribution public `dev` split (covered by $\mathcal{G}_{\text{dev}}$) and the out-of-distribution `test` split (novel organizational chaos classes strictly excluded from $\mathcal{G}_{\text{dev}}$):
+When evaluating a system across both the in-distribution `dev` split (covered by the Dev-only static context graph $\mathcal{G}_{\text{dev}}$) and the policy-disjoint `test_ood_public` split (12 unseen policy clusters strictly excluded from $\mathcal{G}_{\text{dev}}$):
 
-$$\Delta_{\text{OOD}} = \text{Acc}_{\text{Dev}} - \text{Acc}_{\text{Test}}$$
+$$\Delta_{\text{OOD}} = \text{Acc}_{\text{Dev}} - \text{Acc}_{\text{OOD}}$$
 
-Reported in percentage points ($\text{pt} = 100 \cdot \Delta_{\text{OOD}}$) together with a two-sample non-parametric Bootstrap 95% confidence interval (`bootstrap_diff_ci`).
-
-**Interpretation**: $\Delta_{\text{OOD}} \gg 0$ quantifies overfitting to static Dev context graphs (memorization of known exceptions) versus genuine generalization to unseen organizational events. For example, Static Dev-Only Graph exhibits $\Delta_{\text{OOD}} = +100.0\text{ pt}$, while Adaptive Graph + Live Search reduces it to $\Delta_{\text{OOD}} = +50.0\text{ pt}$ under Strict Axiom-2 OOD conditions.
+Reported in percentage points ($\text{pp} = 100 \cdot \Delta_{\text{OOD}}$) with a two-sample non-parametric Bootstrap 95% CI ($B=10{,}000$, `seed=42`). A large positive $\Delta_{\text{OOD}}$ quantifies brittle memorization of known Dev policies versus genuine generalization to unseen organizational events.
 
 ---
 
-## 2. Error Severity (Financial / Analytical Impact of Incorrect SQL)
+## 2. Error Severity (Analytical Magnitude of Incorrect SQL)
 
-In enterprise analytics, being wrong by $0.6\%$ versus $64\%$ carries drastically different business consequences. Let $\mathcal{E}_{\text{num}} = \{i \in \mathcal{T}_{\text{sql}} : c_i = 0 \land \hat{y}_i \in \mathbb{R}\}$ be the set of incorrect SQL predictions that produced a finite numerical answer. For each $i \in \mathcal{E}_{\text{num}}$, the percentage relative error is:
+Let $\mathcal{E}_{\text{num}} = \{i \in \mathcal{T}_{\text{sql}} : c_i = 0 \land \hat{y}_i \in \mathbb{R}\}$ be the set of incorrect SQL predictions that returned a finite scalar. For each $i \in \mathcal{E}_{\text{num}}$, the unsigned percentage relative error is:
 
 $$e_i = \frac{|\hat{y}_i - y^*_i|}{\max(|y^*_i|, 10^{-9})} \times 100\%$$
 
 We report:
-- **Median Relative Error % (`median_rel_error_pct`)**: $\operatorname{median}\{e_i : i \in \mathcal{E}_{\text{num}}\}$ — typical magnitude of a silent wrong answer.
-- **P90 Relative Error % (`p90_rel_error_pct`)**: 90th percentile of $\{e_i : i \in \mathcal{E}_{\text{num}}\}$ — tail-risk severity of catastrophic metric misreporting.
-- **Non-numeric error count (`incorrect_sql_non_numeric`)**: tracked separately (SQL syntax/runtime errors, timeouts, NULL outputs, or false clarifications) so crashes do not artificially deflate numerical error statistics.
+- **Median Relative Error % (`median_rel_error_pct`)**: $\operatorname{median}\{e_i : i \in \mathcal{E}_{\text{num}}\}$ alongside `numeric_error_count` $|\mathcal{E}_{\text{num}}|$.
+- **P90 Relative Error % (`p90_rel_error_pct`)**: 90th percentile of $\{e_i : i \in \mathcal{E}_{\text{num}}\}$ — tail-risk severity of silent misreporting.
+- **Non-numeric error count (`incorrect_sql_non_numeric`)**: tracked explicitly (SQL syntax/runtime errors, timeouts, `NULL` outputs, or false clarifications) so crashes never artificially deflate numeric error distributions.
 
 ---
 
 ## 3. Stratified Diagnostics
 
-### 3.1 By Organizational Context Chaos Axiom (Axioms 1–4)
-Each task category activates one or more of the four formal axioms of Organizational Context Chaos:
+### 3.1 By Organizational Context Chaos Axiom (Per-Task Direct Annotations)
+Every task carries explicit `axioms` annotations in `data/dev_questions.jsonl` and `data/test_ood_questions.jsonl`:
 
-| Axiom | Formal Name | Activated Categories |
+| Key | Formal Name | Role |
 |---|---|---|
-| **Axiom 1** | Schema Non-Identifiability | `1_unknown_side_letter`, `2_unsynced_reorg_multihop`, `3_false_recency_diff_chain`, `5_silent_infra_drift`, `6_compound_unknown_unknowns` |
-| **Axiom 2** | Lexical Disjointness (Unknown-Unknowns) | `1_unknown_side_letter`, `2_unsynced_reorg_multihop`, `5_silent_infra_drift`, `6_compound_unknown_unknowns` |
-| **Axiom 3** | Temporal-Authority Non-Monotonicity | `3_false_recency_diff_chain`, `6_compound_unknown_unknowns` |
-| **Axiom 4** | Organizational Undecidability (`clarify`) | `4_hidden_exec_conflict` |
+| `axiom_1` | Axiom 1: Schema Non-Identifiability | All SQL tasks requiring non-schema business definitions |
+| `axiom_2` | Axiom 2: Lexical Disjointness (Unknown-Unknowns) | Tasks where required hidden constraint docs have 0 FTS5-Porter non-stopword overlap with the question |
+| `axiom_3` | Axiom 3: Temporal-Authority Non-Monotonicity | Tasks where the newest document is an unapproved/rejected proposal and an older executive ruling governs |
+| `axiom_4` | Axiom 4: Organizational Undecidability | Tasks with irreconcilable peer-VP conflicts requiring `action="clarify"` |
+| `resolved_conflict` | Resolved Executive Conflict (Precision Control) | Tasks where an executive tie-breaker supersedes a prior conflict (`action="sql"` required) |
 
-Note that `6_compound_unknown_unknowns` simultaneously tests Axioms 1, 2, and 3; per-axiom accuracy is computed over all tasks activating that axiom with 95% Bootstrap CIs.
-
-### 3.2 By Private Test Novel OOD Chaos Class
-To diagnose failure modes on unseen Test events that never appear in Dev, Test tasks are stratified across the three novel OOD chaos classes:
-
-| OOD Chaos Class | Organizational Mechanism | Associated Test Categories |
-|---|---|---|
-| `MA_Divestiture_ASC_205_20` | Divested EU subsidiary accounts excluded under ASC 205-20 discontinued operations | `1_unknown_side_letter`, `3_false_recency_diff_chain` |
-| `Retroactive_Treasury_FX_Hedge_Restatement` | Executed yen collar audit translation factor overriding static `dim_fx` spot table | `5_silent_infra_drift`, `6_compound_unknown_unknowns` |
-| `DevRel_Hackathon_Promotional_Cohort` | Spring Builder Jam partner accounts promoted to Commercial Tier-2 (un-synced CRM) | `2_unsynced_reorg_multihop` |
+### 3.2 By Independent Policy Cluster (`by_policy_cluster`)
+All 24 policy clusters (12 Dev `dev_c01`–`dev_c12`, 12 Public OOD `ood_c01`–`ood_c12`) are tracked individually so intra-cluster correlation is transparent and no single cluster can silently dominate aggregate accuracy.
 
 ---
 
-## 4. Agent Efficiency Metrics
+## 4. Agent Efficiency Diagnostics
 
-Measured per evaluated task from `Prediction.tool_calls`, `Prediction.token_usage`, and `Prediction.latency_sec`:
-
-- `mean_search_calls`: Mean invocations of `RestrictedSearchTool` (`tool == "search_docs"`).
-- `mean_dwh_calls`: Mean SQL queries executed via `ReadOnlyDWH` (`tool == "dwh_sql"`).
+Recorded per task from `Prediction.tool_calls`, `Prediction.token_usage`, and `Prediction.latency_sec`:
+- `mean_search_calls`: Mean calls to `RestrictedSearchTool` (`tool == "search_docs"`).
+- `mean_dwh_calls`: Mean read-only SQL queries via `ReadOnlyDWH` (`tool == "dwh_sql"`).
 - `mean_tool_calls`: Mean total tool invocations.
-- `mean_total_tokens` (plus `mean_prompt_tokens`, `mean_completion_tokens`): Mean LLM token budget consumed per task.
-- `mean_latency_sec` & `p90_latency_sec`: Mean and 90th-percentile end-to-end task wall-clock latency in seconds.
+- `mean_total_tokens` / `mean_prompt_tokens` / `mean_completion_tokens`: Mean API token counts (recorded whenever direct API token telemetry is returned; `None` / `—` when evaluated through token-opaque agent harnesses).
+- `mean_latency_sec` & `p90_latency_sec`: Mean and 90th-percentile end-to-end wall-clock latency (seconds).
 
 ---
 
-## 5. Statistical Rigor
+## 5. Statistical Rigor (Boundary-Safe & Cluster-Aware)
 
-### 5.1 Deterministic Non-Parametric Bootstrap 95% Confidence Intervals
-Because enterprise agent evaluations often involve finite stratified splits (e.g., $N=30$ frontier LLM evaluations or $N=300$ / $N=700$ full splits), point estimates alone can overstate small margins. We compute percentile Bootstrap 95% CIs (`bootstrap_ci`) with:
+Because multiple tasks share an underlying policy cluster (violating strict i.i.d. task independence), **Enterprise2SQL-Bench v4.0** reports **both** task-level and cluster-level uncertainty estimates and significance tests:
 
-- **Resamples**: $B = 10{,}000$
-- **Seed**: `seed = 42` (`numpy.random.default_rng(42)`)
-- **Interval**: $\left[\hat{\theta}_{(0.025)},\; \hat{\theta}_{(0.975)}\right]$
-
-For $\Delta_{\text{OOD}} = \text{Acc}_{\text{Dev}} - \text{Acc}_{\text{Test}}$, we independently resample Dev and Test outcome vectors $B = 10{,}000$ times (`bootstrap_diff_ci`) and take the $[2.5\%, 97.5\%]$ quantiles of $\bar{y}_{\text{Dev}}^{(b)} - \bar{y}_{\text{Test}}^{(b)}$.
-
-### 5.2 Paired McNemar's Test Between Baselines
-When comparing two systems $A$ and $B$ evaluated on the **same paired task set** ($N$ shared `task_id`s), let $n_{10}$ be tasks solved only by $A$ and $n_{01}$ be tasks solved only by $B$ (total discordant pairs $d = n_{10} + n_{01}$).
-
-- **Exact two-sided binomial McNemar $p$-value (primary)**:
-  $$p_{\text{exact}} = \min\!\left(1,\; 2 \sum_{k=0}^{\min(n_{10}, n_{01})} \binom{d}{k} 0.5^{d}\right)$$
-  Exact for all sample sizes, including small discordant counts ($d < 25$).
-- **Edwards continuity-corrected $\chi^2$ statistic (supplementary)**:
-  $$\chi^2_{\text{cc}} = \frac{\left(\max(0, |n_{10} - n_{01}| - 1)\right)^2}{n_{10} + n_{01}}, \qquad p_{\chi^2} = \operatorname{erfc}\!\left(\sqrt{\chi^2_{\text{cc}} / 2}\right)$$
+1. **Wilson Score 95% CI (`ci_95_wilson`, canonical `ci_95`)** (Wilson, 1927): Non-degenerate even at $0\%$ and $100\%$ boundaries (avoiding the `[0.0, 0.0]` / `[100.0, 100.0]` collapse of naive percentile bootstrap at boundary proportions).
+2. **Clopper-Pearson Exact Binomial 95% CI (`ci_95_clopper_pearson`)** (Clopper & Pearson, 1934): Conservative exact binomial interval computed via the Beta distribution.
+3. **Task-Level Non-Parametric Bootstrap 95% CI (`ci_95_bootstrap`)**: $B = 10{,}000$, `seed = 42` (`numpy.random.default_rng(42)`).
+4. **Policy-Cluster Block Bootstrap 95% CI (`ci_95_cluster_bootstrap`)**: Resamples entire independent policy clusters with replacement ($B = 10{,}000$, `seed = 42`), directly accounting for intra-cluster correlation across tasks governed by the same policy rule.
+5. **Pairwise Exact Two-Sided McNemar Test + Holm-Bonferroni Correction**: For systems $A$ and $B$ evaluated on identical paired `task_id`s with discordant counts $(n_{10}, n_{01})$ and $d = n_{10} + n_{01}$:
+   $$p_{\text{exact}} = \min\!\left(1,\; 2 \sum_{k=0}^{\min(n_{10}, n_{01})} \binom{d}{k} 0.5^{d}\right)$$
+   Adjusted across all pairwise comparisons via the step-down **Holm-Bonferroni** procedure (Holm, 1979) (`p_value_holm`, `significant_holm_0_05`).
+6. **Policy-Cluster Paired Exact Sign Test (`p_value_cluster_sign`)**: Compares cluster-level mean accuracy between systems $A$ and $B$ across the $M$ independent policy clusters (e.g., $M=12$ OOD clusters) using a two-sided exact binomial sign test over non-tied clusters — providing a strictly cluster-independent significance check.
 
 ---
 
-## 6. Generating Markdown & LaTeX (`booktabs`) Tables via CLI
+## 6. Generating Markdown & LaTeX (`booktabs`) Reports via CLI
 
 ```bash
-# Single evaluation report (Markdown)
-e2s-bench report eval_report.json --format markdown
+# Recompute full v4.0 multi-architecture & cross-tier reports + paper tables
+python3 scripts/evaluate_v4_suite.py
 
-# Multi-baseline comparison with Bootstrap 95% CI & Exact McNemar p-values (Markdown)
-e2s-bench report data/eval_v2_1_4way.json data/eval_v3_1_adaptive_axiom2.json --format markdown
-
-# Publication-ready LaTeX booktabs tables
-e2s-bench report data/eval_v2_1_4way.json data/eval_v3_1_adaptive_axiom2.json \
-  --format latex --label tab:main_results --output paper/tables/main_results.tex
+# Evaluate and report any custom prediction JSONL
+e2s-bench eval my_preds.jsonl --split test_ood_public --subset-only --output /tmp/my_eval.json
+e2s-bench report /tmp/my_eval.json --format markdown
+e2s-bench report /tmp/my_eval.json --format latex --label tab:my_results --output /tmp/my_results.tex
 ```

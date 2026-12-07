@@ -1,4 +1,4 @@
-.PHONY: help install test audit checksums reproduce reproduce-quick report paper paper-anon paper-check docker-build docker-test clean
+.PHONY: help install test audit redteam checksums reproduce reproduce-quick report figures paper paper-anon paper-check docker-build docker-test clean
 
 PYTHON ?= python3
 ABS_PYTHON := $(if $(findstring /,$(PYTHON)),$(abspath $(PYTHON)),$(PYTHON))
@@ -8,17 +8,19 @@ WORK_DIR ?= artifacts
 DOCKER_IMAGE ?= enterprise2sql-bench:0.0.1
 
 help:
-	@echo "Enterprise2SQL-Bench Reproducibility & Verification Targets:"
+	@echo "Enterprise2SQL-Bench v4.0 Reproducibility & Verification Targets:"
 	@echo "  make install          Install package and dev dependencies editable"
 	@echo "  make test             Run full pytest suite"
-	@echo "  make audit            Run integrity audit, zero-leak check, and SHA256SUMS verification"
-	@echo "  make checksums        Verify SHA256SUMS for tracked data and assets"
-	@echo "  make reproduce        Full deterministic rebuild (pinned HF 50,040-doc corpus + DWH + Audits 1-7 + figures)"
-	@echo "  make reproduce-quick  Fast offline deterministic rebuild (15-table DWH + chaos docs + Audits 1-7 + figures)"
-	@echo "  make report           Generate Markdown statistical report (95% Bootstrap CI + Exact McNemar)"
+	@echo "  make audit            Run integrity audit, zero-leak check, paper check, and SHA256SUMS"
+	@echo "  make redteam          Run all 5 automated Red-Team attackers against built DWH/FTS"
+	@echo "  make checksums        Verify SHA256SUMS for tracked data, reports, and assets"
+	@echo "  make reproduce        Full deterministic rebuild (pinned HF 50,000-doc corpus + DWH + audits)"
+	@echo "  make reproduce-quick  Fast offline deterministic rebuild (5,000-doc haystack + DWH + audits)"
+	@echo "  make report           Re-score archived v4.0 predictions & emit Markdown + LaTeX tables"
+	@echo "  make figures          Regenerate publication PDF/PNG figures from v4.0 evaluation JSONs"
 	@echo "  make paper            Build camera-ready PDF (paper/main.tex)"
 	@echo "  make paper-anon       Build double-blind anonymous PDF for TMLR/DMLR review"
-	@echo "  make paper-check      Run static LaTeX syntax, citation, and anonymity checks"
+	@echo "  make paper-check      Run static LaTeX syntax, citation, cross-ref, and anonymity checks"
 	@echo "  make docker-build     Build Python 3.11 reproducible container image"
 	@echo "  make docker-test      Run pytest and quick reproduction inside container"
 	@echo "  make clean            Remove generated artifacts/ directory"
@@ -38,6 +40,9 @@ audit: checksums paper-check
 	if [ -n "$$leaks" ]; then echo "ERROR: Forbidden private/secret files detected: $$leaks" >&2; exit 1; fi
 	@echo "Zero-leakage filesystem check: PASS"
 
+redteam:
+	$(PYTHON) -m enterprise2sql.cli redteam --work-dir $(WORK_DIR) --seed $(SEED)
+
 reproduce:
 	$(PYTHON) scripts/reproduce.py --mode full --seed $(SEED) --revision $(ERB_REVISION) --work-dir $(WORK_DIR)
 
@@ -45,7 +50,10 @@ reproduce-quick:
 	$(PYTHON) scripts/reproduce.py --mode quick --seed $(SEED) --work-dir $(WORK_DIR)
 
 report:
-	$(PYTHON) -m enterprise2sql.cli report data/eval_v2_1_4way.json --format markdown
+	$(PYTHON) scripts/evaluate_v4_suite.py
+
+figures:
+	$(PYTHON) paper/generate_figures.py
 
 paper:
 	$(MAKE) -C paper PYTHON="$(ABS_PYTHON)" paper

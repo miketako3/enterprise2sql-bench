@@ -56,174 +56,215 @@
 \maketitle
 
 \begin{abstract}
-Conventional Text-to-SQL benchmarks such as Spider and BIRD assume self-explanatory English schemas and database-contained ground truth. In real enterprises, analytical correctness fails simultaneously along three dimensions: (i) opaque legacy schemas (\texttt{amt\_a}, \texttt{acct\_type\_flg}, \texttt{seq\_tag}, \texttt{wf\_state}), (ii) lexically disjoint \emph{Unknown-Unknowns}---account-level escrow holds, un-synced territory realignments, divestitures, and upstream pipeline incidents sharing zero content keywords with the user query---and (iii) fragmented governance documents across Slack, meeting transcripts, email, GitHub, and CRM where recency contradicts approval authority. We introduce \textbf{Enterprise2SQL-Bench} (specification v3.1, package v0.1.0), a 1,000-task open benchmark (700 public \texttt{dev} and 300 strictly entity-disjoint blind \texttt{test} tasks) coupling a deterministic 15-table opaque legacy DuckDB warehouse (14,686 rows) with 50,040 anonymous corporate documents derived from EnterpriseRAG-Bench (MIT License, pinned commit \texttt{69916e31c68a}, zero executable SQL queries in prose). In a controlled blind evaluation on a stratified 30-task sample ($N=30$: 18~Dev + 12~Test; 27 unique stripped questions) using a frontier LLM (Gemini) under the pre-OOD corpus, Pure NL2SQL scores 10.0\% [0.0, 20.0], Naive LLM + Top-5 Search reaches 30.0\% [13.3, 46.7] (16.0\% $\mathrm{EX}_{\mathrm{sql}}$), Static Dev-Only Context Graph attains 60.0\% [43.3, 76.7] (100.0\% Dev / 0.0\% Test, $\Delta_{\mathrm{OOD}} = +100.0\text{ pt}$), and Adaptive Graph + Live Search reaches 100.0\% by transferring Dev priors. When Private Test is upgraded to three novel out-of-distribution (OOD) chaos classes mechanically audited for zero FTS5 Porter-stemmed keyword overlap (strict Axiom-2), Adaptive Graph + Live Search drops to 80.0\% overall [63.3, 93.3] (100.0\% Dev / 50.0\% OOD Test, $\Delta_{\mathrm{OOD}} = +50.0\text{ pt}$ [25.0, 75.0]). Our open SDK and benchmark establish an unsaturated OOD frontier motivating continuously maintained organizational context layers.
+Conventional Text-to-SQL benchmarks such as Spider and BIRD assume self-explanatory schemas and database-contained ground truth. In real enterprises, analytical accuracy fails under \emph{Organizational Context Chaos} across four coupled dimensions: (i)~opaque legacy schemas whose statistical distributions resist inference, (ii)~lexically disjoint \emph{Unknown-Unknowns}---account-level divestitures, escrow carve-outs, retroactive FX hedges, VAT rebates, and ingestion replays sharing zero non-stopword stems with the user query---(iii)~temporal-authority inversion where the newest document is an unapproved or rejected proposal, and (iv)~irreconcilable peer-executive disputes demanding abstention (\texttt{clarify}) alongside resolved-conflict precision controls. We introduce \textbf{Enterprise2SQL-Bench} (specification v4.0, package v0.0.1), a fully open, deterministically reproducible benchmark coupling a 15-table opaque DuckDB warehouse (20,610 rows with heavy-tailed Log-Normal seasonality and non-incident additive \texttt{seq\_tag=2} records) with 51 anonymous corporate documents (zero SQL syntax or table names in prose) embedded in a 5,000-document offline haystack (or 50,000-document pinned EnterpriseRAG-Bench overlay, MIT License, commit \texttt{69916e31c68a}). The benchmark comprises 480 deduplicated, ablation-verified tasks partitioned cleanly into 12 \texttt{dev} policy clusters (240 tasks) and 12 strictly disjoint \texttt{test\_ood\_public} policy clusters (240 tasks; 400/400 unique \texttt{gold\_sql}), mechanically audited by five automated Red-Team attackers in CI. Across 1,176 zero-contamination Gemini evaluations spanning six open-source reference architectures and three model tiers (Flash-Lite, Flash, Pro), we uncover two central findings: (1)~on Gemini Flash ($N=60$ Dev vs.\ $N=60$ OOD), Static Dev Context Graphs memorize Dev at 98.3\% [91.1, 99.7] but collapse by $\Delta_{\mathrm{OOD}} = +73.3\text{ pp}$ to 25.0\% [15.8, 37.2] on unseen policy clusters, while both Naive BM25 RAG (50.0\%) and Multi-Query Hybrid RAG (51.7\%) hit a near-total Axiom-2 wall (0.0\% and 3.3\%); (2)~scaling across Flash-Lite, Flash, and Pro reveals a sharp architecture-by-capability interaction---single-shot BM25 RAG and Static Graphs remain stuck at 0.0\% Axiom-2 across all three tiers, whereas Adaptive Context Graph + Discovery rises from 0.0\% (Flash-Lite) to 53.3\% (Flash, 73.3\% overall OOD-60) and 75.0\% (Pro, 83.3\% overall OOD-24), leaving substantial unsaturated headroom for future continual context-discovery agents.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Evaluating autonomous data analysis agents solely on database schema linking overlooks the dominant failure mode of production business intelligence: \emph{organizational context chaos}. Standard Text-to-SQL suites~\citep{yu2018spider,li2023bird} provide descriptive column names and self-contained specifications. Recent enterprise benchmarks---including Spider 2.0~\citep{lei2025spider2}, DABstep~\citep{egg2025dabstep}, Data Agent Benchmark~\citep{dab2026}, AvalancheBench~\citep{avalanchebench2026}, and Era~\citep{era2026}---demonstrate that business context outside SQL tables drives the majority of real-world agent errors. Yet an open question remains: \emph{is wiring a frontier LLM to a standard corporate document search API (RAG) sufficient?}
+Despite rapid progress on academic Text-to-SQL benchmarks such as Spider~\citep{yu2018spider}, BIRD~\citep{li2023bird}, and Spider 2.0~\citep{lei2025spider2}, deploying autonomous analytics agents against production corporate data warehouses (DWHs) remains notoriously brittle~\citep{openai2026dataagent}. In practice, writing syntactically valid SQL is rarely the primary bottleneck. Rather, analytical correctness depends on discovering and reconciling \emph{unstructured institutional knowledge} scattered across Slack, email, meeting notes, issue trackers, and CRM records---often months after a warehouse schema froze.
 
-We show empirically that the answer is \textbf{no}. When an executive asks for quarterly Net Revenue or SKU token volume, critical adjustments---such as an M\&A subsidiary divestiture carve-out, a quiet HubSpot escrow hold on specific unnamed accounts, an un-synced Sales Ops territory realignment, or a retroactive treasury currency collar---share \emph{no content keywords} with the analytical prompt. A stateless search tool cannot retrieve what it does not know to query. Conversely, curating a static context graph over historical Dev operations saturates known domains (100.0\%) while collapsing completely (0.0\%) when unseen organizational events emerge.
-
-Our contributions are fourfold:
+Prior benchmarks probe important subsets of this problem---including multi-turn query ambiguity~\citep{yu2019cosql,bhaskar2023ambiqt,saparina2024ambrosia,dong2025practiq,huo2025birdinteract}, knowledge conflicts~\citep{xie2024conflictqa,vu2024freshllms,wu2024clasheval}, multi-step data pipelines~\citep{egg2025dabstep,dab2026}, and latent enterprise worlds~\citep{avalanchebench2026,era2026}---yet none jointly enforce four structural properties that co-occur in real financial and operational reporting:
 \begin{enumerate}
-  \item \textbf{Formalization of Organizational Context Chaos (Definition~\ref{def:chaos})}: Four formal axioms capturing schema non-identifiability, FTS5 Porter-stemmed lexical disjointness, temporal-authority non-monotonicity, and organizational undecidability.
-  \item \textbf{Zero-Leakage OOD Benchmark (1,000 Tasks)}: 700 public \texttt{dev} and 300 strictly entity-disjoint blind \texttt{test} tasks over a deterministic 15-table DuckDB warehouse (14,686 rows) and 50,040 anonymous corporate documents built atop EnterpriseRAG-Bench~\citep{enterpriserag2026}, verified by seven automated CI audits.
-  \item \textbf{Reproducible Evaluation SDK \& Statistical Protocol}: Open Python SDK (\texttt{enterprise2sql}) enforcing engine-hardened read-only DuckDB timeouts/row caps and Top-5 BM25 search limits, paired with deterministic Bootstrap 95\% confidence intervals ($B=10{,}000$, seed~42)~\citep{efron1993bootstrap} and exact McNemar tests~\citep{mcnemar1947}.
-  \item \textbf{Unsaturated OOD Frontier}: Controlled architectural ablations demonstrating a $+100.0\text{ pt}$ collapse for Static Dev Graphs and a $+50.0\text{ pt}$ OOD generalization gap even for Adaptive Graph + Live Search once strict Axiom-2 novel OOD classes are enforced.
+  \item \textbf{Statistically Non-Identifiable Opaque Schemas (Axiom~1)}: Legacy codes (\texttt{amt\_a/b/c}, \texttt{acct\_type\_flg}, \texttt{wf\_state}, \texttt{end\_rsn\_cd}, \texttt{seq\_tag}) cannot be inferred from schema names, identifier periodicity, or marginal ratio heuristics.
+  \item \textbf{Strict Lexical Disjointness / Unknown-Unknowns (Axiom~2)}: Mandatory hidden business exceptions share zero FTS5 Porter-stemmed non-stopword tokens with the user's question under standard English stopwords, defeating both single-query BM25 and LLM-expanded multi-query RAG, while remaining genuinely discoverable via multi-hop DWH-and-organization exploration.
+  \item \textbf{Temporal-Authority Inversion (Axiom~3)}: The newest document touching a metric is an unapproved or rejected proposal (e.g., an informal Slack thread), whereas an earlier formally ratified executive ruling governs ground truth.
+  \item \textbf{Organizational Undecidability with Precision Controls (Axiom~4)}: Equal-authority peer VPs hold irreconcilable definitions with no tie-breaking ruling---requiring structured abstention (\texttt{action="clarify"})---paired with \emph{resolved-conflict} control clusters where a C-suite ruling supersedes a prior VP dispute so naive keyword-triggered abstention is penalized via \texttt{Clarify\_Precision}.
 \end{enumerate}
 
-\section{Formal Problem Formulation}
-\label{sec:formulation}
+To make these failure modes mechanically verifiable and fully reproducible, we build \textbf{Enterprise2SQL-Bench v4.0} (cleanly released as package \texttt{v0.0.1}) and evaluate six reference agent architectures across three model tiers (Gemini Flash-Lite, Gemini Flash, and Gemini Pro; 1,176 real task evaluations) under strict read-only DWH and Top-5 BM25 search sandboxing.
 
-Let $\mathcal{D} = (S, I)$ denote a relational data warehouse with schema $S$ and data instance $I$, let $\mathrm{Exec}(\mathcal{D}, s) \in \mathbb{R} \cup \{\bot\}$ denote scalar SQL execution, and let $\mathcal{C}$ denote a corporate document corpus equipped with timestamp function $t: \mathcal{C} \to \mathbb{R}$ and organizational authority preorder $(\mathcal{A}, \preceq)$ via $\mathrm{Auth}: \mathcal{C} \to \mathcal{A}$. Define $\mathrm{Lex}(x)$ as the set of stopword-filtered content tokens produced by the SQLite FTS5 \texttt{porter unicode61} tokenizer (with $\mathrm{Lex}(R) := \bigcup_{d \in R} \mathrm{Lex}(d)$).
+\paragraph{Contributions.}
+\begin{itemize}
+  \item \textbf{Formalization \& Red-Team-Verified Benchmark (Section~\ref{sec:design})}: We formalize Organizational Context Chaos (Definition~\ref{def:chaos}) across 15 opaque DuckDB tables (20,610 rows) and 24 completely disjoint policy clusters (12 \texttt{dev} + 12 \texttt{test\_ood\_public}; 480 deduplicated tasks, 400/400 unique \texttt{gold\_sql}). Every SQL task passes 100\% faithful naive divergence ($>0.5\%$, median 65.76\%) and 100\% leave-one-rule-out ablation ($>0.5\%$, median 16.25\%), backed by five automated CI Red-Team attackers that verify zero shortcut leakage.
+  \item \textbf{Hardened Evaluation SDK \& Cluster-Aware Statistics (Section~\ref{sec:sdk})}: We release \texttt{enterprise2sql}, featuring native DuckDB AST single-\texttt{SELECT} enforcement (\texttt{ReadOnlyDWH}), Top-5 BM25 \texttt{RestrictedSearchTool}, six zero-oracle LLM reference agents, and cluster-aware statistics (Wilson Score~\citep{wilson1927probable}, Clopper--Pearson~\citep{clopper1934fiducial}, Policy-Cluster Block Bootstrap~\citep{efron1993bootstrap}, Holm--Bonferroni Exact McNemar~\citep{mcnemar1947,holm1979simple}, and Policy-Cluster Paired Sign Tests).
+  \item \textbf{Empirical Discovery of Architecture $\times$ Scaling Synergy (Section~\ref{sec:experiments})}: Across 1,176 real Gemini evaluations, we show that Static Dev Context Graphs collapse by $+73.3\text{ pp}$ under policy drift, single-shot BM25/Hybrid RAG stalls at 0.0\%--3.3\% on Axiom~2 regardless of model tier, and overcoming Unknown-Unknowns requires \emph{both} iterative DWH-grounded discovery \emph{and} frontier reasoning capacity (Adaptive Context Graph Axiom-2 scaling: 0.0\% on Flash-Lite $\rightarrow$ 53.3\% on Flash $\rightarrow$ 75.0\% on Pro, with 16.7\%--26.7\% unsaturated OOD headroom).
+\end{itemize}
+
+\section{Formalizing Organizational Context Chaos}
+\label{sec:design}
+
+Let $\mathcal{D}$ be a relational data warehouse with opaque physical schema $\mathcal{S}(\mathcal{D})$, and let $\mathcal{K} = \{(d_i, t_i, \alpha_i, s_i)\}_{i=1}^{M}$ be an unstructured enterprise corpus where each document $d_i$ carries timestamp $t_i$, organizational author authority rank $\alpha_i$ (derived from the employee directory \texttt{dim\_emp}), and source channel $s_i \in \{\text{Slack}, \text{Gmail}, \text{Confluence}, \text{HubSpot}, \text{Fireflies}, \text{GitHub}\}$. Let $\mathcal{A}_{\text{search}}(q, k)$ denote a Top-$k$ BM25 retrieval oracle ($k \le 5$).
 
 \begin{definition}[Organizational Context Chaos]
 \label{def:chaos}
-Given $(\mathcal{D}, \mathcal{C})$ and an analytical query $q$, let $\Phi: (\mathcal{D}, \mathcal{C}, q) \mapsto (a^*, s^*)$ map to the binding action $a^* \in \{\texttt{sql}, \texttt{clarify}\}$ and gold query $s^* \in \mathcal{S}_{\mathrm{SQL}} \cup \{\bot\}$ (where $s^* = \bot$ iff $a^* = \texttt{clarify}$ and $y^* = \mathrm{Exec}(\mathcal{D}, s^*) \in \mathbb{R}$ when $a^* = \texttt{sql}$). A task $\tau$ exhibits \emph{Organizational Context Chaos} if at least one of the following four structural axioms holds:
+A business analytical query $q$ over $(\mathcal{D}, \mathcal{K})$ exhibits \emph{Organizational Context Chaos} if determining its valid executable SQL $\psi^*(q)$ or mandatory clarification action $a^*(q) \in \{\texttt{sql}, \texttt{clarify}\}$ satisfies one or more of the following four axioms:
 \begin{enumerate}
-  \item \textbf{Axiom 1 (Schema Non-Identifiability)}: When $a^* = \texttt{sql}$, a schema-only reference baseline query $s_{\mathrm{naive}}$ constructed from $(S, I)$ alone diverges from $y^*$ beyond hybrid numerical tolerance $(\tau_{\mathrm{rel}}, \tau_{\mathrm{abs}})$, i.e., $|\mathrm{Exec}(\mathcal{D}, s_{\mathrm{naive}}) - y^*| > \max(\tau_{\mathrm{abs}}, \tau_{\mathrm{rel}} |y^*|)$, and $s^*$ is unrecoverable from general world knowledge alone.
-  \item \textbf{Axiom 2 (Lexical Disjointness / Unknown-Unknowns)}: There exists a non-empty hidden constraint document subset $\emptyset \neq R^*_{\mathrm{hidden}} \subseteq R^* \subset \mathcal{C}$ such that
-  \begin{equation}
-    \mathrm{Lex}(q) \cap \mathrm{Lex}(R^*_{\mathrm{hidden}}) = \emptyset.
-  \end{equation}
-  \item \textbf{Axiom 3 (Temporal-Authority Non-Monotonicity / False Recency)}: There exist a distractor document $d_{\mathrm{new}} \in P^*$ and a binding policy document $d_{\mathrm{old}} \in R^*$ governing the same metric $m$ such that recency opposes binding authority:
-  \begin{equation}
-    t(d_{\mathrm{new}}) > t(d_{\mathrm{old}}) \;\land\; \mathrm{Auth}(d_{\mathrm{new}}) \prec \mathrm{Auth}(d_{\mathrm{old}}).
-  \end{equation}
-  \item \textbf{Axiom 4 (Organizational Undecidability)}: Conflicting department policies $d_A, d_B \in R^*$ remain unresolved without any dominating executive resolution $d_{\mathrm{exec}} \in \mathcal{C}$ ($\mathrm{Auth}(d_{\mathrm{exec}}) \succ \mathrm{Auth}(d_A), \mathrm{Auth}(d_B)$), so no binding scalar $y^*$ exists and the sole valid output is $a^* = \texttt{clarify}$.
+  \item \textbf{Axiom 1 (Schema Non-Identifiability)}: The conditional distribution $P(\psi^*(q) \mid q, \mathcal{D})$ is non-identifiable from schema metadata and marginal table statistics alone; multiple semantically distinct candidate SQL queries over $\mathcal{S}(\mathcal{D})$ remain indistinguishable without external rules in $\mathcal{K}$, and faithful schema-only SQL diverges from gold by $>0.5\%$.
+  \item \textbf{Axiom 2 (Lexical Disjointness / Unknown-Unknowns)}: There exists a non-empty subset of mandatory hidden constraint documents $R^*_{\mathrm{hidden}}(q) \subset \mathcal{K}$ such that removing any single rule in $R^*_{\mathrm{hidden}}(q)$ shifts the scalar answer by $>0.5\%$, yet under standard English stopwords (NLTK 179-word list) and SQLite FTS5 \texttt{porter unicode61} tokenization,
+  \[
+    \mathrm{Lex}_{\mathrm{FTS5}}(q) \cap \mathrm{Lex}_{\mathrm{FTS5}}\!\left(R^*_{\mathrm{hidden}}(q)\right) = \emptyset,
+  \]
+  and neither raw-question Top-5 BM25 nor Top-5 TF-IDF retrieves any document in $R^*_{\mathrm{hidden}}(q)$, while a legitimate multi-hop discovery trajectory via $\mathcal{D}$ and organizational roles in $\mathcal{K}$ exists.
+  \item \textbf{Axiom 3 (Temporal-Authority Non-Monotonicity)}: Among documents $\mathcal{K}_q \subset \mathcal{K}$ addressing metric $q$, the maximum-timestamp document $d_{\mathrm{latest}} = \arg\max_{d \in \mathcal{K}_q} t(d)$ is unapproved, superseded, or explicitly rejected, whereas the governing rule $d^* \in \mathcal{K}_q$ satisfies $t(d^*) < t(d_{\mathrm{latest}})$ and $\alpha(d^*) > \alpha(d_{\mathrm{latest}})$ (or formal ratification status).
+  \item \textbf{Axiom 4 (Organizational Undecidability)}: There exist two active documents $d_1, d_2 \in \mathcal{K}_q$ authored by equal-authority executives ($\alpha(d_1) = \alpha(d_2)$) asserting mutually incompatible metric definitions with no superseding higher-authority tie-breaker in $\mathcal{K}$. Under Axiom~4, emitting any SQL scalar is invalid; the unique correct action is $a^*(q) = \texttt{clarify}$. Conversely, if a higher-authority ruling $d_3$ ($\alpha(d_3) > \alpha(d_1)$) resolves the dispute (\emph{Resolved-Conflict Control}), $a^*(q) = \texttt{sql}$ is strictly required.
 \end{enumerate}
 \end{definition}
 
-\subsection{Enterprise Environment and Structural OOD Chaos Shift}
-The benchmark environment is a triple $\mathcal{E} = (\mathcal{D}, \mathcal{C}, \mathcal{G}_{\mathrm{dev}})$ comprising: (1)~a deterministic 15-table opaque legacy DuckDB DWH $\mathcal{D}$ (14,686 rows) accessed strictly through engine-hardened \texttt{ReadOnlyDWH}; (2)~a 50,040-document FTS5 corpus partitioned as
-\begin{equation}
-  \mathcal{C} = \mathcal{C}_{\mathrm{bg}} \cup \mathcal{C}_{\mathrm{shared}} \cup \mathcal{C}_{\mathrm{dev}} \cup \mathcal{C}_{\mathrm{test}} \cup \mathcal{C}_{\mathrm{dist}},
-\end{equation}
-where $\mathcal{C}_{\mathrm{bg}}$ contains 49,997 background documents from EnterpriseRAG-Bench~\citep{enterpriserag2026}, $\mathcal{C}_{\mathrm{shared}}$ contains 4 schema-legend documents, and all 43 domain/distractor documents use anonymous SHA-1 IDs (\texttt{doc\_<12-hex>}) with zero executable SQL queries or physical DWH table names in prose, accessed solely via \texttt{RestrictedSearchTool} (Top-$k$ BM25, $k \le 5$); and (3)~a static Dev-only Context Graph $\mathcal{G}_{\mathrm{dev}}$ satisfying strict zero Private Test leakage:
-\begin{equation}
-  \mathrm{Source}(\mathcal{G}_{\mathrm{dev}}) \cap \mathcal{C}_{\mathrm{test}} = \emptyset.
-\end{equation}
-Let $\mathcal{K}_{\mathrm{dev}}$ and $\mathcal{K}_{\mathrm{test}}$ denote the sets of organizational chaos classes occurring in Dev and Private Test. Enterprise2SQL-Bench enforces a \emph{Structural OOD Chaos Shift}, $\mathcal{K}_{\mathrm{test}} \setminus \mathcal{K}_{\mathrm{dev}} \neq \emptyset$, isolating three novel chaos classes exclusively to Private Test: \texttt{MA\_Divestiture\_ASC\_205\_20}, \texttt{Retroactive\_Treasury\_FX\_Hedge\_Restatement}, and \texttt{DevRel\_Hackathon\_Promotional\_Cohort}.
+\subsection{Environment Construction and Anti-Shortcut Engineering}
+\label{sec:env}
 
-\section{Benchmark Construction, Taxonomy, and Automated Audits}
-\label{sec:benchmark}
+\paragraph{15-Table Opaque Legacy DWH.}
+Our deterministic builder (\texttt{seed=42} $\mapsto$ canonical DWH seed \texttt{20250930}) materializes 15 tables totaling 20,610 rows in DuckDB (\texttt{artifacts/redwood\_dwh.duckdb}): \texttt{dim\_acct} (160 shuffled enterprise accounts across four regions \texttt{US/EU/JP/APAC}), \texttt{dim\_cal} (365 days in 2025), \texttt{dim\_emp} (executives and staff directory), \texttt{dim\_fx} (\texttt{USD/EUR/JPY/SGD}), \texttt{mst\_sku} (generic SKU descriptions devoid of internal codenames), \texttt{tbl\_inv\_hdr} (opaque \texttt{amt\_a}, \texttt{amt\_b}, \texttt{amt\_c}, \texttt{sts\_cd}), \texttt{tbl\_chg\_ev\_v2} and \texttt{tbl\_chg\_ev\_v1} (metered usage events), \texttt{tbl\_fin\_adj\_log} (off-ledger workflow adjustments across all four states \texttt{wf\_state} $\in \{10,20,30,90\}$ with opaque ticket memos), \texttt{tbl\_sub\_hist}, \texttt{tbl\_tok\_log}, \texttt{tbl\_crm\_pipe}, \texttt{tbl\_gpu\_inc}, \texttt{tbl\_mkt\_tch}, and \texttt{tbl\_sup\_tkt}.
 
-Table~\ref{tab:taxonomy} summarizes the six task categories spanning 700 public Dev tasks (600 SQL + 100 Clarify; 390 unique stripped prompt templates) and 300 strictly entity-disjoint blind Test tasks (250 SQL + 50 Clarify; 174 unique stripped prompt templates). Background documents are sampled deterministically from \texttt{onyx-dot-app/EnterpriseRAG-Bench}~\citep{enterpriserag2026} pinned at commit \texttt{69916e31c68aa5963c00248fd7f0bc12d04fd235} using thread-invariant hash ordering (\texttt{--seed 42}).
+To prevent statistical shortcut exploitation, \texttt{tbl\_chg\_ev\_v2} uses heavy-tailed Log-Normal event amounts modulated by monthly macro seasonality; \texttt{dim\_acct} IDs are uniformly shuffled with realistic synthetic names; all four \texttt{acct\_type\_flg} values ($\{0,1,2,9\}$) are active across every region; and 970 \emph{non-incident additive} \texttt{seq\_tag=2} records coexist alongside true ingestion-replay duplicates so blindly applying \texttt{ROW\_NUMBER() ... QUALIFY rn=1} outside documented incident windows breaks valid revenue sums.
 
-\begin{table}[t]
-\centering
-\small
-\caption{Taxonomy of the 1,000 tasks across six organizational chaos categories (700 Dev / 300 OOD Test).}
-\label{tab:taxonomy}
-\begin{tabular}{@{}llll@{}}
-\toprule
-Category & Split (D/T) & Dev Mechanism & Private Test (Novel OOD) \\
-\midrule
-\texttt{1\_unknown\_side\_letter} & 100 / 50 & HubSpot Q3 escrow holds & M\&A divestiture (ASC 205-20) \\
-\texttt{2\_unsynced\_reorg\_multihop} & 100 / 50 & Sales Ops MID$\to$ENT + codenames & DevRel hackathon cohort + API names \\
-\texttt{3\_false\_recency\_diff\_chain} & 100 / 50 & Rejected Sept 28 Slack vs.\ CFO call & Rejected Q2 accrual vs.\ May 29 Close \\
-\texttt{4\_hidden\_exec\_conflict} & 100 / 50 & Pipeline ARR S1 dispute (\texttt{clarify}) & Active MRR grace dispute (\texttt{clarify}) \\
-\texttt{5\_silent\_infra\_drift} & 100 / 50 & EU 13.5\% fee + Aug Kafka rewind & Retroactive Treasury FX collar + replay \\
-\texttt{6\_compound\_unknown\_unknowns} & 200 / 50 & 2--4 axes simultaneously & API alias + FX collar + replay dedup \\
-\bottomrule
-\end{tabular}
-\end{table}
+\paragraph{Corporate Document Haystack (Offline 5,000-Doc Default \& 50,000-Doc Full Mode).}
+We author 51 domain chaos documents (\texttt{data/chaos\_docs.jsonl}) spanning Slack, Gmail, Confluence, HubSpot, Fireflies, and GitHub, each tagged with an anonymous SHA-1 identifier (\texttt{doc\_<12-hex>}) and verified in CI to contain zero executable SQL clauses and zero physical DWH table names. In fast offline mode (\texttt{make reproduce-quick}, $\approx 3$s), these 51 documents are embedded in a deterministic 5,000-document corporate chatter haystack (4,949 realistic background documents). In full mode (\texttt{make reproduce}), they are overlaid onto 49,949 documents deterministically sampled (\texttt{ORDER BY md5(doc\_id || '\_42')}) from the MIT-licensed \texttt{onyx-dot-app/EnterpriseRAG-Bench} corpus~\citep{enterpriserag2026} pinned to commit \texttt{69916e31c68aa5963c00248fd7f0bc12d04fd235} with verified SHA-256 digest \texttt{6b0747bf...}. Both modes pass all five automated Red-Team attackers.
 
-Seven automated audits are verified continuously (\texttt{e2s-bench audit}, \texttt{scripts/reproduce.py}, and \texttt{pytest}): (1)~100\% SQL executability (850/850 at private build time; 600/600 Dev SQL queries verified live to $\le 10^{-6}$ exact match in public CI); (2)~100\% non-trivial naive SQL divergence $>0.5\%$ (850/850; median 37.85\%, max 10,714.36\%); (3)~zero Dev/Test policy document overlap; (4)~100\% anonymous SHA-1 document IDs with zero executable SQL queries or physical table names in prose; (5)~zero Private Test token leakage in $\mathcal{G}_{\mathrm{dev}}$; (6)~three isolated novel OOD Test classes; and (7)~live SQLite FTS5 \texttt{porter unicode61} lexical-disjointness audit confirming zero non-stopword token overlap between the three novel OOD Test documents and all 250 target blind-test questions.
+\subsection{24 Disjoint Policy Clusters and Automated 5-Attacker Red-Team CI}
+\label{sec:clusters}
 
-\section{Experimental Protocol and Quantitative Metrics}
-\label{sec:protocol}
+To eliminate inflated duplicate counts and ensure transparent reproducibility, Enterprise2SQL-Bench v4.0 removes all legacy template-counter suffixes (\texttt{(ref \#k)}) and partitions 480 tasks across 24 completely independent policy clusters (20 tasks per cluster; shuffled task IDs; 400/400 unique \texttt{gold\_sql} queries):
+\begin{itemize}
+  \item \textbf{Public Dev Split (\texttt{dev}, 240 tasks, 12 clusters \texttt{dev\_c01}--\texttt{dev\_c12})}: 200 SQL tasks and 40 Clarify tasks covering Q3 escrow carve-outs, territory rebalancing, EU 13.5\% channel fee gross-up, August Kafka replay deduplication, compute SKU codenames, Q3 off-ledger adjustments, Q3 revenue/churn false recency, resolved marketing attribution (precision control), GPU SLA exclusions, and unresolved pipeline ARR / support SLA conflicts. All 12 Dev policy clusters are compiled into the Dev-only static context graph (\texttt{data/context\_graph.json}).
+  \item \textbf{Policy-Disjoint Public OOD Split (\texttt{test\_ood\_public}, 240 tasks, 12 unseen clusters \texttt{ood\_c01}--\texttt{ood\_c12})}: 200 SQL tasks and 40 Clarify tasks covering six novel Axiom-2 clusters (Q2 M\&A divestiture ASC 205-20, September Treasury JPY FX collar restatement at $0.0068 / 1.080 = 0.006296296$, DevRel hackathon partner promotion cohort, Tokyo gateway replay, Q1 APAC 9\% GST rebate credit memo, load-test tenant purge), three Axiom-3 false-recency clusters (Q2 revenue, Q1 churn, Q2 off-ledger adjustments), one resolved-conflict precision control (API SKU codenames), and two Axiom-4 peer-VP conflicts (Active Subscription MRR and Billable Compute Tokens). Policy-document overlap between \texttt{dev} and \texttt{test\_ood\_public} is strictly 0, and \texttt{data/context\_graph.json} contains zero OOD tokens.
+\end{itemize}
 
-We evaluate four architectures powered by the same frontier LLM (Gemini) on a stratified 30-task blind sample ($N=30$: 18 Dev + 12 Test, 5 per category; 27 unique stripped questions): (1)~\textbf{Pure NL2SQL} (DB schema only); (2)~\textbf{Naive LLM + Search} (Top-5 BM25 tool); (3)~\textbf{Static Dev-Only Context Graph} ($\mathcal{G}_{\mathrm{dev}}$ without live search); and (4)~\textbf{Adaptive Graph + Live Search} ($\mathcal{G}_{\mathrm{dev}}$ priors + live Top-5 search).
-
-Following \texttt{docs/METRICS.md}, we report Overall Accuracy, $\mathrm{EX}_{\mathrm{sql}}$ (standard benchmark tolerance $\tau_{\mathrm{rel}} = 5\times 10^{-3}, \tau_{\mathrm{abs}} = 10^{-2}$; the SDK additionally computes strict $\tau_{\mathrm{rel}} = 10^{-4}$ whenever raw numerical predictions are logged), Clarify F1, OOD Generalization Gap $\Delta_{\mathrm{OOD}} = \mathrm{Acc}_{\mathrm{Dev}} - \mathrm{Acc}_{\mathrm{Test}}$, error severity on incorrect numeric SQL predictions (Median and P90 Relative Error \%), stratified accuracy by Axioms~1--4 and novel Test OOD classes, 95\% percentile Bootstrap confidence intervals ($B=10{,}000$, seed~42)~\citep{efron1993bootstrap}, and pairwise Exact Binomial McNemar tests~\citep{mcnemar1947}. To maintain strict experimental hygiene, we report the controlled same-corpus v2.1 four-architecture comparison (Tables~\ref{tab:v21_ablation}--\ref{tab:v21_ablation_mcnemar}) separately from the v3.1 Strict Axiom-2 OOD evaluation of Adaptive Graph + Live Search (Tables~\ref{tab:main_results}--\ref{tab:main_results_stratified}).
-
-\section{Empirical Results}
-\label{sec:results}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\linewidth]{figures/fig_main_ood_4way.pdf}
-  \caption{Blind evaluation on the stratified $N=30$ sample (18~Dev, 12~Test; 95\% Bootstrap CIs, $B=10{,}000$, seed~42). (a)~Public Dev vs.\ Unseen Test across baselines (note: Pure NL2SQL, Naive Search, and Static Dev Graph were measured on the v2.0/v2.1 corpus; Adaptive Graph + Live Search was evaluated on v3.1 Strict Axiom-2 OOD). (b)~Novel Private Test OOD class breakdown under v3.1 showing complete misses (0/4 on M\&A Divestiture and 0/2 on DevRel Hackathon Cohort).}
-  \label{fig:main_ood}
-\end{figure}
-
-\subsection{Controlled Same-Corpus Baseline Comparison (v2.1 In-Distribution)}
-Tables~\ref{tab:v21_ablation}--\ref{tab:v21_ablation_mcnemar} report the controlled four-architecture evaluation where all four systems faced the identical pre-OOD corpus.
-
-\input{tables/v21_4way.tex}
-
-\subsection{Strict Axiom-2 OOD Evaluation (v3.1)}
-Tables~\ref{tab:main_results}--\ref{tab:main_results_stratified} present the v3.1 Strict Axiom-2 OOD evaluation of Adaptive Graph + Live Search after replacing Dev-mirroring Test documents with the three novel lexically disjoint OOD classes.
-
-\input{tables/main_results.tex}
-
-\paragraph{Key Findings.}
+Every commit and reproduction run executes five automated Red-Team attackers (\texttt{e2s-bench redteam}, archived in \texttt{data/audit\_report.json}):
 \begin{enumerate}
-  \item \textbf{Naive LLM + Search collapses on Unknown-Unknowns}: Under the controlled v2.1 corpus, adding Top-5 BM25 search lifts SQL execution accuracy from 0.0\% to only 16.0\% (Overall 30.0\% [13.3, 46.7]; Median incorrect SQL error 6.6\%, P90 21.9\%). As shown in Figure~\ref{fig:ablation_3way}, an oracle full Context Graph lifts the exact same LLM to 100.0\% (+84.0~pt on SQL), isolating context retrieval---not SQL synthesis---as the bottleneck.
-  \item \textbf{Static Dev Context Graphs collapse completely on unseen shifts}: Static Dev-Only Context Graph achieves 100.0\% on Dev (18/18) but drops to 0.0\% on Test (0/12, $\Delta_{\mathrm{OOD}} = +100.0\text{ pt}$).
-  \item \textbf{Strict Axiom-2 OOD unsaturates Adaptive Agents}: While Adaptive Graph + Live Search transferred Dev priors to reach 100.0\% on the v2.1 in-distribution Test split, introducing strict Axiom-2 novel OOD classes lowers Test accuracy to 50.0\% [25.0, 75.0] (Overall 80.0\% [63.3, 93.3], $\Delta_{\mathrm{OOD}} = +50.0\text{ pt}$ [25.0, 75.0], Median / P90 incorrect SQL error 4.4\% / 9.8\%). Across the three novel OOD classes (Table~\ref{tab:main_results_stratified}), Adaptive Agent succeeds on \texttt{Retroactive\_Treasury\_FX\_Hedge\_Restatement} (4/4), yet \textbf{scores 0/4 (misses all 4)} on \texttt{MA\_Divestiture\_ASC\_205\_20} (4.4\% silent revenue overstatement) and \textbf{scores 0/2 (misses both)} on \texttt{DevRel\_Hackathon\_Promotional\_Cohort} (9.7\%--10.0\% token misallocation). This supports industrial arguments for continuously updated Living Context Graphs~\citep{openai2026dataagent,livingcontext2026}.
+  \item \textbf{Attacker 1a (DB Multiplier Statistics)}: Evaluates 36 estimators (6 currency-window pairs $\times$ 6 summary statistics: mean, median, P90, P95, P99, max). All 36 fail to recover true hidden multipliers within $0.5\%$ (minimum relative error $1.38\%$; 0 breaches).
+  \item \textbf{Attacker 1b (Schema Periodicity \& Flag Activity)}: Confirms account-ID periodicity precision is $20.0\%$ ($\le 35\%$ threshold), all \texttt{acct\_type\_flg} and \texttt{wf\_state} values are populated, memos are opaque, and 970 non-incident additive \texttt{seq\_tag=2} rows exist.
+  \item \textbf{Attacker 2 (Strict Axiom-2 Raw-Question Retrieval)}: Across all 220 Axiom-2 tasks, verifies 0 non-stopword FTS5-Porter overlaps using the exact 179-word NLTK stopword list, 0/220 Top-5 BM25 hits, 0/220 Top-5 TF-IDF hits, and 100\% cluster discoverability via multi-hop enterprise clues.
+  \item \textbf{Attacker 3 (Naive Recency Oracle)}: Verifies that a recency-maximizing oracle achieves exactly $0.0\%$ accuracy across all 120 Axiom-3 tasks.
+  \item \textbf{Attacker 4 (Keyword Clarify Attacker)}: Verifies 0 prompt-leak phrases, 0 suffix fingerprints, and $0.000$ \texttt{Clarify\_F1} for keyword-heuristic abstention.
 \end{enumerate}
 
+Furthermore, live SQL auditing confirms 400/400 exact \texttt{gold\_sql} execution matches ($\le 10^{-2}$), 400/400 faithful naive SQL divergences ($>0.5\%$, median $65.76\%$, max $1{,}235.70\%$), and 400/400 leave-one-rule-out ablations ($>0.5\%$, median $16.25\%$).
+
+\section{Evaluation SDK, Sandboxing, and Statistical Protocol}
+\label{sec:sdk}
+
+The open-source \texttt{enterprise2sql} Python package and \texttt{e2s-bench} CLI enforce strict evaluation hygiene:
+\begin{itemize}
+  \item \textbf{Hardened \texttt{ReadOnlyDWH}}: Opens DuckDB with \texttt{read\_only=True}, blocks replacement-scan file/metadata functions (\texttt{READ\_*}, \texttt{PARQUET\_*}, \texttt{DUCKDB\_*}, \texttt{PRAGMA\_*}) via a quote-aware lexer, and validates single-statement \texttt{SELECT}/\texttt{EXPLAIN} structure using DuckDB's native \texttt{extract\_statements()} AST parser with timeout and row-cap enforcement.
+  \item \textbf{\texttt{RestrictedSearchTool}}: Enforces a Top-5 BM25 cap over read-only SQLite FTS5 while prohibiting raw \texttt{sqlite\_master} or wildcard dumps and logging every query.
+  \item \textbf{Boundary-Safe, Cluster-Aware Metrics}: Because tasks within the same policy cluster share a governing rule, reporting i.i.d.\ task bootstrap CIs alone understates uncertainty and collapses to degenerate $[0,0]$ or $[100,100]$ at boundary accuracies. We therefore report \textbf{Wilson Score 95\% CIs}~\citep{wilson1927probable}, \textbf{Policy-Cluster Block Bootstrap 95\% CIs} ($B=10{,}000$, seed $=42$)~\citep{efron1993bootstrap}, \textbf{Exact Two-Sided McNemar Tests}~\citep{mcnemar1947} with \textbf{Holm--Bonferroni correction}~\citep{holm1979simple}, and \textbf{Policy-Cluster Paired Exact Sign Tests} across independent policy clusters. Standard $\mathrm{EX}_{\mathrm{sql}}$ uses relative tolerance $\tau_{\mathrm{rel}} = 5 \times 10^{-3}$ ($0.5\%$, matching the ablation threshold); error severity reports Median and P90 relative error \% across finite numeric SQL mistakes alongside non-numeric error counts.
+\end{itemize}
+
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Experimental Setup and Six Zero-Oracle Reference Architectures}
+To avoid strawman baselines and single-model conclusions, we implement six open-source LLM architectures in \texttt{src/enterprise2sql/agents.py} using unified structured-JSON prompts (\texttt{prompts.py}) containing zero OOD-specific keywords or hints:
+\begin{enumerate}
+  \item \textbf{Pure Schema NL2SQL}: Receives only the sanitized question and 15-table DWH DDL.
+  \item \textbf{Static Dev Context Graph}: Receives the DWH DDL plus the pre-compiled Dev-only context graph (\texttt{data/context\_graph.json}), with no live corpus search.
+  \item \textbf{Naive BM25 RAG + SQL}: Performs one Top-5 BM25 search with the raw question before single-turn SQL/clarify generation.
+  \item \textbf{Multi-Query Hybrid RAG + SQL}: Uses the LLM to generate two semantic query expansions, executes three Top-5 BM25 searches fused by Reciprocal Rank Fusion (RRF), then generates SQL/clarify.
+  \item \textbf{ReAct Multi-Hop Tool Agent} (max 6 steps): Iteratively interleaves \texttt{search\_docs} and read-only \texttt{run\_sql} schema/data probes before emitting a final answer.
+  \item \textbf{Adaptive Context Graph + Discovery} (max 8 steps): Combines the Dev context graph prior with a generic, domain-agnostic Organizational Discovery Protocol instructing the agent to inspect DWH anomalies, executive directory roles (\texttt{dim\_emp}), and cross-channel policy exceptions before finalizing.
+\end{enumerate}
+
+We evaluate all six architectures on \textbf{Gemini Flash} across both \texttt{dev} ($N=60$, 5 tasks $\times$ all 12 Dev clusters) and \texttt{test\_ood\_public} ($N=60$, 5 tasks $\times$ all 12 unseen OOD clusters; 720 evaluations total); all six architectures on \textbf{Gemini Flash-Lite} across \texttt{test\_ood\_public} ($N=60$; 360 evaluations); and four key architectures (\texttt{Static Dev Graph}, \texttt{BM25 RAG}, \texttt{ReAct Agent}, \texttt{Adaptive Context Graph}) on \textbf{Gemini Pro} across a matched stratified subset of \texttt{test\_ood\_public} ($N=24$, 2 tasks $\times$ all 12 unseen OOD clusters; 96 evaluations)---totaling \textbf{1,176 real zero-contamination evaluations} executed in an isolated workspace with zero filesystem tools, verified via execution transcripts. All 1,176 predictions and per-task evaluation traces are archived under \texttt{data/eval\_v4/}.
+
+\subsection{Main Results: In-Distribution vs.\ Policy-Disjoint OOD Generalization}
+
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.78\linewidth]{figures/fig_ablation_3way.pdf}
-  \caption{Per-category ablation holding the frontier LLM fixed ($N=30$): Naive Top-5 Search scores 0\% across Unknown Side-Letters, Unsynced Reorgs, and False Recency Chains, whereas an organizational context graph recovers 100\% across all six categories.}
-  \label{fig:ablation_3way}
+  \includegraphics[width=\linewidth]{figures/fig_main_dev_vs_ood_6way.pdf}
+  \caption{(a)~In-distribution \texttt{dev} ($N=60$, 12 clusters) vs.\ policy-disjoint \texttt{test\_ood\_public} ($N=60$, 12 unseen clusters) accuracy across all six reference architectures on Gemini Flash (95\% Wilson CIs). Static Dev Context Graph collapses by $\Delta_{\mathrm{OOD}} = +73.3\text{ pp}$ under policy drift, whereas iterative discovery architectures retain strong OOD accuracy. (b)~Three-tier scaling interaction on matched OOD-24 Axiom-2 tasks: single-shot BM25 RAG and Static Dev Graph remain at 0.0\% from Flash-Lite through Pro, whereas ReAct and Adaptive Context Graph exhibit emergent discovery gains as base-model capability increases.}
+  \label{fig:main_dev_ood}
 \end{figure}
+
+Table~\ref{tab:flash_dev_vs_ood}, Table~\ref{tab:flash_ood60}, and Figure~\ref{fig:main_dev_ood}(a) summarize our primary Gemini Flash evaluation across all six architectures. Four clear findings emerge:
+
+\input{tables/flash_dev_vs_ood}
+
+\begin{enumerate}
+  \item \textbf{Schema-Only NL2SQL Fails Catastrophically (Axiom~1)}: Pure Schema NL2SQL scores $8.3\%$ on both Dev and OOD ($\mathrm{EX}_{\mathrm{sql}} = 10.0\%$, Clarify F1 $= 0.000$), with catastrophic silent numerical errors (Median Relative Error $66.3\%$ on OOD, $95.9\%$ on Dev; P90 error $106.2\%$ on OOD).
+  \item \textbf{Static Dev Context Graphs Overfit Dev and Collapse on OOD}: Pre-compiling Dev policies lifts Dev accuracy to $98.3\%$ [91.1, 99.7] ($100.0\%$ Dev Axiom-2, $1.000$ Clarify F1), yet accuracy plummets by $\Delta_{\mathrm{OOD}} = +73.3\text{ pp}$ [+61.7, +85.0] to $25.0\%$ [15.8, 37.2] on \texttt{test\_ood\_public} ($0.0\%$ Axiom-2, $0.000$ Clarify F1, hallucinating SQL on all 10 unseen executive disputes).
+  \item \textbf{Single-Shot BM25 and Multi-Query Hybrid RAG Hit the Axiom-2 Wall}: Both Naive BM25 RAG ($50.0\%$ OOD) and Multi-Query Hybrid RAG ($51.7\%$ OOD; 3.0 search calls/task) achieve $100.0\%$ on Axiom-3 false-recency clusters, $100.0\%$ on Axiom-4 undecidable conflicts ($\text{Clarify F1} = 1.000$), and $100.0\%$ on resolved-conflict precision controls. However, on Axiom-2 Unknown-Unknowns, Naive BM25 scores $0.0\%$ (0/30) and LLM-expanded Multi-Query Hybrid RAG scores just $3.3\%$ (1/30; pairwise McNemar $p=1.000$), empirically confirming that query expansion without interactive DWH/organization exploration cannot breach strict lexical disjointness.
+  \item \textbf{Iterative Discovery Breaks Axiom~2 While Leaving Clear Headroom}: Giving the agent iterative search-and-SQL loops lifts OOD accuracy to $65.0\%$ [52.4, 75.8] for ReAct ($33.3\%$ Axiom-2; Holm-adjusted $p = 0.047$ vs.\ BM25) and $73.3\%$ [61.0, 82.9] for Adaptive Context Graph ($53.3\%$ Axiom-2, $\Delta_{\mathrm{OOD}} = +16.7\text{ pp}$, Median Error cut from $23.9\%$ to $8.4\%$; Holm-adjusted $p = 0.0092$ vs.\ BM25, $p = 0.0118$ vs.\ Hybrid RAG, $p < 10^{-6}$ vs.\ Static Dev Graph). Critically, even Adaptive Context Graph leaves $26.7\%$ overall OOD headroom and $46.7\%$ Axiom-2 headroom on Flash.
+\end{enumerate}
+
+\input{tables/flash_ood60}
+
+\subsection{Three-Tier Model Scaling $\times$ Architecture Synergy}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_ood_cluster_heatmap.pdf}
+  \caption{Per-cluster accuracy across all 12 unseen \texttt{test\_ood\_public} policy clusters grouped by Axiom~2 (C01--C06), Axiom~3 (C07--C09), Resolved-Conflict Control (C10), and Axiom~4 (C11--C12). Single-shot architectures stall across C01--C06, while multi-hop discovery selectively unlocks unseen clusters as model capability scales from Flash-Lite to Flash and Pro (Pro* evaluated at $n=2$/cluster, $N=24$).}
+  \label{fig:cluster_heatmap}
+\end{figure}
+
+Table~\ref{tab:cross_tier_ood24}, Table~\ref{tab:flashlite_ood60}, Figure~\ref{fig:main_dev_ood}(b), and Figure~\ref{fig:cluster_heatmap} expose a striking interaction between model capability and agent architecture:
+
+\input{tables/cross_tier_ood24}
+
+\begin{itemize}
+  \item \textbf{Architecture Alone Fails on Lightweight Models (Flash-Lite)}: On Gemini Flash-Lite ($N=60$ OOD, Table~\ref{tab:flashlite_ood60}), \emph{every} architecture scores $0.0\%$ on Axiom~2---even ReAct ($38.3\%$ overall) and Adaptive Context Graph ($43.3\%$ overall; Holm $p = 1.00$ vs.\ BM25 RAG's $40.0\%$). Multi-turn tool orchestration actually degrades Flash-Lite's \texttt{Clarify\_F1} from $0.952$ (BM25) to $0.706$ (Adaptive) due to schema drift and premature termination under longer context windows.
+  \item \textbf{Model Scaling Alone Fails on Static or Single-Shot Architectures}: Upgrading from Flash-Lite to Gemini Pro yields $0.0\% \rightarrow 0.0\% \rightarrow 0.0\%$ on Axiom~2 for both Static Dev Context Graph ($25.0\% \rightarrow 25.0\% \rightarrow 33.3\%$ overall) and Naive BM25 RAG ($37.5\% \rightarrow 50.0\% \rightarrow 50.0\%$ overall).
+  \item \textbf{Joint Synergy on Iterative Discovery}: On the exact same matched OOD-24 tasks, Adaptive Context Graph scales monotonically from $41.7\%$ (Flash-Lite, $0.0\%$ Ax.2) to $70.8\%$ (Flash, $50.0\%$ Ax.2) and $83.3\%$ (Pro, $75.0\%$ Ax.2; Cluster-Bootstrap 95\% CI $[70.8, 95.8]$, task $p = 0.00052$, cluster paired sign $p = 0.0215$ vs.\ Static Dev Graph), while ReAct scales from $41.7\%$ ($0.0\%$ Ax.2) to $62.5\%$ ($33.3\%$ Ax.2) and $70.8\%$ ($50.0\%$ Ax.2). Yet even Gemini Pro leaves $16.7\%$ overall / $25.0\%$ Axiom-2 headroom.
+\end{itemize}
+
+\input{tables/flashlite_ood60}
+
+\subsection{Qualitative Error Analysis and the Over-Exploration Trade-Off}
+Inspecting per-cluster outcomes in Figure~\ref{fig:cluster_heatmap} surfaces three nuanced phenomena that rarely appear in synthetic benchmarks:
+\begin{enumerate}
+  \item \textbf{Genuinely Difficult Unknown-Unknowns}: Clusters \texttt{ood\_c03} (DevRel partner promotion cohort) and \texttt{ood\_c06} (load-test tenant purge in support ticket hours) remain at just $20\%$ on Flash and $50\%$ on Pro because discovering them requires spotting subtle account-cohort anomalies and chasing multi-hop organizational leads without query-term clues.
+  \item \textbf{Non-Monotonic Agent Behavior Across Clusters}: On Flash, generic ReAct outperforms Adaptive Context Graph on \texttt{ood\_c02} (FX collar: $100\%$ vs.\ $60\%$) and \texttt{ood\_c04} (Tokyo replay: $80\%$ vs.\ $60\%$), whereas Adaptive decisively wins \texttt{ood\_c01} (M\&A divestiture: $60\%$ vs.\ $0\%$) and \texttt{ood\_c05} (APAC GST rebate: $100\%$ vs.\ $0\%$).
+  \item \textbf{Over-Exploration Noise on Axiom~3 and Dev}: On \texttt{dev} ($N=60$), Static Dev Context Graph attains $98.3\%$ vs.\ Adaptive Context Graph's $90.0\%$, and on OOD Axiom~3 (\texttt{ood\_c07}, \texttt{ood\_c09}), single-shot BM25 achieves $100.0\%$ while multi-step Adaptive dips to $86.7\%$ on Flash. Tracing failing trajectories confirms that extra exploratory searches in a 5,000-document haystack occasionally pull in adjacent-quarter policy documents or trigger over-deduplication of valid additive \texttt{seq\_tag=2} rows---highlighting a concrete research problem in \emph{calibrated stopping and memory consolidation}~\citep{livingcontext2026}.
+\end{enumerate}
 
 \section{Related Work}
 \label{sec:related}
 
-Table~\ref{tab:related} situates Enterprise2SQL-Bench alongside prior Text-to-SQL and enterprise data agent benchmarks~\citep{yu2018spider,li2023bird,lei2025spider2,egg2025dabstep,dab2026,avalanchebench2026,era2026,enterpriserag2026}. Prior suites excel on complementary axes---such as real multi-DBMS enterprise scale in Spider~2.0 and DAB, real financial payment logs in DABstep, multimodal latent-world recovery in AvalancheBench, and interactive multi-SaaS digital twins in Era. Enterprise2SQL-Bench complements them by isolating formal Axiom-2 zero-lexical-overlap Unknown-Unknowns, False Recency vs.\ undecidable \texttt{clarify} abstention, and a CI-verified zero-leakage Dev-graph vs.\ OOD Private Test split.
+Table~\ref{tab:related_work} positions Enterprise2SQL-Bench v4.0 against Text-to-SQL, ambiguity/clarification, knowledge-conflict, and enterprise data-agent benchmarks.
 
 \begin{table}[t]
 \centering
 \small
-\caption{Structural comparison with related Text-to-SQL and enterprise data agent benchmarks.}
-\label{tab:related}
-\begin{tabular}{@{}lccccc@{}}
+\caption{Comparison of Enterprise2SQL-Bench v4.0 with related Text-to-SQL, ambiguity, knowledge-conflict, and enterprise data-agent benchmarks.}
+\label{tab:related_work}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccc}
 \toprule
-Benchmark & DB + Docs & Opaque Schema & Axiom-2 OOD & Recency / \texttt{clarify} & Zero-Leak Graph Split \\
+Benchmark & Executable DWH & Opaque Schema (Ax.1) & Strict Lex-Disjoint OOD (Ax.2) & False Recency (Ax.3) & Undecidable + Control (Ax.4) & CI Red-Team \\
 \midrule
-Spider / BIRD~\citep{yu2018spider,li2023bird} & No & Partial & No & No & No \\
-Spider 2.0~\citep{lei2025spider2} & Partial & Yes (multi-DBMS) & No & No & No \\
-DABstep~\citep{egg2025dabstep} & Manuals & Partial & No & No & No \\
-DAB~\citep{dab2026} & Yes & Yes & Partial & No & No \\
-AvalancheBench~\citep{avalanchebench2026} & Multimodal & Yes & Partial & No & No \\
-Era~\citep{era2026} & SaaS Twin & Yes & Partial & Partial & No \\
-EnterpriseRAG-Bench~\citep{enterpriserag2026} & Docs only & N/A & No & Partial & No \\
-\textbf{Enterprise2SQL-Bench (Ours)} & \textbf{Yes} & \textbf{Yes} & \textbf{Audited} & \textbf{Both} & \textbf{CI-Verified} \\
+Spider~\citep{yu2018spider} / BIRD~\citep{li2023bird} & Yes & No & No & No & No & No \\
+CoSQL~\citep{yu2019cosql} / AmbiQT~\citep{bhaskar2023ambiqt} & Yes & No & No & No & Linguistic only & No \\
+AMBROSIA~\citep{saparina2024ambrosia} / PRACTIQ~\citep{dong2025practiq} & Yes & No & No & No & Linguistic / Unans. & No \\
+Spider 2.0~\citep{lei2025spider2} / BIRD-Interact~\citep{huo2025birdinteract} & Yes & Partial & No & No & Interactive & No \\
+ConflictQA~\citep{xie2024conflictqa} / FreshQA~\citep{vu2024freshllms} / ClashEval~\citep{wu2024clasheval} & No & No & No & Partial & Knowledge conflict & No \\
+DABstep~\citep{egg2025dabstep} / DAB~\citep{dab2026} & Yes & Partial & No & No & No & No \\
+EnterpriseRAG-Bench~\citep{enterpriserag2026} & No & No & No & No & No & No \\
+AvalancheBench~\citep{avalanchebench2026} & Yes & No & Partial (Latent) & No & No & No \\
+Era by Eon~\citep{era2026} & Yes & Partial & Partial & Partial & No & No \\
+\textbf{Enterprise2SQL-Bench v4.0 (Ours)} & \textbf{Yes} & \textbf{Yes (CI-tested)} & \textbf{Yes (0/220 overlap)} & \textbf{Yes (0\% recency)} & \textbf{Yes (+ Resolved Ctrl)} & \textbf{5 Attackers} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
+
+Classic Text-to-SQL suites~\citep{yu2018spider,li2023bird} and enterprise SQL workflows~\citep{lei2025spider2} evaluate schema linking and complex SQL synthesis, but rarely require uncovering lexically disjoint corporate side-letters or overriding newer unapproved Slack proposals. Conversational and ambiguity-aware SQL benchmarks---CoSQL~\citep{yu2019cosql}, AmbiQT~\citep{bhaskar2023ambiqt}, AMBROSIA~\citep{saparina2024ambrosia}, PRACTIQ~\citep{dong2025practiq}, and BIRD-Interact~\citep{huo2025birdinteract}---target linguistic vagueness, structural ambiguity, or user-clarification turns, whereas our Axiom~4 models \emph{institutional epistemic undecidability} grounded in conflicting peer-executive documents alongside resolved-conflict precision controls. Knowledge-conflict benchmarks such as ConflictQA~\citep{xie2024conflictqa}, FreshLLMs/FreshQA~\citep{vu2024freshllms}, and ClashEval~\citep{wu2024clasheval} probe parametric-vs-contextual clashes in text QA without executable relational warehouses. Recent data-agent evaluations---DABstep~\citep{egg2025dabstep}, Data Agent Benchmark~\citep{dab2026}, AvalancheBench~\citep{avalanchebench2026} (latent world recovery and error propagation across multi-part briefs), Era by Eon~\citep{era2026}, and continual semantic memory systems like Living Context Graphs~\citep{livingcontext2026}---share our enterprise focus; Enterprise2SQL-Bench complements them by contributing an open, deterministic, Red-Team-audited testbed specifically isolating Axioms~1--4 under policy-disjoint OOD shift.
 
 \section{Limitations, Ethics, and Licensing}
 \label{sec:limitations}
 
 \paragraph{Limitations.}
-(1)~\textbf{Stratified Sample Size \& Template Duplication}: Initial frontier-LLM baselines used a stratified $N=30$ sample (18~Dev, 12~Test; 27 unique stripped questions because 3 sample pairs repeat templates under distinct counter suffixes). Removing exact duplicate pairs reduces the v2.1-to-v3.1 discordant count from $d=6$ ($p=0.03125$) to $d=4$ ($p=0.125$), and individual Test CIs remain wide ([25.0, 75.0]). Across the full 1,000-task suite, stripping counter suffixes leaves 390 unique Dev and 174 unique Test prompt templates.
-(2)~\textbf{Single LLM Family, Cross-Version Baselines \& Efficiency Logging}: Initial baselines evaluated a single frontier LLM family (Gemini) without persisting per-task token/latency logs or raw scalar outputs for passing tasks (so strict $\tau_{\mathrm{rel}} = 10^{-4}$ $\mathrm{EX}_{\mathrm{sql}}$ is evaluated via the SDK on new runs rather than legacy summaries), and Naive Search has not yet been re-run on the v3.1 corpus. The released \texttt{enterprise2sql} SDK enables full 700-task Dev and 300-task Blind Test evaluation across OpenAI, Anthropic, and open-weight models with full efficiency logging.
-(3)~\textbf{Synthetic Single-Company DWH}: The warehouse models one fictional B2B firm; additionally, uniform synthetic event ranges in \texttt{tbl\_chg\_ev\_v2} are preserved in v0.1.0 for exact Dev gold-answer reproducibility and slated for heavy-tailed distributions in v0.2.0.
-(4)~\textbf{Single-Turn Clarification}: Axiom-4 tasks score binary \texttt{clarify} abstention rather than multi-turn stakeholder dialogue.
+We highlight five explicit limitations so downstream users interpret results accurately:
+\begin{enumerate}
+  \item \textbf{Single-Vendor Model Family in Reference Runs}: Our 1,176 reference evaluations span three distinct capability tiers within the Gemini family (Flash-Lite, Flash, Pro) executed via an isolated subagent harness (which logs exact tool calls and wall-clock latency, while leaving raw API token counts as \texttt{None}; direct API token telemetry is recorded automatically when users run \texttt{e2s-bench run-agent} against Gemini or OpenAI-compatible endpoints). Evaluating cross-vendor frontier families (Claude, GPT, open-weights DeepSeek/Qwen) via our public SDK is an immediate community priority.
+  \item \textbf{Cluster-Level Statistical Power}: While task-level exact McNemar tests (Holm--Bonferroni corrected) confirm strong statistical significance on OOD-60 ($p = 0.0092$ Adaptive vs.\ BM25; $p = 0.0118$ Adaptive vs.\ Hybrid; $p < 10^{-6}$ Adaptive vs.\ Static), our 12 unseen OOD policy clusters yield conservative cluster-level sign-test power (e.g., $p = 0.0654$ Adaptive vs.\ Static on OOD-60; $p = 0.0215$ Pro Adaptive vs.\ Static on OOD-24; $p = 0.5337$ Adaptive vs.\ ReAct on Flash OOD-60). Expanding to 30+ independent policy clusters in future releases will sharpen cluster-level comparisons between close multi-hop agents.
+  \item \textbf{Offline 5,000-Doc vs.\ Full 50,000-Doc Corpus}: Reference runs used the deterministic 5,000-document offline haystack for rapid zero-network reproducibility. Although all five Red-Team attackers pass identically on 5,000 and 50,000 documents, BM25 noise sensitivity at 50,000 documents (\texttt{--full} mode) may slightly reduce single-shot and multi-hop recall further.
+  \item \textbf{Synthetic Enterprise World}: Redwood Cloud AI is a synthetically constructed SaaS enterprise; real multi-thousand-table ERP/lakehouse deployments introduce additional ETL lineage complexity beyond our 15-table warehouse.
+  \item \textbf{Public OOD Split Exposure}: Both \texttt{dev} and \texttt{test\_ood\_public} are intentionally open for full auditability and scientific reproducibility; consequently, future leaderboard governance should pair this public suite with a physically separated held-out private test set to mitigate long-term web contamination.
+\end{enumerate}
 
-\paragraph{Ethics and Data Governance.}
-All records belong to a fictional company persona built atop MIT-licensed EnterpriseRAG-Bench with zero real PII or proprietary corporate data. Private Test ground-truth answers are strictly excluded from public repositories, containers, Hugging Face datasets, and paper appendices, enforced via automated CI audits.
+\paragraph{Ethics and Zero Privacy Risk.}
+All warehouse entities, employee names, financials, and 51 chaos documents in Enterprise2SQL-Bench are 100\% synthetic and contain zero real PII or proprietary corporate data. Background documents in \texttt{--full} mode originate solely from the public MIT-licensed EnterpriseRAG-Bench dataset~\citep{enterpriserag2026}. Zero private ground-truth keys or secret credentials exist anywhere in the repository or build artifacts.
 
-\paragraph{Licensing and Reproducibility.}
-All code, deterministic DWH generators (\texttt{--seed 42}), and task definitions are released under the MIT License; the pinned background corpus (\texttt{69916e31c68a}) is MIT-licensed with full attribution in \texttt{NOTICE}. Full reproduction instructions, lockfiles, \texttt{SHA256SUMS}, and a Python~3.11 \texttt{Dockerfile} are provided in \texttt{REPRODUCIBILITY.md}.
-
-\section{Conclusion}
-\label{sec:conclusion}
-
-Enterprise2SQL-Bench formalizes Organizational Context Chaos and demonstrates empirically why neither Pure NL2SQL nor Naive LLM + Search suffices in chaotic enterprise warehouses. Even an Adaptive Graph + Live Search agent retains a $+50.0\text{ pt}$ generalization gap under strict Axiom-2 OOD shifts, establishing an open, reproducible testbed for continuously updated organizational context architectures.
+\paragraph{Licensing and Attribution.}
+Enterprise2SQL-Bench code, SDK, documentation, and benchmark artifacts are released under the \textbf{MIT License}, preserving upstream MIT attribution for \texttt{onyx-dot-app/EnterpriseRAG-Bench} in \texttt{NOTICE}.
 
 \ifanonymous
+% Acknowledgments omitted for double-blind review.
 \else
 \section*{Acknowledgments}
-We thank the creators of EnterpriseRAG-Bench (Onyx) for releasing a realistic MIT-licensed corporate document corpus that enabled high-noise enterprise grounding.
+We thank the authors of EnterpriseRAG-Bench (\texttt{onyx-dot-app/EnterpriseRAG-Bench}) for releasing their corporate document corpus under the MIT License, enabling deterministic enterprise haystack overlays.
 \fi
 
 \bibliographystyle{plainnat}

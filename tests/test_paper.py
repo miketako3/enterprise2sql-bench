@@ -1,4 +1,4 @@
-"""Tests verifying paper LaTeX syntax, BibTeX resolution, double-blind anonymity, and zero leakage."""
+"""Tests verifying paper LaTeX syntax, BibTeX resolution, cross-refs, double-blind anonymity, and zero leakage."""
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ def test_latex_syntax_citations_assets_and_double_blind_anonymity():
     checker = _load_checker()
     res = checker.validate_paper()
     assert res["passed"] is True, f"LaTeX validation errors: {res['errors']}"
-    assert res["citations_verified"] >= 10
+    assert res["citations_verified"] >= 16
     assert res["figures_verified"] >= 2
-    assert res["inputs_verified"] >= 1
+    assert res["inputs_verified"] >= 2
 
 
 def test_en_and_ja_papers_in_sync_on_key_sections():
@@ -34,9 +34,9 @@ def test_en_and_ja_papers_in_sync_on_key_sections():
         "Axiom 2",
         "Axiom 3",
         "Axiom 4",
-        "MA_Divestiture_ASC_205_20",
-        "Retroactive_Treasury_FX_Hedge_Restatement",
-        "DevRel_Hackathon_Promotional_Cohort",
+        "test_ood_public",
+        "Wilson",
+        "Holm",
         "Limitations",
         "Ethics",
         "Licensing",
@@ -44,10 +44,14 @@ def test_en_and_ja_papers_in_sync_on_key_sections():
     ):
         assert token in en, f"Missing expected section/token in docs/PAPER.md: {token}"
     for token in (
+        "Definition 1",
+        "test_ood_public",
+        "Wilson",
+        "Holm",
         "Limitations",
         "Ethics",
         "Licensing",
         "69916e31c68a",
-        "Exact McNemar",
+        "McNemar",
     ):
         assert token in ja, f"Missing expected section/token in docs/PAPER.ja.md: {token}"
