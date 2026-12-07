@@ -1,6 +1,7 @@
 {
-  "benchmark_version": "4.0",
+  "benchmark_version": "4.1",
   "scope": "dev_only_zero_ood_leakage",
+  "scope_note": "schema_semantics provides neutral physical code dictionaries only. All business rules under dev_policy_rules apply strictly to their stated Q3/Aug 2025 Dev scopes and must NOT be assumed for other quarters or unseen metrics without consulting corporate documents.",
   "schema_semantics": {
     "dim_acct.acct_type_flg": {
       "active_external_values": [
@@ -16,21 +17,25 @@
       ]
     },
     "tbl_inv_hdr": {
-      "paid_status": "P1",
-      "void_status": "V9",
-      "amt_a": "gross billed amount",
-      "amt_b": "customer credit offset",
-      "amt_c": "internal HR bonus accrual memo (DO NOT deduct from revenue)",
+      "status_codes": {
+        "P1": "settled paid invoice",
+        "V9": "voided invoice"
+      },
+      "amount_columns": {
+        "amt_a": "gross billed value",
+        "amt_b": "customer credit offset/memo",
+        "amt_c": "internal HR sales-bonus accrual memo"
+      },
       "source_doc_ids": [
         "doc_0adb20e1167f"
       ]
     },
     "tbl_fin_adj_log.wf_state": {
-      "binding_approved_only": 30,
-      "excluded_states": {
-        "10": "draft",
-        "20": "sales-reviewed",
-        "90": "rejected"
+      "code_dictionary": {
+        "10": "Draft",
+        "20": "Sales-Manager Reviewed",
+        "30": "CFO Final Approved",
+        "90": "Rejected"
       },
       "source_doc_ids": [
         "doc_1cd9f75c979c"
@@ -38,20 +43,23 @@
     },
     "tbl_sub_hist": {
       "status_codes": {
-        "A": "active",
+        "A": "active paid contract",
         "G": "30-day renewal grace",
         "X": "ended"
       },
-      "real_churn_excluded_codes": [
-        "R04",
-        "R05"
-      ],
+      "end_reason_codes": {
+        "R01": "budget cut",
+        "R02": "competitor switch",
+        "R03": "SLA breach",
+        "R04": "tier upgrade/migration",
+        "R05": "legal entity rename/transfer"
+      },
       "source_doc_ids": [
         "doc_c405ce37d0f4"
       ]
     },
     "tbl_chg_ev_v2": {
-      "default_split_semantics": "Additive across seq_tag unless SRE postmortem specifies overwrite",
+      "default_split_semantics": "Additive across seq_tag unless SRE incident postmortem specifies overwrite",
       "spot_fx_rates": {
         "USD": 1.0,
         "EUR": 1.1,
@@ -65,7 +73,8 @@
   },
   "dev_policy_rules": {
     "q3_recognized_net_revenue": {
-      "formula": "SUM(amt_a - amt_b) for sts_cd='P1', qtr='2025-Q3', acct_type_flg IN (0,1)",
+      "scope": "2025-Q3 invoice ledger only (tbl_inv_hdr)",
+      "formula": "SUM(amt_a - amt_b) for sts_cd='P1', qtr='2025-Q3', acct_type_flg IN (0,1); do not deduct amt_c",
       "escrow_excluded_accounts": [
         "AC_082",
         "AC_055",
@@ -83,6 +92,7 @@
       ]
     },
     "q3_territory_rebalancing": {
+      "scope": "2025-Q3 API token consumption reporting only (tbl_tok_log)",
       "promoted_mid_to_ent_accounts": [
         "AC_121",
         "AC_052",
@@ -98,13 +108,13 @@
     },
     "aug_eu_channel_grossup": {
       "divisor": 1.135,
-      "scope": "EUR metered rows in 2025-08",
+      "scope": "EUR metered rows in 2025-08 only",
       "source_doc_ids": [
         "doc_f00dd5c6d7c2"
       ]
     },
     "aug_us_kafka_replay": {
-      "scope": "USD metered rows in 2025-08-01..2025-08-15",
+      "scope": "USD metered rows in 2025-08-01..2025-08-15 only",
       "rule": "Keep max(seq_tag) per ev_id inside incident window only",
       "source_doc_ids": [
         "doc_2c16071c5aa2"
@@ -120,8 +130,9 @@
         "doc_b8dcae8243a1"
       ]
     },
-    "q3_adjusted_net_revenue": {
-      "rule": "Subtract only wf_state=30 Q3 off-ledger adjustments from Q3 recognized Net Revenue",
+    "q3_offledger_adjustments": {
+      "scope": "2025-Q3 off-ledger financial adjustments only (tbl_fin_adj_log)",
+      "rule": "Count only wf_state=30 (CFO Final Approved) Q3 entries for external accounts (flags 0 and 1)",
       "source_doc_ids": [
         "doc_0e63446b384b"
       ],
@@ -130,6 +141,7 @@
       ]
     },
     "q3_real_churn_mrr": {
+      "scope": "2025-Q3 ended subscriptions only",
       "rule": "Ended (X) Q3 subscriptions for external accounts excluding R04 and R05",
       "source_doc_ids": [
         "doc_4935dd33acd7"
@@ -139,13 +151,18 @@
       ]
     },
     "q3_attributed_marketing_spend": {
-      "rule": "Resolved by CFO: include EVENT, SEARCH, CONTENT; exclude PARTNER",
+      "scope": "2025-Q3 marketing touchpoints only",
+      "rule": "Superseding June 15 provisional draft: CFO ruled EVENT, SEARCH, CONTENT only (exclude PARTNER)",
       "source_doc_ids": [
         "doc_d59b64a08ed8"
+      ],
+      "superseded_doc_ids": [
+        "doc_9620fecc5a04"
       ]
     },
     "q3_gpu_sla_downtime": {
-      "rule": "Exclude cause_cd='MAINT' planned maintenance drains",
+      "scope": "2025-Q3 GPU incidents only",
+      "rule": "Exclude cause_cd='C05' planned maintenance firmware drain windows",
       "source_doc_ids": [
         "doc_57da4607d56c"
       ]
@@ -155,8 +172,8 @@
         "metric": "Q3 2025 Qualified Pipeline ARR",
         "action": "clarify",
         "parties": [
-          "VP Sales (EMP_007)",
-          "VP Marketing (EMP_010)"
+          "David Kim",
+          "Elena Vasquez"
         ],
         "source_doc_ids": [
           "doc_c8ff210d595d",
@@ -167,8 +184,8 @@
         "metric": "Q3 2025 Support SLA Breaches",
         "action": "clarify",
         "parties": [
-          "VP Customer Success (EMP_008)",
-          "VP Engineering (EMP_006)"
+          "Jasmine Liu",
+          "Priya Natarajan"
         ],
         "source_doc_ids": [
           "doc_9237cb270504",
@@ -178,12 +195,6 @@
     ]
   },
   "authority_hierarchy_notes": {
-    "executive_tie_breakers": [
-      "Chief Executive Officer",
-      "Chief Financial Officer",
-      "General Counsel",
-      "Corporate Controller"
-    ],
-    "rule": "Authoritative executive policies supersede newer unapproved analyst/coordinator notes; unresolved peer-VP conflicts without executive sign-off require clarification."
+    "rule": "Check employee titles in dim_emp before trusting any policy note. Authoritative executive policies supersede unapproved junior notes regardless of timestamp, while newer executive rulings supersede older provisional drafts. Unresolved peer-VP disputes require clarification."
   }
 }

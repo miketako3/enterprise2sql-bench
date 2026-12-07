@@ -44,7 +44,7 @@ def test_zero_private_files_and_clean_prose():
 
 def test_audit_report_v4_and_redteam_verified():
     audit = json.loads((DATA / "audit_report.json").read_text(encoding="utf-8"))
-    assert audit["version"] == "4.0_redteam_verified"
+    assert audit["version"] == "4.1_redteam_verified"
     assert audit["all_audits_passed"] is True
     assert audit["audit_1_sql_exec_100pct"] is True
     assert audit["audit_2_faithful_naive_divergence_100pct"] == 400

@@ -71,32 +71,48 @@ _NAME_SUFFIXES: tuple[str, ...] = (
     "Software", "Systems", "Tech", "Ventures",
 )
 
-# Realistic corporate org chart in `dim_emp` with clear executive vs junior roles
-# (supports Axiom-3 authority hierarchy & Axiom-4 peer-VP undecidability).
-CORE_EMPLOYEES: tuple[tuple[str, str, str, str, str, str], ...] = (
-    ("EMP_001", "Arthur Vance", "Chief Executive Officer", "Executive", "arthur.vance@redwoodinference.com", "2021-01-10"),
-    ("EMP_002", "Laura Bennett", "Chief Financial Officer", "Finance", "laura.bennett@redwoodinference.com", "2022-02-01"),
-    ("EMP_003", "Marcus Sterling", "General Counsel", "Legal", "marcus.sterling@redwoodinference.com", "2022-04-12"),
-    ("EMP_004", "Claire Okafor", "Corporate Controller", "Finance", "claire.okafor@redwoodinference.com", "2022-07-01"),
-    ("EMP_005", "Rishi Malhotra", "Director, Treasury & FP&A", "Treasury", "rishi.malhotra@redwoodinference.com", "2023-01-15"),
-    ("EMP_006", "Priya Natarajan", "VP Engineering", "Engineering", "priya.natarajan@redwoodinference.com", "2022-06-06"),
-    ("EMP_007", "David Kim", "VP Sales", "Sales", "david.kim@redwoodinference.com", "2022-03-01"),
-    ("EMP_008", "Jasmine Liu", "VP Customer Success", "Customer Success", "jasmine.liu@redwoodinference.com", "2022-08-01"),
-    ("EMP_009", "Nikhil Sharma", "VP Product", "Product", "nikhil.sharma@redwoodinference.com", "2023-02-01"),
-    ("EMP_010", "Elena Vasquez", "VP Marketing", "Marketing", "elena.vasquez@redwoodinference.com", "2022-11-01"),
-    ("EMP_011", "Sean Gallagher", "Director of SRE", "Infrastructure & SRE", "sean.gallagher@redwoodinference.com", "2022-09-12"),
-    ("EMP_012", "Hannah Brooks", "Director, Revenue Operations", "RevOps", "hannah.brooks@redwoodinference.com", "2023-03-20"),
-    ("EMP_013", "Maya Lin", "Head of Developer Relations", "Developer Relations", "maya.lin@redwoodinference.com", "2023-05-10"),
-    ("EMP_014", "Owen Park", "Security & Trust Lead", "Security", "owen.park@redwoodinference.com", "2023-08-14"),
-    # Non-authoritative / junior staff used for Axiom-3 false-recency notes
-    ("EMP_015", "Emily Stone", "Junior Billing Analyst", "Finance", "emily.stone@redwoodinference.com", "2024-06-01"),
-    ("EMP_016", "Devon Patel", "Customer Success Coordinator", "Customer Success", "devon.patel@redwoodinference.com", "2024-07-15"),
-    ("EMP_017", "Tessa Alvarez", "Associate Sales Operations Analyst", "Sales", "tessa.alvarez@redwoodinference.com", "2024-09-01"),
-    ("EMP_018", "Liam O'Connor", "Junior Financial Analyst", "Finance", "liam.oconnor@redwoodinference.com", "2024-10-10"),
-    ("EMP_019", "Chloe Tan", "Junior Customer Success Specialist", "Customer Success", "chloe.tan@redwoodinference.com", "2024-11-04"),
-    ("EMP_020", "Noah Brooks", "Billing Support Associate", "Finance", "noah.brooks@redwoodinference.com", "2025-01-12"),
+_EMP_FIRST_NAMES: tuple[str, ...] = (
+    "Aaron", "Abigail", "Adrian", "Aisha", "Alex", "Alicia", "Amara", "Andre", "Anika", "Benjamin",
+    "Bianca", "Caleb", "Camila", "Carlos", "Celine", "Daniel", "Diana", "Dylan", "Eleanor", "Ethan",
+    "Farah", "Felix", "Gabriela", "Gavin", "Grace", "Hana", "Henry", "Imani", "Isaac", "Isabella",
+    "Jacob", "Jada", "Jonas", "Jordan", "Julian", "Kaitlyn", "Kenji", "Kira", "Landon", "Leila",
+    "Lucas", "Malia", "Mateo", "Mei", "Micah", "Naomi", "Nathan", "Nora", "Oliver", "Olivia",
+    "Omar", "Paige", "Quentin", "Rachel", "Rafael", "Rina", "Rowan", "Samuel", "Sana", "Sienna",
+    "Simon", "Sofia", "Soren", "Talia", "Tariq", "Victor", "Vivian", "Wesley", "Yuki", "Zara",
+)
+_EMP_LAST_NAMES: tuple[str, ...] = (
+    "Patel", "Nakamura", "Morales", "Chen", "Sato", "Kowalski", "Osei", "Lindqvist", "Bhatia", "Silva",
+    "Keller", "Nguyen", "Haddad", "Reyes", "Murphy", "Rossi", "Park", "Weber", "Fernandez", "Bauer",
+    "Ito", "Novak", "Gomez", "Fischer", "Rao", "Diaz", "Almeida", "Sorensen", "Cho", "Mehta",
 )
 
+# Realistic corporate org chart roles in `dim_emp` (shuffled into non-contiguous EMP_xxx IDs in build_dwh!)
+# Supports Axiom-3 authority hierarchy & Axiom-4 peer-VP undecidability without ID/join-date leakage.
+CORE_EMPLOYEES: tuple[tuple[str, str, str, str, str], ...] = (
+    ("Arthur Vance", "Chief Executive Officer", "Executive", "arthur.vance@redwoodinference.com", "2021-01-10"),
+    ("Laura Bennett", "Chief Financial Officer", "Finance", "laura.bennett@redwoodinference.com", "2022-02-01"),
+    ("Marcus Sterling", "General Counsel", "Legal", "marcus.sterling@redwoodinference.com", "2022-04-12"),
+    ("Claire Okafor", "Corporate Controller", "Finance", "claire.okafor@redwoodinference.com", "2022-07-01"),
+    ("Rishi Malhotra", "Director, Treasury & FP&A", "Treasury", "rishi.malhotra@redwoodinference.com", "2023-01-15"),
+    ("Priya Natarajan", "VP Engineering", "Engineering", "priya.natarajan@redwoodinference.com", "2022-06-06"),
+    ("David Kim", "VP Sales", "Sales", "david.kim@redwoodinference.com", "2022-03-01"),
+    ("Jasmine Liu", "VP Customer Success", "Customer Success", "jasmine.liu@redwoodinference.com", "2022-08-01"),
+    ("Nikhil Sharma", "VP Product", "Product", "nikhil.sharma@redwoodinference.com", "2023-02-01"),
+    ("Elena Vasquez", "VP Marketing", "Marketing", "elena.vasquez@redwoodinference.com", "2022-11-01"),
+    ("Sean Gallagher", "Director of SRE", "Infrastructure & SRE", "sean.gallagher@redwoodinference.com", "2022-09-12"),
+    ("Hannah Brooks", "Director, Revenue Operations", "RevOps", "hannah.brooks@redwoodinference.com", "2023-03-20"),
+    ("Maya Lin", "Head of Developer Relations", "Developer Relations", "maya.lin@redwoodinference.com", "2023-05-10"),
+    ("Owen Park", "Security & Trust Lead", "Security", "owen.park@redwoodinference.com", "2023-08-14"),
+    # Non-authoritative / junior staff used for Axiom-3 false-recency notes (varied realistic join dates)
+    ("Emily Stone", "Junior Billing Analyst", "Finance", "emily.stone@redwoodinference.com", "2023-04-03"),
+    ("Devon Patel", "Customer Success Coordinator", "Customer Success", "devon.patel@redwoodinference.com", "2022-10-17"),
+    ("Tessa Alvarez", "Associate Sales Operations Analyst", "Sales", "tessa.alvarez@redwoodinference.com", "2023-06-12"),
+    ("Liam O'Connor", "Junior Financial Analyst", "Finance", "liam.oconnor@redwoodinference.com", "2023-02-20"),
+    ("Chloe Tan", "Junior Customer Success Specialist", "Customer Success", "chloe.tan@redwoodinference.com", "2022-12-05"),
+    ("Noah Brooks", "Billing Support Associate", "Finance", "noah.brooks@redwoodinference.com", "2023-07-10"),
+)
+
+# Note: SKU_203 has cls_cd='MLR' (not 'API') so `cls_cd='API'` CANNOT shortcut the resolved API codename bundle!
 SKUS: tuple[tuple[str, str, str, float], ...] = (
     ("SKU_101", "Compute Tier A", "CMP", 0.012),
     ("SKU_102", "Compute Tier B", "CMP", 0.024),
@@ -105,7 +121,7 @@ SKUS: tuple[tuple[str, str, str, float], ...] = (
     ("SKU_105", "Cluster Unit H2", "CLU", 5.20),
     ("SKU_201", "Gateway Unit S", "API", 0.008),
     ("SKU_202", "Index Unit V", "API", 0.015),
-    ("SKU_203", "Scorer Unit R", "API", 0.019),
+    ("SKU_203", "Scorer Unit R", "MLR", 0.019),
 )
 
 
@@ -335,21 +351,34 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
             ],
         )
 
-        # Deterministic 167-employee directory
+        # Deterministic 167-employee directory with realistic names, varied join dates, and uniformly shuffled EMP_xxx IDs
         depts = ("Engineering", "Finance", "Sales", "Product", "Customer Success", "Infrastructure & SRE", "Marketing")
-        emp_rows: list[tuple[str, str, str, str, str, str]] = list(CORE_EMPLOYEES)
-        for idx in range(len(emp_rows) + 1, 168):
+        role_suffixes = ("Engineer", "Analyst", "Specialist", "Manager", "Associate", "Coordinator", "Lead")
+        emp_rng = random.Random(_effective_dwh_seed(seed) + 503)
+        used_emp_names = {e[0] for e in CORE_EMPLOYEES}
+        name_pool = [
+            f"{fn} {ln}"
+            for fn in _EMP_FIRST_NAMES
+            for ln in _EMP_LAST_NAMES
+            if f"{fn} {ln}" not in used_emp_names
+        ]
+        emp_rng.shuffle(name_pool)
+
+        raw_emps: list[tuple[str, str, str, str, str]] = list(CORE_EMPLOYEES)
+        for idx in range(167 - len(raw_emps)):
             dept = depts[idx % len(depts)]
-            emp_rows.append(
-                (
-                    f"EMP_{idx:03d}",
-                    f"Staff Member {idx:03d}",
-                    f"{dept} Specialist",
-                    dept,
-                    f"emp{idx:03d}@redwoodinference.com",
-                    "2023-06-15",
-                )
-            )
+            full_nm = name_pool[idx]
+            email_slug = re.sub(r"[^a-z]+", ".", full_nm.lower()).strip(".")
+            role_nm = f"{dept} {role_suffixes[idx % len(role_suffixes)]}"
+            j_yr = emp_rng.choice((2021, 2022, 2023, 2024))
+            j_mo = emp_rng.randint(1, 12)
+            j_day = emp_rng.randint(1, 28)
+            raw_emps.append((full_nm, role_nm, dept, f"{email_slug}@redwoodinference.com", f"{j_yr}-{j_mo:02d}-{j_day:02d}"))
+        emp_rng.shuffle(raw_emps)
+        emp_rows: list[tuple[str, str, str, str, str, str]] = [
+            (f"EMP_{idx:03d}", nm, role, dept, email, jdt)
+            for idx, (nm, role, dept, email, jdt) in enumerate(raw_emps, 1)
+        ]
         con.executemany("INSERT INTO dim_emp VALUES (?, ?, ?, ?, ?, ?)", emp_rows)
         con.executemany("INSERT INTO mst_sku VALUES (?, ?, ?, ?)", list(SKUS))
         con.executemany("INSERT INTO dim_acct VALUES (?, ?, ?, ?, ?)", acct_rows)
@@ -397,12 +426,22 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
         charge_dates: list[date] = [date(2025, 1, 1) + timedelta(days=3 * k) for k in range(30)]
         charge_dates.extend(date(2025, 8, 1) + timedelta(days=k) for k in range(61))
 
-        # Realistic monthly organic traffic seasonality (prevents same-currency MoM ratio side-channel)
-        month_seasonality = {1: 0.91, 2: 0.96, 3: 1.06, 8: 1.09, 9: 0.93}
+        # Independent region x month macro seasonality shocks (+/-14%..24%) so neither marginal ratios
+        # nor log-linear Fixed-Effects DiD OLS can identify hidden currency multipliers (1.135 / 1.080 / 1.090)!
+        region_month_seasonality: dict[str, dict[int, float]] = {
+            "US":   {1: 0.88, 2: 0.94, 3: 1.08, 8: 1.14, 9: 0.90},
+            "EU":   {1: 1.09, 2: 0.93, 3: 0.96, 8: 0.72, 9: 1.15},
+            "JP":   {1: 0.95, 2: 1.13, 3: 0.89, 8: 1.17, 9: 0.84},
+            "APAC": {1: 1.16, 2: 1.11, 3: 1.19, 8: 0.86, 9: 0.92},
+        }
 
         for d_idx, d in enumerate(charge_dates):
             ds = d.isoformat()
-            mo_season = month_seasonality.get(d.month, 1.0)
+            # Daily non-incident additive split probability varies across [0.28, 0.76] per region-day
+            # so incident days (~0.62) are completely indistinguishable by day-level seq_tag=2 rate!
+            day_split_prob = {
+                rg: rng.uniform(0.28, 0.76) for rg in ("US", "EU", "JP", "APAC")
+            }
             # Deterministic rotating subset of 80 accounts/day across ALL 160 accounts (uniform across flags)
             offset = (d_idx * 19) % NUM_ACCOUNTS
             day_accts = [acct_rows[(offset + k) % NUM_ACCOUNTS] for k in range(80)]
@@ -411,8 +450,9 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
                 ccy = rgn_to_ccy[rg]
                 rate = SPOT_FX_RATES[ccy]
                 seg_mult = {"ENT": 1.6, "MID": 1.0, "SMB": 0.55}[sg]
-                # Heavy-tailed log-normal with large per-account & per-event dispersion + seasonal drift
-                net_usd = 110.0 * seg_mult * mo_season * acct_scales[acd] * sku_scales[sku] * math.exp(rng.gauss(0.0, 0.78))
+                rm_season = region_month_seasonality[rg].get(d.month, 1.0)
+                # Heavy-tailed log-normal with large per-account & per-event dispersion + region-month drift
+                net_usd = 110.0 * seg_mult * rm_season * acct_scales[acd] * sku_scales[sku] * math.exp(rng.gauss(0.0, 0.78))
                 base_local = net_usd / rate
 
                 if ccy == "EUR" and d.month == 8:
@@ -431,12 +471,18 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
                 is_ood_tokyo_incident = (d.month == 9 and 15 <= d.day <= 22 and rg == "JP")
 
                 if is_dev_kafka_incident or is_ood_tokyo_incident:
-                    # Replay incident: stale seq_tag=1 superseded by corrected seq_tag=2
-                    ev_rows.append((eid, 1, acd, sku, ds, ccy, round(raw * rng.uniform(1.12, 1.32), 2)))
-                    ev_rows.append((eid, 2, acd, sku, ds, ccy, raw))
-                elif (ev_id_num % 7) == 0:
-                    # Legitimate multi-part additive billing split outside incident windows (defeats blind dedup!)
-                    part1 = round(raw * 0.62, 2)
+                    # Replay incident (~62% of incident-window events): stale seq_tag=1 superseded by seq_tag=2.
+                    # Ratio a1/a2 ~ Uniform(0.85, 1.55) overlaps non-incident additive split ratios completely!
+                    if rng.random() < 0.62:
+                        ev_rows.append((eid, 1, acd, sku, ds, ccy, round(raw * rng.uniform(0.85, 1.55), 2)))
+                        ev_rows.append((eid, 2, acd, sku, ds, ccy, raw))
+                    else:
+                        ev_rows.append((eid, 1, acd, sku, ds, ccy, raw))
+                elif rng.random() < day_split_prob[rg]:
+                    # Legitimate multi-part additive billing split outside incident windows.
+                    # Broad split fraction [0.43, 0.63] -> a1/a2 in [0.75, 1.70], overlapping replay ratios!
+                    frac = rng.uniform(0.43, 0.63)
+                    part1 = round(raw * frac, 2)
                     part2 = round(raw - part1, 2)
                     ev_rows.append((eid, 1, acd, sku, ds, ccy, part1))
                     ev_rows.append((eid, 2, acd, sku, ds, ccy, part2))
@@ -444,15 +490,15 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
                     ev_rows.append((eid, 1, acd, sku, ds, ccy, raw))
         con.executemany("INSERT INTO tbl_chg_ev_v2 VALUES (?, ?, ?, ?, ?, ?, ?)", ev_rows)
 
-        # 3. tbl_fin_adj_log — all 4 wf_state codes (10=Draft, 20=Sales Reviewed, 30=CFO Approved, 90=Rejected)
-        #    populated across Q2 and Q3 on non-escrow/non-divested external accounts (zero cross-cluster ambiguity)
+        # 3. tbl_fin_adj_log — all 4 wf_state codes (10, 20, 30, 90) AND all 4 acct_type_flg values (0, 1, 2, 9)
+        #    uniformly sampled across ALL 160 accounts (no cohort exclusions, no prefix leak, mixed first rows!)
         adj_rows: list[tuple[Any, ...]] = []
         adj_id = 1
-        excluded_for_adj = {a["acct_cd"] for a in _cohorts["dev_escrow"]} | {a["acct_cd"] for a in _cohorts["ood_ma_divest"]}
-        ext_accts = [r for r in acct_rows if r[4] in (0, 1) and r[0] not in excluded_for_adj]
+        wf_cycle = (10, 90, 20, 30, 30, 30)  # First two sample rows are wf_state=10 and 90, NOT 30!
         for qtr, adj_month in (("2025-Q2", 5), ("2025-Q3", 8)):
-            for idx_a, (acd, _nm, sg, _rg, _flg) in enumerate(ext_accts[:48]):
-                wf = (30, 30, 20, 10, 90, 30)[idx_a % 6]
+            sampled_accts = rng.sample(acct_rows, 96)
+            for idx_a, (acd, _nm, sg, _rg, _flg) in enumerate(sampled_accts):
+                wf = wf_cycle[idx_a % len(wf_cycle)]
                 adj_cd = "REF" if idx_a % 2 == 0 else "REB"
                 base_adj = {"ENT": 38000.0, "MID": 16500.0, "SMB": 6200.0}[sg]
                 amt = round(base_adj * rng.uniform(0.7, 1.5), 2)
@@ -514,15 +560,15 @@ def build_dwh(db_path: Path, seed: int = DEFAULT_SEED) -> dict[str, int]:
             )
         con.executemany("INSERT INTO tbl_crm_pipe VALUES (?, ?, ?, ?, ?, ?)", pipe_rows)
 
-        # 7. tbl_gpu_inc — Q3 2025 GPU incidents across all 4 regions, including scheduled maintenance ('MAINT')
+        # 7. tbl_gpu_inc — Q3 2025 GPU incidents across all 4 regions with opaque cause codes ('C01'..'C05'; C05=scheduled maintenance)
         gpu_rows: list[tuple[Any, ...]] = []
         rgns_all = ("US", "EU", "JP", "APAC")
-        causes = ("NVLINK", "POWER", "THERMAL", "NET", "MAINT")
+        causes = ("C01", "C02", "C03", "C04", "C05")
         for i in range(1, 141):
             m = (i % 3) + 7
             day = (i % 27) + 1
             cause = causes[i % 5]
-            dur = aux_rng.randint(35, 220) if cause == "MAINT" else aux_rng.randint(10, 165)
+            dur = aux_rng.randint(15, 175)
             gpu_rows.append((f"INC_{i:04d}", rgns_all[i % 4], f"2025-{m:02d}-{day:02d}", dur, cause))
         con.executemany("INSERT INTO tbl_gpu_inc VALUES (?, ?, ?, ?, ?)", gpu_rows)
 
@@ -682,22 +728,23 @@ def build_fts_corpus(
                 bg_rows = dcon.execute(
                     """
                     SELECT
-                        COALESCE(CAST(id AS VARCHAR), ''),
+                        COALESCE(CAST(doc_id AS VARCHAR), ''),
                         COALESCE(CAST(source_type AS VARCHAR), 'enterprise_doc'),
-                        COALESCE(CAST(timestamp AS VARCHAR), '2025-01-01T00:00:00Z'),
+                        '2025-06-01T00:00:00Z',
                         COALESCE(CAST(title AS VARCHAR), ''),
                         COALESCE(CAST(content AS VARCHAR), '')
                     FROM read_parquet(?)
-                    ORDER BY id
+                    WHERE content IS NOT NULL AND length(content) > 40
+                    ORDER BY md5(CAST(doc_id AS VARCHAR) || ?)
                     LIMIT ?
                     """,
-                    [str(erb_parquet), needed_bg],
+                    [str(erb_parquet), f"_{seed}", needed_bg],
                 ).fetchall()
             finally:
                 dcon.close()
             for idx, (did, src, ts, title, content) in enumerate(bg_rows):
                 anon_id = f"doc_{hashlib.sha256(f'{seed}:bg:{idx}:{did}'.encode()).hexdigest()[:12]}"
-                rows.append((anon_id, src or "enterprise_doc", ts or "2025-01-01T00:00:00Z", title or "", content or ""))
+                rows.append((anon_id, src or "enterprise_doc", ts, title or "", (content or "")[:2500]))
         elif needed_bg > 0:
             rows.extend(_generate_offline_background_docs(seed=seed, count=needed_bg))
 

@@ -301,17 +301,24 @@ class _SingleTurnLLMAgent(BaseAgent):
         _merge_usage(usage, resp.token_usage)
         parsed = resp.parsed
 
-        # 1 syntax self-repair retry if generated SQL fails execution on ReadOnlyDWH
-        if str(parsed.get("action", "sql")).lower() == "sql" and parsed.get("sql") and env.dwh is not None:
-            try:
-                env.dwh.query_scalar(str(parsed["sql"]))
-            except Exception as exc:
+        # 1 syntax/empty-SQL self-repair retry if generated SQL is missing or fails execution on ReadOnlyDWH
+        if str(parsed.get("action", "sql")).lower() == "sql" and env.dwh is not None:
+            sql_cand = str(parsed.get("sql") or "").strip()
+            repair_err: str | None = None
+            if not sql_cand:
+                repair_err = "EmptySQL: action='sql' requires a non-empty read-only DuckDB SELECT query."
+            else:
+                try:
+                    env.dwh.query_scalar(sql_cand)
+                except Exception as exc:
+                    repair_err = f"{type(exc).__name__}: {exc}"
+            if repair_err is not None:
                 messages.append({"role": "assistant", "content": json.dumps(parsed)})
                 messages.append(
                     {
                         "role": "user",
-                        "content": f"Your SQL failed with error: {type(exc).__name__}: {exc}. "
-                        "Return a corrected JSON object with valid read-only DuckDB SQL.",
+                        "content": f"Your SQL failed with error: {repair_err}. "
+                        "Return a corrected JSON object with valid non-empty read-only DuckDB SQL (or action='clarify' if genuinely unresolved).",
                     }
                 )
                 resp2 = self.client.complete_json(messages, FINAL_ACTION_SCHEMA, temperature=self.temperature)
@@ -399,7 +406,7 @@ class ReActMultiHopAgent(BaseAgent):
         client: LLMClient,
         *,
         adaptive_discovery: bool = False,
-        max_steps: int = 6,
+        max_steps: int = 8,
         temperature: float = 0.0,
     ) -> None:
         self.client = client
@@ -407,36 +414,24 @@ class ReActMultiHopAgent(BaseAgent):
         self.max_steps = int(max_steps)
         self.temperature = float(temperature)
         self._schema_cache: str | None = None
-        self._leadership_cache: str | None = None
 
-    def _get_schema_and_leadership(self, env: BenchmarkEnv) -> tuple[str, str]:
+    def _get_schema(self, env: BenchmarkEnv) -> str:
         if self._schema_cache is None and env.dwh is not None:
             self._schema_cache = format_schema_prompt(env.dwh, sample_rows=2)
-        if self._leadership_cache is None and env.dwh is not None and self.adaptive_discovery:
-            if "dim_emp" in env.dwh.list_tables():
-                res = env.dwh.execute(
-                    "SELECT emp_cd, full_nm, role_nm, dept_nm FROM dim_emp WHERE emp_cd <= 'EMP_020' ORDER BY emp_cd",
-                    max_rows=25,
-                )
-                self._leadership_cache = "\n".join(
-                    f"- {r[0]}: {r[1]} — {r[2]} ({r[3]})" for r in res.rows
-                )
-            else:
-                self._leadership_cache = ""
-        return self._schema_cache or "", self._leadership_cache or ""
+        return self._schema_cache or ""
 
     def solve(self, task: Mapping[str, Any], env: BenchmarkEnv) -> Prediction:
         t0 = time.perf_counter()
         tid = get_task_id(task)
         q = str(task["question_en"])
         usage: dict[str, int] = {}
-        schema_text, leadership_text = self._get_schema_and_leadership(env)
+        schema_text = self._get_schema(env)
 
         sys_prompt = build_react_system_prompt(
             adaptive_discovery=self.adaptive_discovery,
             schema_text=schema_text,
             context_graph=env.context_graph if self.adaptive_discovery else None,
-            org_leadership_text=leadership_text,
+            org_leadership_text="",
         )
         messages: list[dict[str, str]] = [
             {"role": "system", "content": sys_prompt},
@@ -454,6 +449,17 @@ class ReActMultiHopAgent(BaseAgent):
 
             stype = str(step.get("step_type") or "final").strip().lower()
             if stype == "final":
+                if str(step.get("action", "sql")).lower() == "sql" and not str(step.get("sql") or "").strip():
+                    if step_idx < self.max_steps:
+                        rem = self.max_steps - step_idx
+                        hint = " You MUST return step_type='final' with valid non-empty SQL (or action='clarify') on this turn." if rem <= 1 else f" ({rem} steps remaining.)"
+                        messages.append(
+                            {
+                                "role": "user",
+                                "content": f"Observation:\nError: step_type='final' with action='sql' requires a non-empty `sql` query.\n{hint}",
+                            }
+                        )
+                        continue
                 return _finalize_prediction(
                     task_id=tid,
                     parsed=step,

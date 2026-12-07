@@ -16,6 +16,7 @@ from enterprise2sql.builder import (
     ERB_PARQUET_SHA256,
     build_benchmark,
     build_dwh,
+    build_fts_corpus,
     erb_parquet_url,
 )
 from enterprise2sql.evaluator import load_jsonl
@@ -111,6 +112,37 @@ def test_reproduce_quick_pipeline_and_live_redteam(tmp_path: Path):
     assert manifest["audits"]["gold_exact_match"] == 400
     assert manifest["audits"]["naive_divergent"] == 400
     assert manifest["audits"]["redteam"]["passed"] is True
+
+
+def test_full_mode_erb_parquet_schema_ingestion(tmp_path: Path):
+    """Regression test: --mode full ingests exact upstream EnterpriseRAG-Bench schema (doc_id, source_type, title, content)."""
+    pq_path = tmp_path / "mock_erb.parquet"
+    con = duckdb.connect(":memory:")
+    try:
+        con.execute(
+            """
+            CREATE TABLE docs (doc_id VARCHAR, source_type VARCHAR, title VARCHAR, content VARCHAR);
+            INSERT INTO docs VALUES
+                ('erb_001', 'confluence', 'Quarterly Engineering Architecture Note', 'Detailed engineering notes exceeding forty characters in length for FTS5 indexing.'),
+                ('erb_002', 'slack', 'Platform Deployment Update', 'Operational rollout summary exceeding forty characters in length for FTS5 indexing.'),
+                ('erb_short', 'slack', 'Tiny', 'too short');
+            """
+        )
+        con.execute(f"COPY docs TO '{pq_path}' (FORMAT PARQUET)")
+    finally:
+        con.close()
+
+    fts_path = tmp_path / "full_fts.sqlite"
+    n_docs = build_fts_corpus(
+        fts_path=fts_path,
+        chaos_docs_path=DATA_DIR / "chaos_docs.jsonl",
+        erb_parquet=pq_path,
+        target_total_docs=60,
+        seed=DEFAULT_SEED,
+    )
+    chaos_n = len(load_jsonl(DATA_DIR / "chaos_docs.jsonl"))
+    # Must ingest the 2 valid (>40 char) ERB docs + all chaos docs (filtering out the <40 char short row)
+    assert n_docs == chaos_n + 2
 
 
 def test_verify_checksums_pass_and_tamper_detection(tmp_path: Path):

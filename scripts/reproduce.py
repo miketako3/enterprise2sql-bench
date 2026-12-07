@@ -99,7 +99,7 @@ def verify_live_audits(
         "audit_7_and_redteam_5_attackers_passed": redteam["passed"],
         "fts_doc_count_matches_mode": fts_ok,
         "audit_report_json_consistent": (
-            stored_audit.get("version") == "4.0_redteam_verified"
+            stored_audit.get("version") == "4.1_redteam_verified"
             and stored_audit.get("all_audits_passed") is True
             and stored_audit.get("chaos_docs_count") == len(chaos_rows)
         ),
@@ -117,13 +117,13 @@ def verify_live_audits(
     }
 
 
-def regenerate_figures(output_dir: Path) -> list[str]:
+def regenerate_figures(output_dir: Path, cache_root: Path) -> list[str]:
     """Regenerate dynamic publication figures from live evaluation JSONs into `output_dir`."""
     gen_script = REPO_ROOT / "paper/generate_figures.py"
     if not gen_script.exists():
         return []
     output_dir.mkdir(parents=True, exist_ok=True)
-    mpl_dir = output_dir.parent / ".mplcache"
+    mpl_dir = cache_root / ".mplcache"
     mpl_dir.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env.setdefault("MPLCONFIGDIR", str(mpl_dir))
@@ -178,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     figures_run: list[str] = []
     assets_out = (REPO_ROOT / "assets") if args.inplace_assets else (work_dir / "assets")
     if not args.skip_figures:
-        figures_run = regenerate_figures(assets_out)
+        figures_run = regenerate_figures(assets_out, cache_root=work_dir)
 
     manifest = {
         "build": build_info,

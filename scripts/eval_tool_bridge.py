@@ -24,9 +24,6 @@ def main(argv: list[str] | None = None) -> int:
     p_schema.add_argument("--db", required=True)
     p_schema.add_argument("--sample-rows", type=int, default=2)
 
-    p_lead = sub.add_parser("leadership")
-    p_lead.add_argument("--db", required=True)
-
     p_sql = sub.add_parser("sql")
     p_sql.add_argument("--db", required=True)
     p_sql.add_argument("--query", required=True)
@@ -42,16 +39,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "schema":
         with ReadOnlyDWH(args.db, timeout_sec=10.0, max_rows=20) as dwh:
             print(json.dumps({"ok": True, "schema_text": format_schema_prompt(dwh, sample_rows=args.sample_rows)}))
-        return 0
-
-    if args.cmd == "leadership":
-        with ReadOnlyDWH(args.db, timeout_sec=10.0, max_rows=25) as dwh:
-            res = dwh.execute(
-                "SELECT emp_cd, full_nm, role_nm, dept_nm FROM dim_emp WHERE emp_cd <= 'EMP_020' ORDER BY emp_cd",
-                max_rows=25,
-            )
-            txt = "\n".join(f"- {r[0]}: {r[1]} — {r[2]} ({r[3]})" for r in res.rows)
-            print(json.dumps({"ok": True, "leadership_text": txt}))
         return 0
 
     if args.cmd == "sql":

@@ -19,6 +19,7 @@ TRACKED_ARTIFACT_PATTERNS: tuple[str, ...] = (
     "data/*.json",
     "data/*.jsonl",
     "data/eval_v4/*.json",
+    "data/eval_v4/EVALUATION_REPORT.md",
     "data/eval_v4/preds/*.jsonl",
     "data/eval_v4/reports/*.json",
     "assets/*.png",

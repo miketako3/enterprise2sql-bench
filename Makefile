@@ -50,6 +50,9 @@ reproduce-quick:
 	$(PYTHON) scripts/reproduce.py --mode quick --seed $(SEED) --work-dir $(WORK_DIR)
 
 report:
+	@if [ ! -f $(WORK_DIR)/redwood_dwh.duckdb ]; then \
+		$(PYTHON) -m enterprise2sql.cli build --quick --seed $(SEED) --work-dir $(WORK_DIR); \
+	fi
 	$(PYTHON) scripts/evaluate_v4_suite.py
 
 figures:

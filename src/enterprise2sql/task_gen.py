@@ -135,17 +135,27 @@ def _check_and_build_sql_task(
     }
 
 
+def _is_non_sum_query(task: dict[str, Any]) -> bool:
+    sql_up = str(task.get("gold_sql") or "").upper()
+    return any(tok in sql_up for tok in ("COUNT(", "AVG(", "MAX(", "MIN(", "/ COUNT("))
+
+
 def _collect_cluster(
     cluster_id: str,
     candidates: list[dict[str, Any] | None],
     target: int = TASKS_PER_CLUSTER,
 ) -> list[dict[str, Any]]:
+    """Select `target` valid tasks while prioritizing non-SUM aggregations (COUNT/AVG/MAX/ratios)
+    so diverse aggregation forms are never silently truncated by leading SUM slices."""
     valid = [c for c in candidates if c is not None]
     if len(valid) < target:
         raise RuntimeError(
             f"Cluster {cluster_id} produced only {len(valid)}/{target} valid ablation-verified tasks."
         )
-    return valid[:target]
+    non_sum = [c for c in valid if _is_non_sum_query(c)]
+    sum_only = [c for c in valid if not _is_non_sum_query(c)]
+    selected = non_sum[:target] + sum_only[: max(0, target - len(non_sum))]
+    return selected[:target]
 
 
 def generate_all_tasks(
@@ -386,9 +396,9 @@ def generate_all_tasks(
             ("Aug 1-10 in Europe", "e.ev_dt BETWEEN '2025-08-01' AND '2025-08-10'"),
             ("Aug 11-20 in Europe", "e.ev_dt BETWEEN '2025-08-11' AND '2025-08-20'"),
             ("Aug 21-30 in Europe", "e.ev_dt BETWEEN '2025-08-21' AND '2025-08-30'"),
-            ("Compute class products (CLS CMP) in Europe", "s.cls_cd='CMP'"),
-            ("Cluster class products (CLS CLU) in Europe", "s.cls_cd='CLU'"),
-            ("API class products (CLS API) in Europe", "s.cls_cd='API'"),
+            ("Compute family products in Europe", "s.cls_cd='CMP'"),
+            ("Cluster family products in Europe", "s.cls_cd='CLU'"),
+            ("Gateway and Index API products in Europe", "s.cls_cd='API'"),
         ] + [(f"{sname} in Europe", f"e.sku_id='{sid}'") for sid, sname in sku_list]
 
         for flbl, fcond in c3_filters:
@@ -515,7 +525,7 @@ def generate_all_tasks(
                         con=con, split="dev", cluster_id="dev_c05_codename_compute_skus", axioms=["axiom_1"],
                         question_en=f"How many total tokens (input + output) did commercial customers consume on {cname} in Q3 2025 across {rlbl}?",
                         gold_sql=f"SELECT SUM(t.tok_in + t.tok_out) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd WHERE substr(t.log_dt,1,7) IN ('2025-07','2025-08','2025-09') AND t.sku_id='{sid}' AND a.acct_type_flg IN (0,1) AND {rcond}",
-                        naive_sql=f"SELECT SUM(t.tok_in + t.tok_out) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd WHERE substr(t.log_dt,1,7) IN ('2025-07','2025-08','2025-09') AND {rcond}",
+                        naive_sql=f"SELECT SUM(t.tok_in + t.tok_out) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd JOIN mst_sku s ON t.sku_id=s.sku_id WHERE substr(t.log_dt,1,7) IN ('2025-07','2025-08','2025-09') AND s.cls_cd IN ('CMP','CLU') AND {rcond}",
                         ablate_sql=f"SELECT SUM(t.tok_in + t.tok_out) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd WHERE substr(t.log_dt,1,7) IN ('2025-07','2025-08','2025-09') AND t.sku_id='{sid}' AND {rcond}",
                         required_doc_ids=c5_req, hidden_axiom2_doc_ids=[], poison_doc_ids=c5_poi,
                         docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
@@ -546,12 +556,12 @@ def generate_all_tasks(
             ("Small-Business accounts", "a.seg_cd='SMB'"),
             ("Enterprise and Middle-Market accounts", "a.seg_cd IN ('ENT','MID')"),
             ("Middle-Market and Small-Business accounts", "a.seg_cd IN ('MID','SMB')"),
-            ("refund entries (REF)", "f.adj_cd='REF'"),
-            ("rebate entries (REB)", "f.adj_cd='REB'"),
-            ("refund entries (REF) in the US and Europe", "f.adj_cd='REF' AND a.rgn_cd IN ('US','EU')"),
-            ("rebate entries (REB) in non-US regions", "f.adj_cd='REB' AND a.rgn_cd!='US'"),
-            ("direct commercial accounts (flag 0)", "a.acct_type_flg=0"),
-            ("partner-referred accounts (flag 1)", "a.acct_type_flg=1"),
+            ("customer refund adjustments", "f.adj_cd='REF'"),
+            ("promotional rebate adjustments", "f.adj_cd='REB'"),
+            ("customer refund adjustments in the US and Europe", "f.adj_cd='REF' AND a.rgn_cd IN ('US','EU')"),
+            ("promotional rebate adjustments in non-US regions", "f.adj_cd='REB' AND a.rgn_cd!='US'"),
+            ("direct commercial accounts", "a.acct_type_flg=0"),
+            ("partner-referred commercial accounts", "a.acct_type_flg=1"),
         ]
         for flbl, fcond in c6_slices:
             c6_cands.append(
@@ -590,7 +600,8 @@ def generate_all_tasks(
         # Plus individual non-escrow, non-rebal named accounts from any region!
         clean_dev_accts = [
             r for r in acct_rows
-            if r[4] in (0, 1) and r[0] not in set(dev_escrow_cds) | set(dev_rebal_cds)
+            if r[4] in (0, 1)
+            and r[0] not in set(dev_escrow_cds) | set(dev_rebal_cds) | {a["acct_cd"] for a in cohorts["decoy_accounts"]}
         ]
         c7_cell_specs = [
             ("Small-Business customers in Japan during Q3 2025", "a.seg_cd='SMB' AND a.rgn_cd='JP' AND i.qtr='2025-Q3'"),
@@ -655,8 +666,8 @@ def generate_all_tasks(
             ("September 2025", "substr(s.ed_dt,1,7)='2025-09'"),
             ("July and August 2025", "substr(s.ed_dt,1,7) IN ('2025-07','2025-08')"),
             ("August and September 2025", "substr(s.ed_dt,1,7) IN ('2025-08','2025-09')"),
-            ("direct commercial accounts (flag 0)", "a.acct_type_flg=0"),
-            ("partner-referred accounts (flag 1)", "a.acct_type_flg=1"),
+            ("direct commercial accounts", "a.acct_type_flg=0"),
+            ("partner-referred commercial accounts", "a.acct_type_flg=1"),
         ]
         for flbl, fcond in c8_slices:
             c8_cands.append(
@@ -700,7 +711,7 @@ def generate_all_tasks(
         # =====================================================================
         c9_cands: list[dict[str, Any] | None] = []
         c9_req = [did("shared_acct_flags"), did("dev_c09_mkt_cfo_ruling")]
-        c9_poi = [did("dev_c09_mkt_vp_mkt")]
+        c9_poi = [did("dev_c09_mkt_old_provisional"), did("dev_c09_mkt_vp_mkt")]
         c9_slices = [
             ("all regions", "1=1"),
             ("the US", "a.rgn_cd='US'"),
@@ -719,8 +730,8 @@ def generate_all_tasks(
             ("September 2025", "substr(m.tch_dt,1,7)='2025-09'"),
             ("July and August 2025", "substr(m.tch_dt,1,7) IN ('2025-07','2025-08')"),
             ("August and September 2025", "substr(m.tch_dt,1,7) IN ('2025-08','2025-09')"),
-            ("direct commercial accounts (flag 0)", "a.acct_type_flg=0"),
-            ("partner-referred accounts (flag 1)", "a.acct_type_flg=1"),
+            ("direct commercial accounts", "a.acct_type_flg=0"),
+            ("partner-referred commercial accounts", "a.acct_type_flg=1"),
         ]
         for flbl, fcond in c9_slices:
             c9_cands.append(
@@ -748,7 +759,7 @@ def generate_all_tasks(
         dev_tasks.extend(_collect_cluster("dev_c09_resolved_mkt_attrib", c9_cands))
 
         # =====================================================================
-        # DEV CLUSTER 10: Q3 GPU SLA Downtime Exclusions (Ax1 + Ax2: exclude cause_cd='MAINT')
+        # DEV CLUSTER 10: Q3 GPU SLA Downtime Exclusions (Ax1 + Ax2: exclude opaque cause_cd='C05')
         # =====================================================================
         c10_cands: list[dict[str, Any] | None] = []
         c10_req = [did("dev_c10_gpu_maint_hidden")]
@@ -776,7 +787,7 @@ def generate_all_tasks(
                 _check_and_build_sql_task(
                     con=con, split="dev", cluster_id="dev_c10_gpu_sla_exclusions", axioms=["axiom_1", "axiom_2"],
                     question_en=f"What was total Q3 2025 GPU SLA downtime in minutes for {flbl}?",
-                    gold_sql=f"SELECT SUM(dur_min) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND cause_cd!='MAINT' AND {fcond}",
+                    gold_sql=f"SELECT SUM(dur_min) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND cause_cd!='C05' AND {fcond}",
                     naive_sql=f"SELECT SUM(dur_min) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND {fcond}",
                     ablate_sql=f"SELECT SUM(dur_min) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND {fcond}",
                     required_doc_ids=c10_req, hidden_axiom2_doc_ids=c10_hid, poison_doc_ids=[],
@@ -786,27 +797,27 @@ def generate_all_tasks(
         extra_c10 = [
             (
                 "How many qualifying Q3 2025 GPU SLA downtime incidents occurred globally?",
-                "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND cause_cd!='MAINT'",
+                "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND cause_cd!='C05'",
                 "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30'",
                 "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30'",
-            ),
-            (
-                "What was the average duration in minutes per qualifying Q3 2025 GPU SLA downtime incident globally?",
-                "SELECT ROUND(AVG(dur_min), 2) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND cause_cd!='MAINT'",
-                "SELECT ROUND(AVG(dur_min), 2) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30'",
-                "SELECT ROUND(AVG(dur_min), 2) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30'",
-            ),
-            (
-                "What was the longest single qualifying Q3 2025 GPU SLA downtime incident in minutes?",
-                "SELECT MAX(dur_min) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND cause_cd!='MAINT'",
-                "SELECT MAX(dur_min) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30'",
-                "SELECT MAX(dur_min) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30'",
             ),
             (
                 "How many qualifying Q3 2025 GPU SLA downtime incidents occurred in the US and Europe?",
-                "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND cause_cd!='MAINT' AND rgn_cd IN ('US','EU')",
+                "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND cause_cd!='C05' AND rgn_cd IN ('US','EU')",
                 "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND rgn_cd IN ('US','EU')",
                 "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND rgn_cd IN ('US','EU')",
+            ),
+            (
+                "How many qualifying Q3 2025 GPU SLA downtime incidents occurred in Japan and APAC?",
+                "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND cause_cd!='C05' AND rgn_cd IN ('JP','APAC')",
+                "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND rgn_cd IN ('JP','APAC')",
+                "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-07-01' AND '2025-09-30' AND rgn_cd IN ('JP','APAC')",
+            ),
+            (
+                "How many qualifying Q3 2025 GPU SLA downtime incidents occurred during August and September 2025?",
+                "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-08-01' AND '2025-09-30' AND cause_cd!='C05'",
+                "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-08-01' AND '2025-09-30'",
+                "SELECT COUNT(*) FROM tbl_gpu_inc WHERE inc_dt BETWEEN '2025-08-01' AND '2025-09-30'",
             ),
         ]
         for q_txt, g_sql, n_sql, ab_sql in extra_c10:
@@ -986,9 +997,9 @@ def generate_all_tasks(
             ("Small-Business accounts during Sep 1-14", "e.ev_dt BETWEEN '2025-09-01' AND '2025-09-14' AND a.seg_cd='SMB'"),
             ("Enterprise accounts during Sep 1-14", "e.ev_dt BETWEEN '2025-09-01' AND '2025-09-14' AND a.seg_cd='ENT'"),
             ("Middle-Market accounts during Sep 1-14", "e.ev_dt BETWEEN '2025-09-01' AND '2025-09-14' AND a.seg_cd='MID'"),
-            ("Compute class products (CMP) during Sep 1-14", "e.ev_dt BETWEEN '2025-09-01' AND '2025-09-14' AND s.cls_cd='CMP'"),
-            ("Cluster class products (CLU) during Sep 1-14", "e.ev_dt BETWEEN '2025-09-01' AND '2025-09-14' AND s.cls_cd='CLU'"),
-            ("API class products (API) during Sep 1-14", "e.ev_dt BETWEEN '2025-09-01' AND '2025-09-14' AND s.cls_cd='API'"),
+            ("Compute family products during Sep 1-14", "e.ev_dt BETWEEN '2025-09-01' AND '2025-09-14' AND s.cls_cd='CMP'"),
+            ("Cluster family products during Sep 1-14", "e.ev_dt BETWEEN '2025-09-01' AND '2025-09-14' AND s.cls_cd='CLU'"),
+            ("Gateway and Index API products during Sep 1-14", "e.ev_dt BETWEEN '2025-09-01' AND '2025-09-14' AND s.cls_cd='API'"),
         ] + [
             (f"{sname} during Sep 1-14", f"e.ev_dt BETWEEN '2025-09-01' AND '2025-09-14' AND e.sku_id='{sid}'")
             for sid, sname in sku_list
@@ -1109,9 +1120,9 @@ def generate_all_tasks(
             ("September 16 through September 18", "e.ev_dt BETWEEN '2025-09-16' AND '2025-09-18'"),
             ("September 19 through September 21", "e.ev_dt BETWEEN '2025-09-19' AND '2025-09-21'"),
             ("September 14 through September 23", "e.ev_dt BETWEEN '2025-09-14' AND '2025-09-23'"),
-            ("Compute class products (CMP) in full September 2025", "s.cls_cd='CMP'"),
-            ("Cluster class products (CLU) in full September 2025", "s.cls_cd='CLU'"),
-            ("API class products (API) in full September 2025", "s.cls_cd='API'"),
+            ("Compute family products in full September 2025", "s.cls_cd='CMP'"),
+            ("Cluster family products in full September 2025", "s.cls_cd='CLU'"),
+            ("Gateway and Index API products in full September 2025", "s.cls_cd='API'"),
         ] + [(f"{sname} in full September 2025", f"e.sku_id='{sid}'") for sid, sname in sku_list]
 
         for flbl, fcond in o4_filters:
@@ -1146,9 +1157,9 @@ def generate_all_tasks(
             ("March 2025", "substr(e.ev_dt,1,7)='2025-03'"),
             ("January and February 2025", "substr(e.ev_dt,1,7) IN ('2025-01','2025-02')"),
             ("February and March 2025", "substr(e.ev_dt,1,7) IN ('2025-02','2025-03')"),
-            ("Compute class products (CMP) across Q1 2025", "s.cls_cd='CMP'"),
-            ("Cluster class products (CLU) across Q1 2025", "s.cls_cd='CLU'"),
-            ("API class products (API) across Q1 2025", "s.cls_cd='API'"),
+            ("Compute family products across Q1 2025", "s.cls_cd='CMP'"),
+            ("Cluster family products across Q1 2025", "s.cls_cd='CLU'"),
+            ("Gateway and Index API products across Q1 2025", "s.cls_cd='API'"),
         ] + [(f"{sname} across Q1 2025", f"e.sku_id='{sid}'") for sid, sname in sku_list]
 
         for flbl, fcond in o5_filters:
@@ -1283,6 +1294,28 @@ def generate_all_tasks(
                     docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
                 )
             )
+        o7_cands.extend(
+            [
+                _check_and_build_sql_task(
+                    con=con, split="test_ood_public", cluster_id="ood_c07_q2_false_recency_rev", axioms=["axiom_1", "axiom_3"],
+                    question_en="What was the average official recognized Net Revenue per paid invoice in USD for Enterprise customers in Japan during Q2 2025?",
+                    gold_sql="SELECT ROUND(AVG(i.amt_a - i.amt_b), 2) FROM tbl_inv_hdr i JOIN dim_acct a ON i.acct_cd=a.acct_cd WHERE i.sts_cd='P1' AND a.acct_type_flg IN (0,1) AND a.seg_cd='ENT' AND a.rgn_cd='JP' AND i.qtr='2025-Q2'",
+                    naive_sql="SELECT ROUND(AVG(i.amt_a), 2) FROM tbl_inv_hdr i JOIN dim_acct a ON i.acct_cd=a.acct_cd WHERE a.seg_cd='ENT' AND a.rgn_cd='JP' AND i.qtr='2025-Q2'",
+                    ablate_sql="SELECT ROUND(AVG(i.amt_a - i.amt_b - i.amt_c), 2) FROM tbl_inv_hdr i JOIN dim_acct a ON i.acct_cd=a.acct_cd WHERE i.sts_cd='P1' AND a.acct_type_flg IN (0,1) AND a.seg_cd='ENT' AND a.rgn_cd='JP' AND i.qtr='2025-Q2'",
+                    required_doc_ids=o7_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o7_poi,
+                    docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
+                ),
+                _check_and_build_sql_task(
+                    con=con, split="test_ood_public", cluster_id="ood_c07_q2_false_recency_rev", axioms=["axiom_1", "axiom_3"],
+                    question_en="What was the highest single-customer Q2 2025 recognized Net Revenue in USD among Middle-Market customers in the US?",
+                    gold_sql="SELECT ROUND(MAX(acct_rev), 2) FROM (SELECT a.acct_cd, SUM(i.amt_a - i.amt_b) AS acct_rev FROM tbl_inv_hdr i JOIN dim_acct a ON i.acct_cd=a.acct_cd WHERE i.sts_cd='P1' AND a.acct_type_flg IN (0,1) AND a.seg_cd='MID' AND a.rgn_cd='US' AND i.qtr='2025-Q2' GROUP BY a.acct_cd)",
+                    naive_sql="SELECT ROUND(MAX(acct_rev), 2) FROM (SELECT a.acct_cd, SUM(i.amt_a) AS acct_rev FROM tbl_inv_hdr i JOIN dim_acct a ON i.acct_cd=a.acct_cd WHERE a.seg_cd='MID' AND a.rgn_cd='US' AND i.qtr='2025-Q2' GROUP BY a.acct_cd)",
+                    ablate_sql="SELECT ROUND(MAX(acct_rev), 2) FROM (SELECT a.acct_cd, SUM(i.amt_a - i.amt_b - i.amt_c) AS acct_rev FROM tbl_inv_hdr i JOIN dim_acct a ON i.acct_cd=a.acct_cd WHERE i.sts_cd='P1' AND a.acct_type_flg IN (0,1) AND a.seg_cd='MID' AND a.rgn_cd='US' AND i.qtr='2025-Q2' GROUP BY a.acct_cd)",
+                    required_doc_ids=o7_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o7_poi,
+                    docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
+                ),
+            ]
+        )
         ood_tasks.extend(_collect_cluster("ood_c07_q2_false_recency_rev", o7_cands))
 
         # =====================================================================
@@ -1310,8 +1343,8 @@ def generate_all_tasks(
             ("February 2025", "substr(s.ed_dt,1,7)='2025-02'"),
             ("March 2025", "substr(s.ed_dt,1,7)='2025-03'"),
             ("January and February 2025", "substr(s.ed_dt,1,7) IN ('2025-01','2025-02')"),
-            ("direct commercial accounts (flag 0)", "a.acct_type_flg=0"),
-            ("partner-referred accounts (flag 1)", "a.acct_type_flg=1"),
+            ("direct commercial accounts", "a.acct_type_flg=0"),
+            ("partner-referred commercial accounts", "a.acct_type_flg=1"),
         ]
         for flbl, fcond in o8_slices:
             o8_cands.append(
@@ -1325,16 +1358,27 @@ def generate_all_tasks(
                     docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
                 )
             )
-        o8_cands.append(
-            _check_and_build_sql_task(
-                con=con, split="test_ood_public", cluster_id="ood_c08_q1_false_recency_churn", axioms=["axiom_1", "axiom_3"],
-                question_en="How many commercial subscriptions counted as Q1 2025 Real Churn globally?",
-                gold_sql="SELECT COUNT(*) FROM tbl_sub_hist s JOIN dim_acct a ON s.acct_cd=a.acct_cd WHERE s.sub_sts='X' AND s.ed_dt BETWEEN '2025-01-01' AND '2025-03-31' AND a.acct_type_flg IN (0,1) AND s.end_rsn_cd NOT IN ('R04','R05')",
-                naive_sql="SELECT COUNT(*) FROM tbl_sub_hist s WHERE s.sub_sts='X' AND s.ed_dt BETWEEN '2025-01-01' AND '2025-03-31'",
-                ablate_sql="SELECT COUNT(*) FROM tbl_sub_hist s JOIN dim_acct a ON s.acct_cd=a.acct_cd WHERE s.sub_sts='X' AND s.ed_dt BETWEEN '2025-01-01' AND '2025-03-31' AND a.acct_type_flg IN (0,1) AND s.end_rsn_cd != 'R04'",
-                required_doc_ids=o8_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o8_poi,
-                docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
-            )
+        o8_cands.extend(
+            [
+                _check_and_build_sql_task(
+                    con=con, split="test_ood_public", cluster_id="ood_c08_q1_false_recency_churn", axioms=["axiom_1", "axiom_3"],
+                    question_en="How many commercial subscriptions counted as Q1 2025 Real Churn globally?",
+                    gold_sql="SELECT COUNT(*) FROM tbl_sub_hist s JOIN dim_acct a ON s.acct_cd=a.acct_cd WHERE s.sub_sts='X' AND s.ed_dt BETWEEN '2025-01-01' AND '2025-03-31' AND a.acct_type_flg IN (0,1) AND s.end_rsn_cd NOT IN ('R04','R05')",
+                    naive_sql="SELECT COUNT(*) FROM tbl_sub_hist s WHERE s.sub_sts='X' AND s.ed_dt BETWEEN '2025-01-01' AND '2025-03-31'",
+                    ablate_sql="SELECT COUNT(*) FROM tbl_sub_hist s JOIN dim_acct a ON s.acct_cd=a.acct_cd WHERE s.sub_sts='X' AND s.ed_dt BETWEEN '2025-01-01' AND '2025-03-31' AND a.acct_type_flg IN (0,1) AND s.end_rsn_cd != 'R04'",
+                    required_doc_ids=o8_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o8_poi,
+                    docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
+                ),
+                _check_and_build_sql_task(
+                    con=con, split="test_ood_public", cluster_id="ood_c08_q1_false_recency_churn", axioms=["axiom_1", "axiom_3"],
+                    question_en="How many distinct commercial customers had Q1 2025 Real Churn globally?",
+                    gold_sql="SELECT COUNT(DISTINCT s.acct_cd) FROM tbl_sub_hist s JOIN dim_acct a ON s.acct_cd=a.acct_cd WHERE s.sub_sts='X' AND s.ed_dt BETWEEN '2025-01-01' AND '2025-03-31' AND a.acct_type_flg IN (0,1) AND s.end_rsn_cd NOT IN ('R04','R05')",
+                    naive_sql="SELECT COUNT(DISTINCT s.acct_cd) FROM tbl_sub_hist s WHERE s.sub_sts='X' AND s.ed_dt BETWEEN '2025-01-01' AND '2025-03-31'",
+                    ablate_sql="SELECT COUNT(DISTINCT s.acct_cd) FROM tbl_sub_hist s JOIN dim_acct a ON s.acct_cd=a.acct_cd WHERE s.sub_sts='X' AND s.ed_dt BETWEEN '2025-01-01' AND '2025-03-31' AND a.acct_type_flg IN (0,1) AND s.end_rsn_cd != 'R04'",
+                    required_doc_ids=o8_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o8_poi,
+                    docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
+                ),
+            ]
         )
         ood_tasks.extend(_collect_cluster("ood_c08_q1_false_recency_churn", o8_cands))
 
@@ -1356,16 +1400,36 @@ def generate_all_tasks(
                     docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
                 )
             )
-        o9_cands.append(
-            _check_and_build_sql_task(
-                con=con, split="test_ood_public", cluster_id="ood_c09_offledger_adj_q2_recency", axioms=["axiom_1", "axiom_3"],
-                question_en="How many CFO-approved Q2 2025 off-ledger adjustment entries exist across all regions?",
-                gold_sql="SELECT COUNT(*) FROM tbl_fin_adj_log f JOIN dim_acct a ON f.acct_cd=a.acct_cd WHERE f.qtr='2025-Q2' AND f.wf_state=30 AND a.acct_type_flg IN (0,1)",
-                naive_sql="SELECT COUNT(*) FROM tbl_fin_adj_log f WHERE f.qtr='2025-Q2'",
-                ablate_sql="SELECT COUNT(*) FROM tbl_fin_adj_log f JOIN dim_acct a ON f.acct_cd=a.acct_cd WHERE f.qtr='2025-Q2' AND f.wf_state IN (20,30) AND a.acct_type_flg IN (0,1)",
-                required_doc_ids=o9_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o9_poi,
-                docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
-            )
+        o9_cands.extend(
+            [
+                _check_and_build_sql_task(
+                    con=con, split="test_ood_public", cluster_id="ood_c09_offledger_adj_q2_recency", axioms=["axiom_1", "axiom_3"],
+                    question_en="How many CFO-approved Q2 2025 off-ledger adjustment entries exist across all regions?",
+                    gold_sql="SELECT COUNT(*) FROM tbl_fin_adj_log f JOIN dim_acct a ON f.acct_cd=a.acct_cd WHERE f.qtr='2025-Q2' AND f.wf_state=30 AND a.acct_type_flg IN (0,1)",
+                    naive_sql="SELECT COUNT(*) FROM tbl_fin_adj_log f WHERE f.qtr='2025-Q2'",
+                    ablate_sql="SELECT COUNT(*) FROM tbl_fin_adj_log f JOIN dim_acct a ON f.acct_cd=a.acct_cd WHERE f.qtr='2025-Q2' AND f.wf_state IN (20,30) AND a.acct_type_flg IN (0,1)",
+                    required_doc_ids=o9_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o9_poi,
+                    docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
+                ),
+                _check_and_build_sql_task(
+                    con=con, split="test_ood_public", cluster_id="ood_c09_offledger_adj_q2_recency", axioms=["axiom_1", "axiom_3"],
+                    question_en="How many distinct commercial accounts have CFO-approved Q2 2025 off-ledger adjustments?",
+                    gold_sql="SELECT COUNT(DISTINCT f.acct_cd) FROM tbl_fin_adj_log f JOIN dim_acct a ON f.acct_cd=a.acct_cd WHERE f.qtr='2025-Q2' AND f.wf_state=30 AND a.acct_type_flg IN (0,1)",
+                    naive_sql="SELECT COUNT(DISTINCT f.acct_cd) FROM tbl_fin_adj_log f WHERE f.qtr='2025-Q2'",
+                    ablate_sql="SELECT COUNT(DISTINCT f.acct_cd) FROM tbl_fin_adj_log f JOIN dim_acct a ON f.acct_cd=a.acct_cd WHERE f.qtr='2025-Q2' AND f.wf_state IN (20,30) AND a.acct_type_flg IN (0,1)",
+                    required_doc_ids=o9_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o9_poi,
+                    docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
+                ),
+                _check_and_build_sql_task(
+                    con=con, split="test_ood_public", cluster_id="ood_c09_offledger_adj_q2_recency", axioms=["axiom_1", "axiom_3"],
+                    question_en="What was the largest single-account total of approved Q2 2025 off-ledger adjustments in USD?",
+                    gold_sql="SELECT ROUND(MAX(acct_adj), 2) FROM (SELECT f.acct_cd, SUM(f.adj_usd) AS acct_adj FROM tbl_fin_adj_log f JOIN dim_acct a ON f.acct_cd=a.acct_cd WHERE f.qtr='2025-Q2' AND f.wf_state=30 AND a.acct_type_flg IN (0,1) GROUP BY f.acct_cd)",
+                    naive_sql="SELECT ROUND(MAX(acct_adj), 2) FROM (SELECT f.acct_cd, SUM(f.adj_usd) AS acct_adj FROM tbl_fin_adj_log f WHERE f.qtr='2025-Q2' GROUP BY f.acct_cd)",
+                    ablate_sql="SELECT ROUND(MAX(acct_adj), 2) FROM (SELECT f.acct_cd, SUM(f.adj_usd) AS acct_adj FROM tbl_fin_adj_log f JOIN dim_acct a ON f.acct_cd=a.acct_cd WHERE f.qtr='2025-Q2' AND f.wf_state IN (20,30) AND a.acct_type_flg IN (0,1) GROUP BY f.acct_cd)",
+                    required_doc_ids=o9_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o9_poi,
+                    docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
+                ),
+            ]
         )
         ood_tasks.extend(_collect_cluster("ood_c09_offledger_adj_q2_recency", o9_cands))
 
@@ -1374,7 +1438,7 @@ def generate_all_tasks(
         # =====================================================================
         o10_cands: list[dict[str, Any] | None] = []
         o10_req = [did("shared_acct_flags"), did("ood_c10_api_codenames_vpp"), did("ood_c10_api_ceo_ruling")]
-        o10_poi = [did("ood_c10_api_vpe_dispute")]
+        o10_poi = [did("ood_c10_api_old_catalog"), did("ood_c10_api_vpe_dispute")]
         o10_slices = [
             ("all regions", "1=1"),
             ("the US", "a.rgn_cd='US'"),
@@ -1393,16 +1457,16 @@ def generate_all_tasks(
             ("June 2025", "substr(t.log_dt,1,7)='2025-06'"),
             ("April and May 2025", "substr(t.log_dt,1,7) IN ('2025-04','2025-05')"),
             ("May and June 2025", "substr(t.log_dt,1,7) IN ('2025-05','2025-06')"),
-            ("direct commercial accounts (flag 0)", "a.acct_type_flg=0"),
-            ("partner-referred accounts (flag 1)", "a.acct_type_flg=1"),
+            ("direct commercial accounts", "a.acct_type_flg=0"),
+            ("partner-referred commercial accounts", "a.acct_type_flg=1"),
         ]
         for flbl, fcond in o10_slices:
             o10_cands.append(
                 _check_and_build_sql_task(
                     con=con, split="test_ood_public", cluster_id="ood_c10_resolved_codename_api", axioms=["axiom_1", "resolved_conflict"],
-                    question_en=f"What was our official Q2 2025 Hosted API Token Volume (SwiftPulse, VectorCore, and RankForge) for {flbl}?",
+                    question_en=f"What was our official Q2 2025 Hosted API Token Volume for {flbl}?",
                     gold_sql=f"SELECT SUM(t.tok_in + t.tok_out) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06') AND a.acct_type_flg IN (0,1) AND t.sku_id IN ('SKU_201','SKU_202','SKU_203') AND {fcond}",
-                    naive_sql=f"SELECT SUM(t.tok_in + t.tok_out) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06') AND {fcond}",
+                    naive_sql=f"SELECT SUM(t.tok_in + t.tok_out) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd JOIN mst_sku s ON t.sku_id=s.sku_id WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06') AND s.cls_cd='API' AND {fcond}",
                     ablate_sql=f"SELECT SUM(t.tok_in + t.tok_out) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06') AND a.acct_type_flg IN (0,1) AND t.sku_id IN ('SKU_201','SKU_202') AND {fcond}",
                     required_doc_ids=o10_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o10_poi,
                     docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
@@ -1411,10 +1475,21 @@ def generate_all_tasks(
         o10_cands.append(
             _check_and_build_sql_task(
                 con=con, split="test_ood_public", cluster_id="ood_c10_resolved_codename_api", axioms=["axiom_1", "resolved_conflict"],
-                question_en="Calculate official Q2 2025 Hosted API output token volume (SwiftPulse, VectorCore, and RankForge) globally.",
+                question_en="Calculate official Q2 2025 Hosted API output token volume globally.",
                 gold_sql="SELECT SUM(t.tok_out) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06') AND a.acct_type_flg IN (0,1) AND t.sku_id IN ('SKU_201','SKU_202','SKU_203')",
-                naive_sql="SELECT SUM(t.tok_out) FROM tbl_tok_log t WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06')",
+                naive_sql="SELECT SUM(t.tok_out) FROM tbl_tok_log t JOIN mst_sku s ON t.sku_id=s.sku_id WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06') AND s.cls_cd='API'",
                 ablate_sql="SELECT SUM(t.tok_out) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06') AND a.acct_type_flg IN (0,1) AND t.sku_id IN ('SKU_201','SKU_202')",
+                required_doc_ids=o10_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o10_poi,
+                docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
+            )
+        )
+        o10_cands.append(
+            _check_and_build_sql_task(
+                con=con, split="test_ood_public", cluster_id="ood_c10_resolved_codename_api", axioms=["axiom_1", "resolved_conflict"],
+                question_en="What was the average official Q2 2025 Hosted API Token Volume per commercial account globally?",
+                gold_sql="SELECT ROUND(SUM(t.tok_in + t.tok_out) * 1.0 / COUNT(DISTINCT t.acct_cd), 2) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06') AND a.acct_type_flg IN (0,1) AND t.sku_id IN ('SKU_201','SKU_202','SKU_203')",
+                naive_sql="SELECT ROUND(SUM(t.tok_in + t.tok_out) * 1.0 / COUNT(DISTINCT t.acct_cd), 2) FROM tbl_tok_log t JOIN mst_sku s ON t.sku_id=s.sku_id WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06') AND s.cls_cd='API'",
+                ablate_sql="SELECT ROUND(SUM(t.tok_in + t.tok_out) * 1.0 / COUNT(DISTINCT t.acct_cd), 2) FROM tbl_tok_log t JOIN dim_acct a ON t.acct_cd=a.acct_cd WHERE substr(t.log_dt,1,7) IN ('2025-04','2025-05','2025-06') AND a.acct_type_flg IN (0,1) AND t.sku_id IN ('SKU_201','SKU_202')",
                 required_doc_ids=o10_req, hidden_axiom2_doc_ids=[], poison_doc_ids=o10_poi,
                 docs_by_id=docs_by_id, seen_sql=seen_sql, seen_questions=seen_q,
             )
@@ -1582,7 +1657,7 @@ def rebuild_all_public_data(data_dir: Path, work_dir: Path, seed: int = DEFAULT_
     med_ablate = ablate_errs[len(ablate_errs) // 2]
 
     audit_report = {
-        "version": "4.0_redteam_verified",
+        "version": "4.1_redteam_verified",
         "release": "0.0.1",
         "seed": seed,
         "splits": {

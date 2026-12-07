@@ -14,6 +14,7 @@ from enterprise2sql.metrics import (
     bootstrap_diff_ci,
     clopper_pearson_ci,
     cluster_bootstrap_ci,
+    cluster_bootstrap_diff_ci,
     cluster_paired_sign_test,
     compare_systems,
     compute_metrics,
@@ -64,6 +65,29 @@ def test_wilson_clopper_pearson_bootstrap_and_cluster_bootstrap():
     diff = bootstrap_diff_ci([1] * 10, [1] * 5 + [0] * 5, n_resamples=5000, seed=42)
     assert diff["estimate"] == 50.0
     assert diff["ci_low"] > 0.0
+
+    # Cluster-block bootstrap CI for OOD generalization gap (Dev - OOD)
+    dev_c = {f"dev_{i}": ([1] * 5 if i < 10 else [0] * 5) for i in range(12)}
+    ood_c = {f"ood_{i}": ([1] * 5 if i < 4 else [0] * 5) for i in range(12)}
+    cb_diff = cluster_bootstrap_diff_ci(dev_c, ood_c, n_resamples=5000, seed=42)
+    assert cb_diff["estimate"] == 50.0
+    assert cb_diff["ci_low"] > 10.0 and cb_diff["ci_high"] < 90.0
+
+
+def test_ex_sql_strict_never_exceeds_ex_sql_on_missing_or_clarify():
+    """Regression test: ex_sql_strict_1e4 MUST use full n_sql denominator (never > ex_sql)."""
+    recs = [
+        {"task_id": "t1", "split": "test_ood_public", "policy_cluster_id": "c1", "axioms": ["axiom_1"], "task_type": "sql", "action": "sql", "correct": True, "reason": "ok", "gold_value": 100.0, "predicted_value": 100.0, "relative_error_pct": 0.0},
+        {"task_id": "t2", "split": "test_ood_public", "policy_cluster_id": "c1", "axioms": ["axiom_1"], "task_type": "sql", "action": "clarify", "correct": False, "reason": "false_clarify", "gold_value": 100.0, "predicted_value": None, "relative_error_pct": None},
+        {"task_id": "t3", "split": "test_ood_public", "policy_cluster_id": "c2", "axioms": ["axiom_1"], "task_type": "sql", "action": "sql", "correct": False, "reason": "sql_error", "gold_value": 100.0, "predicted_value": None, "relative_error_pct": None},
+        {"task_id": "t4", "split": "test_ood_public", "policy_cluster_id": "c2", "axioms": ["axiom_1"], "task_type": "sql", "action": "sql", "correct": True, "reason": "ok", "gold_value": 100.0, "predicted_value": 100.3, "relative_error_pct": 0.3},
+    ]
+    m = compute_metrics(recs, n_resamples=500, seed=42)
+    assert m["ex_sql"]["n"] == 4
+    assert m["ex_sql_strict_1e4"]["n"] == 4
+    assert m["ex_sql"]["accuracy_pct"] == 50.0
+    assert m["ex_sql_strict_1e4"]["accuracy_pct"] == 25.0
+    assert m["ex_sql_strict_1e4"]["accuracy_pct"] <= m["ex_sql"]["accuracy_pct"]
 
 
 def test_mcnemar_holm_bonferroni_and_cluster_sign_test():

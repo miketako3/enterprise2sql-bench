@@ -208,6 +208,15 @@ def test_readonly_dwh_safety_row_limit_and_timeout(tmp_path: Path):
             "SELECT e'\\'/*' AS a; CREATE TEMP TABLE dim_acct AS SELECT 'POISONED' AS acct_cd; SELECT '*/' AS b",
             "SELECT E'\\'--'; CREATE TEMP TABLE t2(x INT)",
             "SELECT 1; -- hi\rCREATE TABLE cr2(x INT)",
+            "SELECT * FROM query('SELECT 1')",
+            "SELECT * FROM query_table('dim_acct')",
+            "SELECT json_execute_serialized_sql(json_serialize_sql('SELECT 1'))",
+            "SELECT * FROM which_secret('x', 's3')",
+            "SELECT truncate_duckdb_logs()",
+            "EXPLAIN ANALYZE SELECT 1",
+            "PREPARE p1 AS SELECT 1",
+            "EXECUTE p1",
+            "DEALLOCATE p1",
             "SELECT 'unterminated",
             'SELECT 1 AS "unterminated',
         ]:
@@ -247,11 +256,15 @@ def test_restricted_search_tool_cap_and_logging(tmp_path: Path):
     assert search.query_history[0]["effective_top_k"] == 5
     assert search.query_history[0]["returned_doc_ids"] == [h["doc_id"] for h in hits]
 
-    # Raw SQLite scan / wildcard dumps must be blocked
+    # Raw SQLite scan / wildcard dumps / uppercase 'ALL' / FTS shadow tables must be blocked
     for forbidden_query in [
         "*",
+        "%",
+        "ALL",
+        "all",
         "   ",
         "SELECT * FROM docs_fts",
+        "SELECT * FROM docs_fts_content",
         "sqlite_master",
         "PRAGMA table_info(docs_fts)",
     ]:

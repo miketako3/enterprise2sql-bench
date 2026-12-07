@@ -36,7 +36,7 @@ RUN pip install --no-deps --no-build-isolation -e .
 RUN useradd -m -u 1000 benchuser && chown -R benchuser:benchuser /workspace
 USER benchuser
 
-# Verify integrity checksums and static paper checks at build time
-RUN python3 scripts/verify_checksums.py && python3 paper/check_latex.py
+# Verify integrity checksums, CLI audit, and static paper checks at build time
+RUN python3 scripts/verify_checksums.py && e2s-bench audit && python3 paper/check_latex.py
 
 CMD ["pytest", "-v"]

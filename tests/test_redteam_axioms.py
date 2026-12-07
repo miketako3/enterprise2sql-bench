@@ -56,16 +56,33 @@ def test_five_automated_redteam_attackers_defeated(tmp_path: Path):
         chaos_acct_codes=chaos_accts,
     )
     assert report["passed"] is True, report
-    assert report["attacks"]["attack_1a_db_multiplier_stats"]["passed"] is True
-    assert report["attacks"]["attack_1b_schema_periodicity_and_activity"]["passed"] is True
-    assert report["attacks"]["attack_2_axiom2_raw_question_retrieval"]["raw_question_bm25_top5_hits"] == 0
-    assert report["attacks"]["attack_2_axiom2_raw_question_retrieval"]["raw_question_tfidf_top5_hits"] == 0
-    assert report["attacks"]["attack_2_axiom2_raw_question_retrieval"]["lexical_overlap_count"] == 0
-    assert report["attacks"]["attack_2_axiom2_raw_question_retrieval"]["undiscoverable_clusters"] == []
-    assert report["attacks"]["attack_3_axiom3_naive_recency_oracle"]["naive_recency_oracle_accuracy_pct"] == 0.0
-    assert report["attacks"]["attack_4_axiom4_keyword_clarify"]["keyword_attacker_clarify_f1"] == 0.0
-    assert report["attacks"]["attack_4_axiom4_keyword_clarify"]["corpus_prompt_leaks"] == []
-    assert report["attacks"]["attack_4_axiom4_keyword_clarify"]["suffix_fingerprint_leaks"] == []
+    a1a = report["attacks"]["attack_1a_db_multiplier_stats"]
+    a1b = report["attacks"]["attack_1b_schema_periodicity_and_activity"]
+    a2 = report["attacks"]["attack_2_axiom2_raw_question_retrieval"]
+    a3 = report["attacks"]["attack_3_axiom3_naive_recency_oracle"]
+    a4 = report["attacks"]["attack_4_axiom4_keyword_clarify"]
+
+    assert a1a["passed"] is True
+    assert all(v["rel_err_pct"] > 1.0 for v in a1a["did_ols_acct_sku_month_fe"].values())
+    assert all(v["rel_err_pct"] > 1.0 for v in a1a["did_ols_ccy_sku_month_fe"].values())
+    assert a1b["passed"] is True
+    assert a1b["tbl_fin_adj_log_first2_wf"] != [30, 30]
+    assert a1b["dim_emp_staff_placeholders"] == 0
+    assert a1b["db_only_day_replay_classifier_best_f1"] < 0.70
+    assert a1b["db_only_event_replay_classifier_best_f1"] < 0.70
+    assert a2["raw_question_bm25_top5_hits"] == 0
+    assert a2["raw_question_tfidf_top5_hits"] == 0
+    assert a2["lexical_overlap_count"] == 0
+    assert a2["question_db_code_leaks"] == []
+    assert a2["undiscoverable_clusters"] == []
+    assert a3["naive_recency_oracle_accuracy_pct"] == 0.0
+    assert a3["always_oldest_oracle_accuracy_pct"] == 0.0
+    assert a3["binding_keyword_giveaways"] == []
+    assert a3["inline_role_parenthetical_leaks"] == []
+    assert a4["keyword_attacker_clarify_f1"] == 0.0
+    assert a4["structural_gmail_re_attacker_clarify_f1"] == 0.0
+    assert a4["corpus_prompt_leaks"] == []
+    assert a4["suffix_fingerprint_leaks"] == []
 
 
 def test_treasury_collar_doc_arithmetic_consistency_and_unique_ablation():

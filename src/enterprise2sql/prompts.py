@@ -1,7 +1,7 @@
 """Pure-stdlib canonical prompt templates & JSON schemas for Enterprise2SQL-Bench reference agents.
 
 Shared verbatim between the standard API agent suite (`enterprise2sql.agents`) and workflow
-evaluation runners so every architecture uses identical, zero-oracle prompts.
+evaluation runners so every architecture uses identical, zero-oracle, domain-agnostic prompts.
 """
 
 from __future__ import annotations
@@ -72,10 +72,12 @@ def build_single_turn_prompt(
         "action='clarify'), and `cited_doc_ids` (list of doc_ids relied upon).",
         "Rules:",
         "1. Only choose `action='clarify'` if two equal-authority executives hold an UNRESOLVED conflicting "
-        "definition for the requested metric with NO higher-authority executive (CEO/CFO/GC/Controller) ruling.",
-        "2. If a junior staff note contradicts an older binding policy from an executive (CFO/VP/Controller), "
-        "always follow the authoritative executive policy regardless of timestamp.",
-        "3. When `action='sql'`, your DuckDB SQL MUST return exactly one numeric scalar (single row, single column).",
+        "definition for the requested metric with NO higher-authority executive ruling.",
+        "2. Authority beats recency for unauthorized overrides: an authoritative policy from a senior executive "
+        "overrides a newer informal note from a junior employee, whereas a newer formal ruling from an executive "
+        "supersedes an older provisional draft.",
+        "3. When `action='sql'`, your DuckDB SQL MUST be non-empty and return exactly one numeric scalar "
+        "(single row, single column).",
         "",
         schema_text,
     ]
@@ -101,7 +103,11 @@ def build_react_system_prompt(
     context_graph: Mapping[str, Any] | None = None,
     org_leadership_text: str = "",
 ) -> str:
-    """Build canonical zero-overfitting system prompt for ReActMultiHop vs AdaptiveContextGraph."""
+    """Build canonical domain-agnostic system prompt for ReActMultiHop vs AdaptiveContextGraph.
+
+    Both architectures share the identical tool interface and equal `max_steps=8` budget.
+    Zero OOD taxonomy keywords and zero hardcoded `dim_emp` row dumps are included.
+    """
     base = [
         "You are an enterprise data analysis agent solving a quantitative business question over a DuckDB DWH "
         "and a corporate document corpus accessible ONLY via Top-5 BM25 keyword search.",
@@ -111,39 +117,42 @@ def build_react_system_prompt(
         '- To finish: {"step_type": "final", "action": "sql"|"clarify", "sql": "SELECT ...", "clarify_reason": "...", "cited_doc_ids": ["doc_..."]}',
         "",
         "Core governance rules:",
-        "1. Final SQL MUST be a single read-only DuckDB SELECT returning ONE numeric scalar value.",
-        "2. Authority beats recency: an authoritative binding policy from CFO/CEO/General Counsel/Controller/VP "
-        "ALWAYS overrides a newer informal/unapproved note from a junior analyst, associate, or coordinator.",
-        "3. Choose `action='clarify'` ONLY when two peer-level executives (e.g., two VPs) hold genuinely competing "
-        "metric definitions and NO higher-authority executive (CEO/CFO) resolved the dispute. If a CEO/CFO tie-breaker "
-        "exists, DO NOT clarify — follow the tie-breaker and return `action='sql'`!",
+        "1. When `action='sql'`, your final `sql` MUST be a non-empty, single read-only DuckDB SELECT returning ONE numeric scalar value.",
+        "2. Verify document authors against `dim_emp`: an authoritative policy from a senior executive (C-suite, VP, "
+        "Controller, General Counsel, Director) ALWAYS overrides a newer informal/unapproved note from a junior "
+        "analyst, associate, or coordinator — while a newer formal ruling from a senior executive supersedes an "
+        "older provisional draft.",
+        "3. Choose `action='clarify'` ONLY when two peer-level executives hold genuinely competing definitions for "
+        "the exact requested metric and NO higher-authority executive resolved the dispute. If a senior executive "
+        "tie-breaker exists, DO NOT clarify — follow the tie-breaker and return `action='sql'`.",
+        "4. Respect each policy document's explicit scope (time period, ledger/table domain, and affected cohort) — "
+        "do NOT apply a scoped notice outside its stated reporting domain or period.",
     ]
 
     if adaptive_discovery:
         base.extend(
             [
                 "",
-                "## Hypothesis-Driven Organizational Discovery Protocol (Adaptive OOD Mode)",
-                "CRITICAL: Enterprise exceptions (legal holds, corporate transfers, FX/tax restatements, "
-                "data-pipeline replay incidents, maintenance exclusions, tier reclassifications, and audit "
-                "exclusions) frequently share ZERO keywords with the user's question (Unknown-Unknowns).",
-                "Before finalizing any answer on an unfamiliar quarter, region, currency, segment, or "
-                "operational table, inspect the Corporate Leadership Directory (`dim_emp`) below and "
-                "proactively run 2-4 concise organizational-audit search queries pairing relevant department "
-                "owners (Legal/General Counsel, Corporate Controller/Treasury, Engineering/SRE, RevOps/CS/Product/Security) "
-                "with general accounting, tax, incident-postmortem, roster, or audit terms.",
-                "Always verify author roles against `dim_emp` whenever two documents disagree on formulas or dates, "
-                "and check whether an executive (CEO/CFO) resolved any VP-level disagreement before choosing `clarify`.",
+                "## Hypothesis-Driven Organizational Discovery Protocol (Adaptive Mode)",
+                "Corporate exceptions, scope carve-outs, operational notices, and policy updates often use "
+                "terminology that shares zero keywords with the user's question (Unknown-Unknowns).",
+                "Before finalizing your answer on an unfamiliar period, region, currency, segment, or table:",
+                "- Query `dim_emp` via `run_sql` to discover relevant department leaders and their roles.",
+                "- Proactively run concise organizational-discovery searches (`search_docs`) using department "
+                "leader names or general governance/close terms to check for active notices or exceptions.",
+                "- Always verify authors' titles in `dim_emp` when documents disagree, and check whether a "
+                "higher-authority executive resolved any peer-level disagreement before choosing `clarify`.",
             ]
         )
         if org_leadership_text:
-            base.extend(["", "## Corporate Leadership Directory (from public `dim_emp`)", org_leadership_text])
+            base.extend(["", "## Corporate Leadership Directory", org_leadership_text])
     else:
         base.extend(
             [
                 "",
-                "Use `search_docs` and `run_sql` iteratively as needed to verify table semantics, definitions, and "
-                "execute your final SQL query before returning `step_type='final'`.",
+                "Use `search_docs` and `run_sql` iteratively (including checking `dim_emp` for author roles and "
+                "testing candidate queries) to verify table semantics, active policies, and execute your final SQL "
+                "before returning `step_type='final'`.",
             ]
         )
 
@@ -152,7 +161,7 @@ def build_react_system_prompt(
         base.extend(
             [
                 "",
-                "## Pre-Compiled Dev Context Graph (Compiled strictly from Dev split; verify OOD periods/regions via live search)",
+                "## Pre-Compiled Dev Context Graph (Compiled strictly from Dev split; verify unseen periods/scopes via live search)",
                 json.dumps(context_graph, indent=2, ensure_ascii=False),
             ]
         )

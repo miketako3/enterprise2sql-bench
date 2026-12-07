@@ -424,6 +424,61 @@ def bootstrap_diff_ci(
     }
 
 
+def cluster_bootstrap_diff_ci(
+    clusters_a: Mapping[str, Sequence[bool | int]],
+    clusters_b: Mapping[str, Sequence[bool | int]],
+    *,
+    n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
+    seed: int = DEFAULT_BOOTSTRAP_SEED,
+    alpha: float = 0.05,
+    scale: float = 100.0,
+) -> dict[str, Any]:
+    """Two-sample policy-cluster block bootstrap 95% CI for accuracy difference (A - B)."""
+    keys_a = sorted(k for k, v in clusters_a.items() if len(v) > 0)
+    keys_b = sorted(k for k, v in clusters_b.items() if len(v) > 0)
+    if not keys_a or not keys_b:
+        return {
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0,
+            "n_clusters_a": len(keys_a),
+            "n_clusters_b": len(keys_b),
+            "n_resamples": int(n_resamples),
+            "seed": int(seed),
+        }
+
+    sums_a = np.asarray([float(sum(1 if bool(x) else 0 for x in clusters_a[k])) for k in keys_a], dtype=np.float64)
+    cnts_a = np.asarray([float(len(clusters_a[k])) for k in keys_a], dtype=np.float64)
+    sums_b = np.asarray([float(sum(1 if bool(x) else 0 for x in clusters_b[k])) for k in keys_b], dtype=np.float64)
+    cnts_b = np.asarray([float(len(clusters_b[k])) for k in keys_b], dtype=np.float64)
+
+    point = (float(sums_a.sum() / cnts_a.sum()) - float(sums_b.sum() / cnts_b.sum())) * scale
+    rng = np.random.default_rng(int(seed))
+    chunk = 2000
+    diffs = np.empty(int(n_resamples), dtype=np.float64)
+    done = 0
+    while done < n_resamples:
+        bsz = min(chunk, n_resamples - done)
+        ia = rng.integers(0, len(keys_a), size=(bsz, len(keys_a)))
+        ib = rng.integers(0, len(keys_b), size=(bsz, len(keys_b)))
+        ma = sums_a[ia].sum(axis=1) / cnts_a[ia].sum(axis=1)
+        mb = sums_b[ib].sum(axis=1) / cnts_b[ib].sum(axis=1)
+        diffs[done : done + bsz] = ma - mb
+        done += bsz
+
+    lo = float(np.quantile(diffs, alpha / 2.0)) * scale
+    hi = float(np.quantile(diffs, 1.0 - alpha / 2.0)) * scale
+    return {
+        "estimate": round(point, 4),
+        "ci_low": round(lo, 4),
+        "ci_high": round(hi, 4),
+        "n_clusters_a": len(keys_a),
+        "n_clusters_b": len(keys_b),
+        "n_resamples": int(n_resamples),
+        "seed": int(seed),
+    }
+
+
 def _exact_two_sided_sign_p(k: int, n: int) -> float:
     """Exact two-sided binomial sign-test p-value for `k` successes out of `n` under p=0.5."""
     if n <= 0:
@@ -655,12 +710,15 @@ def compute_metrics(
             }
             sql_exec_flags.append(1 if (correct or ran_ok) else 0)
 
-            if pred_val is not None and gold_val is not None:
+            if action != "clarify" and pred_val is not None and gold_val is not None:
                 strict_ok = 1 if numeric_match(pred_val, gold_val, rel_tol=strict_rel_tol, abs_tol=abs_tol) else 0
-                sql_strict_outcomes.append(strict_ok)
-            elif r.get("relative_error_pct") is not None:
+            elif action != "clarify" and r.get("relative_error_pct") is not None:
                 strict_ok = 1 if float(r["relative_error_pct"]) <= strict_rel_tol * 100.0 else 0
-                sql_strict_outcomes.append(strict_ok)
+            else:
+                # Non-numeric SQL failures, NULL outputs, missing predictions, and false_clarify
+                # MUST count as 0 in the strict denominator so EX_strict <= EX_standard always holds.
+                strict_ok = 0
+            sql_strict_outcomes.append(strict_ok)
 
             if not correct:
                 incorrect_sql_total += 1
@@ -745,9 +803,13 @@ def compute_metrics(
     ood_gap: dict[str, Any] | None = None
     if dev_outcomes and ood_outcomes:
         diff_ci = bootstrap_diff_ci(dev_outcomes, ood_outcomes, n_resamples=n_resamples, seed=seed + 5, scale=100.0)
+        cl_diff_ci = cluster_bootstrap_diff_ci(
+            dev_cluster_outcomes, ood_cluster_outcomes, n_resamples=n_resamples, seed=seed + 55, scale=100.0
+        )
         ood_gap = {
             "delta_ood_pp": round(diff_ci["estimate"], 2),
             "ci_95_bootstrap": [round(diff_ci["ci_low"], 2), round(diff_ci["ci_high"], 2)],
+            "ci_95_cluster_bootstrap": [round(cl_diff_ci["ci_low"], 2), round(cl_diff_ci["ci_high"], 2)],
             "dev_acc_pct": dev_summary["accuracy_pct"] if dev_summary else None,
             "ood_acc_pct": ood_summary["accuracy_pct"] if ood_summary else None,
         }

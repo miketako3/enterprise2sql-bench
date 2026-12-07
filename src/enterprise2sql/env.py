@@ -56,6 +56,17 @@ _FORBIDDEN_SQL_KEYWORDS: frozenset[str] = frozenset(
         "CALL",
         "VACUUM",
         "CHECKPOINT",
+        "PREPARE",
+        "EXECUTE",
+        "DEALLOCATE",
+        "ANALYZE",
+        "USE",
+        "BEGIN",
+        "COMMIT",
+        "ROLLBACK",
+        "GRANT",
+        "REVOKE",
+        "COMMENT",
     }
 )
 
@@ -88,6 +99,29 @@ _FORBIDDEN_IO_FUNCTIONS: frozenset[str] = frozenset(
         "PRAGMA_DATABASE_LIST",
         "CURRENT_SETTING",
         "GETENV",
+        "QUERY",
+        "QUERY_TABLE",
+        "JSON_EXECUTE_SERIALIZED_SQL",
+        "JSON_SERIALIZE_SQL",
+        "JSON_DESERIALIZE_SQL",
+        "WHICH_SECRET",
+        "TRUNCATE_DUCKDB_LOGS",
+        "ENABLE_LOGGING",
+        "DISABLE_LOGGING",
+        "ENABLE_PROFILING",
+        "DISABLE_PROFILING",
+        "FORCE_CHECKPOINT",
+        "ADD_GRAMMAR_EXTENSION",
+        "REMOVE_GRAMMAR_EXTENSION",
+        "CREATE_EXTERNAL_RESOURCE",
+        "REGISTER_EXTERNAL_RESOURCE",
+        "DEREGISTER_EXTERNAL_RESOURCE",
+        "DESTROY_EXTERNAL_RESOURCE",
+        "ARROW_SCAN",
+        "ARROW_SCAN_DUMB",
+        "PANDAS_SCAN",
+        "PYTHON_ARROW_SCAN",
+        "PYTHON_MAP_FUNCTION",
     }
 )
 
@@ -148,7 +182,8 @@ def _effective_path_parts(resolved: Path) -> tuple[str, ...]:
 _RAW_SCAN_PATTERNS = (
     re.compile(r"\bsqlite_master\b", re.IGNORECASE),
     re.compile(r"\bsqlite_schema\b", re.IGNORECASE),
-    re.compile(r"\bselect\b.+\bfrom\b\s+\bdocs_fts\b", re.IGNORECASE),
+    re.compile(r"\bselect\b.+\bfrom\b\s+\bdocs_fts(?:_[a-z0-9_]+)?\b", re.IGNORECASE),
+    re.compile(r"\bdocs_fts_(?:content|data|docsize|idx|config)\b", re.IGNORECASE),
     re.compile(r"\bpragma\b", re.IGNORECASE),
 )
 
@@ -472,6 +507,7 @@ class ReadOnlyDWH:
             "allow_unsigned_extensions": False,
             "autoinstall_known_extensions": False,
             "autoload_known_extensions": False,
+            "threads": 1,
             "lock_configuration": True,
         }
 
@@ -651,7 +687,7 @@ class RestrictedSearchTool:
         if not isinstance(query, str) or not query.strip():
             raise SearchRestrictionError("Search query must be a non-empty keyword string.")
         stripped = query.strip()
-        if stripped in {"*", "%", ".*", "all"}:
+        if stripped.lower() in {"*", "%", ".*", "all"}:
             raise SearchRestrictionError("Wildcard / full-corpus dump queries are prohibited.")
         for pat in _RAW_SCAN_PATTERNS:
             if pat.search(stripped):

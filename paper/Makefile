@@ -42,10 +42,10 @@ figures:
 
 tables:
 	@mkdir -p tables
-	$(PYTHON) -m enterprise2sql.cli report ../data/eval_v2_1_4way.json \
-		--format latex --label tab:v21_ablation --output tables/v21_4way.tex
-	$(PYTHON) -m enterprise2sql.cli report ../data/eval_v3_1_adaptive_axiom2.json \
-		--format latex --label tab:main_results --output tables/main_results.tex
+	@if [ ! -f ../artifacts/redwood_dwh.duckdb ]; then \
+		$(PYTHON) -m enterprise2sql.cli build --quick --seed 42 --work-dir ../artifacts; \
+	fi
+	$(PYTHON) ../scripts/evaluate_v4_suite.py
 
 check:
 	$(PYTHON) check_latex.py

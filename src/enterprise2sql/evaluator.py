@@ -259,7 +259,7 @@ def run_integrity_audit(
     audit_data = json.loads(audit_path.read_text(encoding="utf-8")) if audit_path.exists() else {}
     rt = audit_data.get("redteam_verification") or {}
     audit_ok = bool(
-        audit_data.get("version") == "4.0_redteam_verified"
+        audit_data.get("version") == "4.1_redteam_verified"
         and audit_data.get("all_audits_passed") is True
         and audit_data.get("audit_1_sql_exec_100pct") is True
         and audit_data.get("audit_2_faithful_naive_divergence_100pct") == 400
@@ -712,8 +712,8 @@ class Evaluator:
                         "action": pred.action,
                         "correct": correct,
                         "reason": reason,
-                        "gold_value": gold_val,
-                        "predicted_value": pred_val,
+                        "gold_value": round(gold_val, 6) if gold_val is not None else None,
+                        "predicted_value": round(pred_val, 6) if pred_val is not None else None,
                         "relative_error_pct": round(rel_err, 4) if rel_err is not None else None,
                         "tool_calls": len(pred.tool_calls),
                         "search_calls": search_calls,
