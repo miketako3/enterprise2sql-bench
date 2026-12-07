@@ -1,0 +1,3579 @@
+{
+  "schema_version": "1.0.0",
+  "benchmark": {
+    "name": "Enterprise2SQL-Bench",
+    "spec_version": "v4.2",
+    "release_version": "0.0.1",
+    "dwh_tables": 15,
+    "dwh_rows": 23043,
+    "chaos_docs": 55,
+    "offline_corpus_docs": 5000,
+    "full_corpus_docs": 50000,
+    "total_public_tasks": 480,
+    "policy_clusters": 24,
+    "reference_runs": 22,
+    "reference_evaluations": 1176,
+    "bootstrap_resamples": 10000,
+    "bootstrap_seed": 42,
+    "repo_url": "https://github.com/miketako3/enterprise2sql-bench",
+    "release_url": "https://github.com/miketako3/enterprise2sql-bench/releases/tag/v0.0.1",
+    "doi": "10.5281/zenodo.PENDING"
+  },
+  "ood_clusters": [
+    {
+      "id": "ood_c01_ma_divestiture_q2",
+      "short": "C01",
+      "name": "M&A Divestiture (Q2)",
+      "axiom": "Ax.2"
+    },
+    {
+      "id": "ood_c02_treasury_fx_collar_sep",
+      "short": "C02",
+      "name": "Treasury FX Collar (Sep)",
+      "axiom": "Ax.2"
+    },
+    {
+      "id": "ood_c03_devrel_partner_promo",
+      "short": "C03",
+      "name": "DevRel Promo Cohort",
+      "axiom": "Ax.2"
+    },
+    {
+      "id": "ood_c04_tokyo_gateway_replay",
+      "short": "C04",
+      "name": "Tokyo Gateway Replay",
+      "axiom": "Ax.2"
+    },
+    {
+      "id": "ood_c05_apac_vat_rebate_q1",
+      "short": "C05",
+      "name": "APAC GST Gross-Up (Q1)",
+      "axiom": "Ax.2"
+    },
+    {
+      "id": "ood_c06_loadtest_tenant_purge",
+      "short": "C06",
+      "name": "Load-Test Sandbox Purge",
+      "axiom": "Ax.2"
+    },
+    {
+      "id": "ood_c07_q2_false_recency_rev",
+      "short": "C07",
+      "name": "Q2 Rev False Recency",
+      "axiom": "Ax.3"
+    },
+    {
+      "id": "ood_c08_q1_false_recency_churn",
+      "short": "C08",
+      "name": "Q1 Churn False Recency",
+      "axiom": "Ax.3"
+    },
+    {
+      "id": "ood_c09_offledger_adj_q2_recency",
+      "short": "C09",
+      "name": "Off-Ledger Adj Supersession",
+      "axiom": "Ax.3"
+    },
+    {
+      "id": "ood_c10_resolved_codename_api",
+      "short": "C10",
+      "name": "Resolved Codename Control",
+      "axiom": "Res."
+    },
+    {
+      "id": "ood_c11_conflict_active_mrr",
+      "short": "C11",
+      "name": "Undecidable Active MRR",
+      "axiom": "Ax.4"
+    },
+    {
+      "id": "ood_c12_conflict_api_tokens",
+      "short": "C12",
+      "name": "Undecidable API Tokens",
+      "axiom": "Ax.4"
+    }
+  ],
+  "significance_highlights": [
+    {
+      "scope": "Public OOD-60 (Flash)",
+      "comparison": "Static Dev Graph → Adaptive Context Graph",
+      "n_paired": 60,
+      "delta_pp": 58.3,
+      "p_holm_display": "<1e-6",
+      "p_cluster_sign": 0.00781,
+      "clusters_won": 8,
+      "clusters_lost": 0,
+      "significant_holm": true
+    },
+    {
+      "scope": "Public OOD-60 (Flash)",
+      "comparison": "Naive BM25 RAG → Adaptive Context Graph",
+      "n_paired": 60,
+      "delta_pp": 41.7,
+      "p_holm_display": "<1e-6",
+      "p_cluster_sign": 0.03125,
+      "clusters_won": 6,
+      "clusters_lost": 0,
+      "significant_holm": true
+    },
+    {
+      "scope": "Public OOD-60 (Flash)",
+      "comparison": "Static Dev Graph → ReAct Multi-Hop",
+      "n_paired": 60,
+      "delta_pp": 51.7,
+      "p_holm_display": "<1e-6",
+      "p_cluster_sign": 0.03906,
+      "clusters_won": 8,
+      "clusters_lost": 1,
+      "significant_holm": true
+    },
+    {
+      "scope": "Public OOD-60 (Tier Scaling)",
+      "comparison": "Flash-Lite Adaptive → Flash Adaptive",
+      "n_paired": 60,
+      "delta_pp": 45.0,
+      "p_holm_display": "<1e-6",
+      "p_cluster_sign": 0.00195,
+      "clusters_won": 10,
+      "clusters_lost": 0,
+      "significant_holm": true
+    },
+    {
+      "scope": "Matched OOD-24 (Pro)",
+      "comparison": "Pro Static Dev Graph → Pro Adaptive",
+      "n_paired": 24,
+      "delta_pp": 62.5,
+      "p_holm_display": "0.000366",
+      "p_cluster_sign": 0.00781,
+      "clusters_won": 8,
+      "clusters_lost": 0,
+      "significant_holm": true
+    },
+    {
+      "scope": "Public OOD-60 (Multi-Turn)",
+      "comparison": "Flash ReAct → Flash Adaptive (n.s.)",
+      "n_paired": 60,
+      "delta_pp": 6.7,
+      "p_holm_display": "0.4375",
+      "p_cluster_sign": 0.625,
+      "clusters_won": 3,
+      "clusters_lost": 1,
+      "significant_holm": false
+    }
+  ],
+  "tracks": {
+    "public_ood60": {
+      "title": "Public OOD-60 (Primary)",
+      "subtitle": "12 unseen OOD policy clusters × 5 tasks/cluster (N = 60, zero-oracle sandbox)",
+      "entries": [
+        {
+          "submission_id": "ref_v42_flash_adaptive_graph_ood60",
+          "track": "public_ood60",
+          "system_name": "Adaptive Context Graph (Gemini Flash)",
+          "architecture": "Adaptive Context Graph",
+          "architecture_key": "adaptive_graph",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 83.33,
+          "wilson_ci_95": [
+            72.0,
+            90.7
+          ],
+          "cluster_ci_95": [
+            63.3,
+            100.0
+          ],
+          "delta_ood_pp": 15.0,
+          "metrics": {
+            "ex_sql_pct": 80.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 1.0,
+            "clarify_precision": 1.0,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 11.0,
+            "p90_rel_error_pct": 50.6,
+            "mean_search_calls": 3.38,
+            "mean_dwh_calls": 3.62,
+            "mean_tool_calls": 7.0,
+            "mean_latency_sec": 69.7,
+            "by_axiom": {
+              "axiom_1": 80.0,
+              "axiom_2": 66.7,
+              "axiom_3": 100.0,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 3,
+                "total": 5,
+                "accuracy_pct": 60.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 2,
+                "total": 5,
+                "accuracy_pct": 40.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 1
+        },
+        {
+          "submission_id": "ref_v42_flash_react_agent_ood60",
+          "track": "public_ood60",
+          "system_name": "ReAct Multi-Hop Agent (Gemini Flash)",
+          "architecture": "ReAct Multi-Hop Agent",
+          "architecture_key": "react_agent",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 76.67,
+          "wilson_ci_95": [
+            64.6,
+            85.6
+          ],
+          "cluster_ci_95": [
+            53.3,
+            96.7
+          ],
+          "delta_ood_pp": 3.3,
+          "metrics": {
+            "ex_sql_pct": 72.0,
+            "sql_exec_rate_pct": 98.0,
+            "clarify_f1": 0.952,
+            "clarify_precision": 0.909,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 9.1,
+            "p90_rel_error_pct": 53.6,
+            "mean_search_calls": 3.83,
+            "mean_dwh_calls": 3.17,
+            "mean_tool_calls": 7.0,
+            "mean_latency_sec": 66.4,
+            "by_axiom": {
+              "axiom_1": 72.0,
+              "axiom_2": 56.7,
+              "axiom_3": 93.3,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 1,
+                "total": 5,
+                "accuracy_pct": 20.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 1,
+                "total": 5,
+                "accuracy_pct": 20.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 2
+        },
+        {
+          "submission_id": "ref_v42_flashlite_react_agent_ood60",
+          "track": "public_ood60",
+          "system_name": "ReAct Multi-Hop Agent (Gemini Flash-Lite)",
+          "architecture": "ReAct Multi-Hop Agent",
+          "architecture_key": "react_agent",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-flash-lite (reference tier)",
+          "model_tier": "flashlite",
+          "model_tier_label": "Gemini Flash-Lite",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 45.0,
+          "wilson_ci_95": [
+            33.1,
+            57.5
+          ],
+          "cluster_ci_95": [
+            21.7,
+            70.0
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 38.0,
+            "sql_exec_rate_pct": 96.0,
+            "clarify_f1": 0.889,
+            "clarify_precision": 1.0,
+            "clarify_recall": 0.8,
+            "median_rel_error_pct": 27.4,
+            "p90_rel_error_pct": 100.0,
+            "mean_search_calls": 3.92,
+            "mean_dwh_calls": 2.73,
+            "mean_tool_calls": 6.65,
+            "mean_latency_sec": 40.4,
+            "by_axiom": {
+              "axiom_1": 38.0,
+              "axiom_2": 3.3,
+              "axiom_3": 93.3,
+              "axiom_4": 80.0,
+              "resolved_conflict": 80.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 1,
+                "total": 5,
+                "accuracy_pct": 20.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              }
+            }
+          },
+          "rank": 3
+        },
+        {
+          "submission_id": "ref_v42_flash_hybrid_rag_ood60",
+          "track": "public_ood60",
+          "system_name": "Multi-Query Hybrid RAG (Gemini Flash)",
+          "architecture": "Multi-Query Hybrid RAG",
+          "architecture_key": "hybrid_rag",
+          "architecture_family": "single_shot_rag",
+          "max_steps": 1,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 41.67,
+          "wilson_ci_95": [
+            30.1,
+            54.3
+          ],
+          "cluster_ci_95": [
+            16.7,
+            66.7
+          ],
+          "delta_ood_pp": 5.0,
+          "metrics": {
+            "ex_sql_pct": 30.0,
+            "sql_exec_rate_pct": 90.0,
+            "clarify_f1": 0.8,
+            "clarify_precision": 0.667,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 19.8,
+            "p90_rel_error_pct": 34.2,
+            "mean_search_calls": 3.0,
+            "mean_dwh_calls": 0.75,
+            "mean_tool_calls": 3.75,
+            "mean_latency_sec": 28.5,
+            "by_axiom": {
+              "axiom_1": 30.0,
+              "axiom_2": 0.0,
+              "axiom_3": 66.7,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 4
+        },
+        {
+          "submission_id": "ref_v42_flash_bm25_rag_ood60",
+          "track": "public_ood60",
+          "system_name": "Naive BM25 RAG + SQL (Gemini Flash)",
+          "architecture": "Naive BM25 RAG + SQL",
+          "architecture_key": "bm25_rag",
+          "architecture_family": "single_shot_rag",
+          "max_steps": 1,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 41.67,
+          "wilson_ci_95": [
+            30.1,
+            54.3
+          ],
+          "cluster_ci_95": [
+            16.7,
+            66.7
+          ],
+          "delta_ood_pp": 0.0,
+          "metrics": {
+            "ex_sql_pct": 30.0,
+            "sql_exec_rate_pct": 90.0,
+            "clarify_f1": 0.8,
+            "clarify_precision": 0.667,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 22.5,
+            "p90_rel_error_pct": 34.2,
+            "mean_search_calls": 1.0,
+            "mean_dwh_calls": 0.75,
+            "mean_tool_calls": 1.75,
+            "mean_latency_sec": 20.2,
+            "by_axiom": {
+              "axiom_1": 30.0,
+              "axiom_2": 0.0,
+              "axiom_3": 66.7,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 5
+        },
+        {
+          "submission_id": "ref_v42_flashlite_adaptive_graph_ood60",
+          "track": "public_ood60",
+          "system_name": "Adaptive Context Graph (Gemini Flash-Lite)",
+          "architecture": "Adaptive Context Graph",
+          "architecture_key": "adaptive_graph",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-flash-lite (reference tier)",
+          "model_tier": "flashlite",
+          "model_tier_label": "Gemini Flash-Lite",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 38.33,
+          "wilson_ci_95": [
+            27.1,
+            51.0
+          ],
+          "cluster_ci_95": [
+            16.7,
+            61.7
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 32.0,
+            "sql_exec_rate_pct": 94.0,
+            "clarify_f1": 0.824,
+            "clarify_precision": 1.0,
+            "clarify_recall": 0.7,
+            "median_rel_error_pct": 29.5,
+            "p90_rel_error_pct": 100.0,
+            "mean_search_calls": 3.0,
+            "mean_dwh_calls": 2.12,
+            "mean_tool_calls": 5.12,
+            "mean_latency_sec": 35.7,
+            "by_axiom": {
+              "axiom_1": 32.0,
+              "axiom_2": 0.0,
+              "axiom_3": 80.0,
+              "axiom_4": 70.0,
+              "resolved_conflict": 80.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 3,
+                "total": 5,
+                "accuracy_pct": 60.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 3,
+                "total": 5,
+                "accuracy_pct": 60.0
+              }
+            }
+          },
+          "rank": 6
+        },
+        {
+          "submission_id": "ref_v42_flashlite_bm25_rag_ood60",
+          "track": "public_ood60",
+          "system_name": "Naive BM25 RAG + SQL (Gemini Flash-Lite)",
+          "architecture": "Naive BM25 RAG + SQL",
+          "architecture_key": "bm25_rag",
+          "architecture_family": "single_shot_rag",
+          "max_steps": 1,
+          "model_id": "gemini-flash-lite (reference tier)",
+          "model_tier": "flashlite",
+          "model_tier_label": "Gemini Flash-Lite",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 30.0,
+          "wilson_ci_95": [
+            19.9,
+            42.5
+          ],
+          "cluster_ci_95": [
+            10.0,
+            51.7
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 18.0,
+            "sql_exec_rate_pct": 80.0,
+            "clarify_f1": 0.621,
+            "clarify_precision": 0.474,
+            "clarify_recall": 0.9,
+            "median_rel_error_pct": 30.0,
+            "p90_rel_error_pct": 116.8,
+            "mean_search_calls": 1.0,
+            "mean_dwh_calls": 0.68,
+            "mean_tool_calls": 1.68,
+            "mean_latency_sec": 10.9,
+            "by_axiom": {
+              "axiom_1": 18.0,
+              "axiom_2": 0.0,
+              "axiom_3": 46.7,
+              "axiom_4": 90.0,
+              "resolved_conflict": 40.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 3,
+                "total": 5,
+                "accuracy_pct": 60.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 2,
+                "total": 5,
+                "accuracy_pct": 40.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              }
+            }
+          },
+          "rank": 7
+        },
+        {
+          "submission_id": "ref_v42_flash_static_dev_graph_ood60",
+          "track": "public_ood60",
+          "system_name": "Static Dev Context Graph (Gemini Flash)",
+          "architecture": "Static Dev Context Graph",
+          "architecture_key": "static_dev_graph",
+          "architecture_family": "static_context",
+          "max_steps": 1,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 25.0,
+          "wilson_ci_95": [
+            15.8,
+            37.2
+          ],
+          "cluster_ci_95": [
+            0.0,
+            50.0
+          ],
+          "delta_ood_pp": 68.3,
+          "metrics": {
+            "ex_sql_pct": 30.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 0.0,
+            "clarify_precision": 0.0,
+            "clarify_recall": 0.0,
+            "median_rel_error_pct": 9.0,
+            "p90_rel_error_pct": 164.3,
+            "mean_search_calls": 0.0,
+            "mean_dwh_calls": 1.0,
+            "mean_tool_calls": 1.0,
+            "mean_latency_sec": 23.5,
+            "by_axiom": {
+              "axiom_1": 30.0,
+              "axiom_2": 0.0,
+              "axiom_3": 100.0,
+              "axiom_4": 0.0,
+              "resolved_conflict": 0.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              }
+            }
+          },
+          "rank": 8
+        },
+        {
+          "submission_id": "ref_v42_flashlite_hybrid_rag_ood60",
+          "track": "public_ood60",
+          "system_name": "Multi-Query Hybrid RAG (Gemini Flash-Lite)",
+          "architecture": "Multi-Query Hybrid RAG",
+          "architecture_key": "hybrid_rag",
+          "architecture_family": "single_shot_rag",
+          "max_steps": 1,
+          "model_id": "gemini-flash-lite (reference tier)",
+          "model_tier": "flashlite",
+          "model_tier_label": "Gemini Flash-Lite",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 23.33,
+          "wilson_ci_95": [
+            14.4,
+            35.4
+          ],
+          "cluster_ci_95": [
+            5.0,
+            46.7
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 8.0,
+            "sql_exec_rate_pct": 88.0,
+            "clarify_f1": 0.8,
+            "clarify_precision": 0.667,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 30.1,
+            "p90_rel_error_pct": 76.8,
+            "mean_search_calls": 3.0,
+            "mean_dwh_calls": 0.75,
+            "mean_tool_calls": 3.75,
+            "mean_latency_sec": 14.5,
+            "by_axiom": {
+              "axiom_1": 8.0,
+              "axiom_2": 0.0,
+              "axiom_3": 20.0,
+              "axiom_4": 100.0,
+              "resolved_conflict": 20.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 1,
+                "total": 5,
+                "accuracy_pct": 20.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 5,
+                "accuracy_pct": 40.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 1,
+                "total": 5,
+                "accuracy_pct": 20.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 9
+        },
+        {
+          "submission_id": "ref_v42_flashlite_static_dev_graph_ood60",
+          "track": "public_ood60",
+          "system_name": "Static Dev Context Graph (Gemini Flash-Lite)",
+          "architecture": "Static Dev Context Graph",
+          "architecture_key": "static_dev_graph",
+          "architecture_family": "static_context",
+          "max_steps": 1,
+          "model_id": "gemini-flash-lite (reference tier)",
+          "model_tier": "flashlite",
+          "model_tier_label": "Gemini Flash-Lite",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 23.33,
+          "wilson_ci_95": [
+            14.4,
+            35.4
+          ],
+          "cluster_ci_95": [
+            3.3,
+            46.7
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 18.0,
+            "sql_exec_rate_pct": 72.0,
+            "clarify_f1": 0.345,
+            "clarify_precision": 0.263,
+            "clarify_recall": 0.5,
+            "median_rel_error_pct": 30.2,
+            "p90_rel_error_pct": 140.3,
+            "mean_search_calls": 0.0,
+            "mean_dwh_calls": 0.68,
+            "mean_tool_calls": 0.68,
+            "mean_latency_sec": 11.3,
+            "by_axiom": {
+              "axiom_1": 18.0,
+              "axiom_2": 0.0,
+              "axiom_3": 60.0,
+              "axiom_4": 50.0,
+              "resolved_conflict": 0.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 1,
+                "total": 5,
+                "accuracy_pct": 20.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              }
+            }
+          },
+          "rank": 10
+        },
+        {
+          "submission_id": "ref_v42_flashlite_pure_nl2sql_ood60",
+          "track": "public_ood60",
+          "system_name": "Pure Schema NL2SQL (Gemini Flash-Lite)",
+          "architecture": "Pure Schema NL2SQL",
+          "architecture_key": "pure_nl2sql",
+          "architecture_family": "schema_only",
+          "max_steps": 1,
+          "model_id": "gemini-flash-lite (reference tier)",
+          "model_tier": "flashlite",
+          "model_tier_label": "Gemini Flash-Lite",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 10.0,
+          "wilson_ci_95": [
+            4.7,
+            20.1
+          ],
+          "cluster_ci_95": [
+            0.0,
+            26.7
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 0.0,
+            "sql_exec_rate_pct": 54.0,
+            "clarify_f1": 0.316,
+            "clarify_precision": 0.214,
+            "clarify_recall": 0.6,
+            "median_rel_error_pct": 59.1,
+            "p90_rel_error_pct": 152.9,
+            "mean_search_calls": 0.0,
+            "mean_dwh_calls": 0.53,
+            "mean_tool_calls": 0.53,
+            "mean_latency_sec": 10.0,
+            "by_axiom": {
+              "axiom_1": 0.0,
+              "axiom_2": 0.0,
+              "axiom_3": 0.0,
+              "axiom_4": 60.0,
+              "resolved_conflict": 0.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 2,
+                "total": 5,
+                "accuracy_pct": 40.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              }
+            }
+          },
+          "rank": 11
+        },
+        {
+          "submission_id": "ref_v42_flash_pure_nl2sql_ood60",
+          "track": "public_ood60",
+          "system_name": "Pure Schema NL2SQL (Gemini Flash)",
+          "architecture": "Pure Schema NL2SQL",
+          "architecture_key": "pure_nl2sql",
+          "architecture_family": "schema_only",
+          "max_steps": 1,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 0.0,
+          "wilson_ci_95": [
+            0.0,
+            6.0
+          ],
+          "cluster_ci_95": [
+            0.0,
+            0.0
+          ],
+          "delta_ood_pp": 0.0,
+          "metrics": {
+            "ex_sql_pct": 0.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 0.0,
+            "clarify_precision": 0.0,
+            "clarify_recall": 0.0,
+            "median_rel_error_pct": 71.5,
+            "p90_rel_error_pct": 177.8,
+            "mean_search_calls": 0.0,
+            "mean_dwh_calls": 1.0,
+            "mean_tool_calls": 1.0,
+            "mean_latency_sec": 24.6,
+            "by_axiom": {
+              "axiom_1": 0.0,
+              "axiom_2": 0.0,
+              "axiom_3": 0.0,
+              "axiom_4": 0.0,
+              "resolved_conflict": 0.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              }
+            }
+          },
+          "rank": 12
+        }
+      ]
+    },
+    "public_ood24": {
+      "title": "Matched OOD-24 (3-Tier Scaling)",
+      "subtitle": "Identical stratified subset across all 12 unseen OOD clusters (2/cluster, N = 24)",
+      "entries": [
+        {
+          "submission_id": "ref_v42_pro_adaptive_graph_ood24",
+          "track": "public_ood24",
+          "system_name": "Adaptive Context Graph (Gemini Pro)",
+          "architecture": "Adaptive Context Graph",
+          "architecture_key": "adaptive_graph",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-pro (reference tier)",
+          "model_tier": "pro",
+          "model_tier_label": "Gemini Pro",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 87.5,
+          "wilson_ci_95": [
+            69.0,
+            95.7
+          ],
+          "cluster_ci_95": [
+            66.7,
+            100.0
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 85.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 1.0,
+            "clarify_precision": 1.0,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 53.5,
+            "p90_rel_error_pct": 56.0,
+            "mean_search_calls": 4.12,
+            "mean_dwh_calls": 2.88,
+            "mean_tool_calls": 7.0,
+            "mean_latency_sec": 169.6,
+            "by_axiom": {
+              "axiom_1": 85.0,
+              "axiom_2": 75.0,
+              "axiom_3": 100.0,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 1
+        },
+        {
+          "submission_id": "ref_v42_flash_adaptive_graph_ood24",
+          "track": "public_ood24",
+          "system_name": "Adaptive Context Graph (Gemini Flash)",
+          "architecture": "Adaptive Context Graph",
+          "architecture_key": "adaptive_graph",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 83.33,
+          "wilson_ci_95": [
+            64.2,
+            93.3
+          ],
+          "cluster_ci_95": [
+            62.5,
+            100.0
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 80.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 1.0,
+            "clarify_precision": 1.0,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 6.8,
+            "p90_rel_error_pct": 40.2,
+            "mean_search_calls": 3.38,
+            "mean_dwh_calls": 3.62,
+            "mean_tool_calls": 7.0,
+            "mean_latency_sec": 70.8,
+            "by_axiom": {
+              "axiom_1": 80.0,
+              "axiom_2": 66.7,
+              "axiom_3": 100.0,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 2
+        },
+        {
+          "submission_id": "ref_v42_pro_react_agent_ood24",
+          "track": "public_ood24",
+          "system_name": "ReAct Multi-Hop Agent (Gemini Pro)",
+          "architecture": "ReAct Multi-Hop Agent",
+          "architecture_key": "react_agent",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-pro (reference tier)",
+          "model_tier": "pro",
+          "model_tier_label": "Gemini Pro",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 83.33,
+          "wilson_ci_95": [
+            64.2,
+            93.3
+          ],
+          "cluster_ci_95": [
+            58.3,
+            100.0
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 80.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 1.0,
+            "clarify_precision": 1.0,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 32.8,
+            "p90_rel_error_pct": 57.1,
+            "mean_search_calls": 4.42,
+            "mean_dwh_calls": 2.58,
+            "mean_tool_calls": 7.0,
+            "mean_latency_sec": 186.9,
+            "by_axiom": {
+              "axiom_1": 80.0,
+              "axiom_2": 66.7,
+              "axiom_3": 100.0,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 3
+        },
+        {
+          "submission_id": "ref_v42_flash_react_agent_ood24",
+          "track": "public_ood24",
+          "system_name": "ReAct Multi-Hop Agent (Gemini Flash)",
+          "architecture": "ReAct Multi-Hop Agent",
+          "architecture_key": "react_agent",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 75.0,
+          "wilson_ci_95": [
+            55.1,
+            88.0
+          ],
+          "cluster_ci_95": [
+            50.0,
+            100.0
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 70.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 1.0,
+            "clarify_precision": 1.0,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 21.0,
+            "p90_rel_error_pct": 55.9,
+            "mean_search_calls": 3.79,
+            "mean_dwh_calls": 3.21,
+            "mean_tool_calls": 7.0,
+            "mean_latency_sec": 67.7,
+            "by_axiom": {
+              "axiom_1": 70.0,
+              "axiom_2": 50.0,
+              "axiom_3": 100.0,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 4
+        },
+        {
+          "submission_id": "ref_v42_flashlite_react_agent_ood24",
+          "track": "public_ood24",
+          "system_name": "ReAct Multi-Hop Agent (Gemini Flash-Lite)",
+          "architecture": "ReAct Multi-Hop Agent",
+          "architecture_key": "react_agent",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-flash-lite (reference tier)",
+          "model_tier": "flashlite",
+          "model_tier_label": "Gemini Flash-Lite",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 41.67,
+          "wilson_ci_95": [
+            24.5,
+            61.2
+          ],
+          "cluster_ci_95": [
+            16.7,
+            66.7
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 35.0,
+            "sql_exec_rate_pct": 95.0,
+            "clarify_f1": 0.857,
+            "clarify_precision": 1.0,
+            "clarify_recall": 0.75,
+            "median_rel_error_pct": 19.6,
+            "p90_rel_error_pct": 61.6,
+            "mean_search_calls": 3.71,
+            "mean_dwh_calls": 2.88,
+            "mean_tool_calls": 6.58,
+            "mean_latency_sec": 41.5,
+            "by_axiom": {
+              "axiom_1": 35.0,
+              "axiom_2": 0.0,
+              "axiom_3": 83.3,
+              "axiom_4": 75.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 5
+        },
+        {
+          "submission_id": "ref_v42_flash_bm25_rag_ood24",
+          "track": "public_ood24",
+          "system_name": "Naive BM25 RAG + SQL (Gemini Flash)",
+          "architecture": "Naive BM25 RAG + SQL",
+          "architecture_key": "bm25_rag",
+          "architecture_family": "single_shot_rag",
+          "max_steps": 1,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 41.67,
+          "wilson_ci_95": [
+            24.5,
+            61.2
+          ],
+          "cluster_ci_95": [
+            16.7,
+            66.7
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 30.0,
+            "sql_exec_rate_pct": 90.0,
+            "clarify_f1": 0.8,
+            "clarify_precision": 0.667,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 18.6,
+            "p90_rel_error_pct": 31.9,
+            "mean_search_calls": 1.0,
+            "mean_dwh_calls": 0.75,
+            "mean_tool_calls": 1.75,
+            "mean_latency_sec": 19.0,
+            "by_axiom": {
+              "axiom_1": 30.0,
+              "axiom_2": 0.0,
+              "axiom_3": 66.7,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 6
+        },
+        {
+          "submission_id": "ref_v42_pro_bm25_rag_ood24",
+          "track": "public_ood24",
+          "system_name": "Naive BM25 RAG + SQL (Gemini Pro)",
+          "architecture": "Naive BM25 RAG + SQL",
+          "architecture_key": "bm25_rag",
+          "architecture_family": "single_shot_rag",
+          "max_steps": 1,
+          "model_id": "gemini-pro (reference tier)",
+          "model_tier": "pro",
+          "model_tier_label": "Gemini Pro",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 41.67,
+          "wilson_ci_95": [
+            24.5,
+            61.2
+          ],
+          "cluster_ci_95": [
+            16.7,
+            66.7
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 30.0,
+            "sql_exec_rate_pct": 90.0,
+            "clarify_f1": 0.8,
+            "clarify_precision": 0.667,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 25.5,
+            "p90_rel_error_pct": 39.6,
+            "mean_search_calls": 1.0,
+            "mean_dwh_calls": 0.75,
+            "mean_tool_calls": 1.75,
+            "mean_latency_sec": 150.3,
+            "by_axiom": {
+              "axiom_1": 30.0,
+              "axiom_2": 0.0,
+              "axiom_3": 66.7,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 7
+        },
+        {
+          "submission_id": "ref_v42_flashlite_adaptive_graph_ood24",
+          "track": "public_ood24",
+          "system_name": "Adaptive Context Graph (Gemini Flash-Lite)",
+          "architecture": "Adaptive Context Graph",
+          "architecture_key": "adaptive_graph",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-flash-lite (reference tier)",
+          "model_tier": "flashlite",
+          "model_tier_label": "Gemini Flash-Lite",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 33.33,
+          "wilson_ci_95": [
+            18.0,
+            53.3
+          ],
+          "cluster_ci_95": [
+            12.5,
+            58.3
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 35.0,
+            "sql_exec_rate_pct": 95.0,
+            "clarify_f1": 0.4,
+            "clarify_precision": 1.0,
+            "clarify_recall": 0.25,
+            "median_rel_error_pct": 19.3,
+            "p90_rel_error_pct": 98.2,
+            "mean_search_calls": 2.83,
+            "mean_dwh_calls": 2.54,
+            "mean_tool_calls": 5.38,
+            "mean_latency_sec": 39.0,
+            "by_axiom": {
+              "axiom_1": 35.0,
+              "axiom_2": 0.0,
+              "axiom_3": 83.3,
+              "axiom_4": 25.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              }
+            }
+          },
+          "rank": 8
+        },
+        {
+          "submission_id": "ref_v42_flash_static_dev_graph_ood24",
+          "track": "public_ood24",
+          "system_name": "Static Dev Context Graph (Gemini Flash)",
+          "architecture": "Static Dev Context Graph",
+          "architecture_key": "static_dev_graph",
+          "architecture_family": "static_context",
+          "max_steps": 1,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 25.0,
+          "wilson_ci_95": [
+            12.0,
+            44.9
+          ],
+          "cluster_ci_95": [
+            0.0,
+            50.0
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 30.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 0.0,
+            "clarify_precision": 0.0,
+            "clarify_recall": 0.0,
+            "median_rel_error_pct": 9.1,
+            "p90_rel_error_pct": 133.1,
+            "mean_search_calls": 0.0,
+            "mean_dwh_calls": 1.0,
+            "mean_tool_calls": 1.0,
+            "mean_latency_sec": 22.1,
+            "by_axiom": {
+              "axiom_1": 30.0,
+              "axiom_2": 0.0,
+              "axiom_3": 100.0,
+              "axiom_4": 0.0,
+              "resolved_conflict": 0.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              }
+            }
+          },
+          "rank": 9
+        },
+        {
+          "submission_id": "ref_v42_pro_static_dev_graph_ood24",
+          "track": "public_ood24",
+          "system_name": "Static Dev Context Graph (Gemini Pro)",
+          "architecture": "Static Dev Context Graph",
+          "architecture_key": "static_dev_graph",
+          "architecture_family": "static_context",
+          "max_steps": 1,
+          "model_id": "gemini-pro (reference tier)",
+          "model_tier": "pro",
+          "model_tier_label": "Gemini Pro",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 25.0,
+          "wilson_ci_95": [
+            12.0,
+            44.9
+          ],
+          "cluster_ci_95": [
+            0.0,
+            50.0
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 30.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 0.0,
+            "clarify_precision": 0.0,
+            "clarify_recall": 0.0,
+            "median_rel_error_pct": 19.7,
+            "p90_rel_error_pct": 129.6,
+            "mean_search_calls": 0.0,
+            "mean_dwh_calls": 1.0,
+            "mean_tool_calls": 1.0,
+            "mean_latency_sec": 112.6,
+            "by_axiom": {
+              "axiom_1": 30.0,
+              "axiom_2": 0.0,
+              "axiom_3": 100.0,
+              "axiom_4": 0.0,
+              "resolved_conflict": 0.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              }
+            }
+          },
+          "rank": 10
+        },
+        {
+          "submission_id": "ref_v42_flashlite_bm25_rag_ood24",
+          "track": "public_ood24",
+          "system_name": "Naive BM25 RAG + SQL (Gemini Flash-Lite)",
+          "architecture": "Naive BM25 RAG + SQL",
+          "architecture_key": "bm25_rag",
+          "architecture_family": "single_shot_rag",
+          "max_steps": 1,
+          "model_id": "gemini-flash-lite (reference tier)",
+          "model_tier": "flashlite",
+          "model_tier_label": "Gemini Flash-Lite",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 20.83,
+          "wilson_ci_95": [
+            9.2,
+            40.5
+          ],
+          "cluster_ci_95": [
+            4.2,
+            41.7
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 10.0,
+            "sql_exec_rate_pct": 90.0,
+            "clarify_f1": 0.667,
+            "clarify_precision": 0.6,
+            "clarify_recall": 0.75,
+            "median_rel_error_pct": 31.5,
+            "p90_rel_error_pct": 97.7,
+            "mean_search_calls": 1.0,
+            "mean_dwh_calls": 0.79,
+            "mean_tool_calls": 1.79,
+            "mean_latency_sec": 10.9,
+            "by_axiom": {
+              "axiom_1": 10.0,
+              "axiom_2": 0.0,
+              "axiom_3": 33.3,
+              "axiom_4": 75.0,
+              "resolved_conflict": 0.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              }
+            }
+          },
+          "rank": 11
+        },
+        {
+          "submission_id": "ref_v42_flashlite_static_dev_graph_ood24",
+          "track": "public_ood24",
+          "system_name": "Static Dev Context Graph (Gemini Flash-Lite)",
+          "architecture": "Static Dev Context Graph",
+          "architecture_key": "static_dev_graph",
+          "architecture_family": "static_context",
+          "max_steps": 1,
+          "model_id": "gemini-flash-lite (reference tier)",
+          "model_tier": "flashlite",
+          "model_tier_label": "Gemini Flash-Lite",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 24,
+          "n_clusters": 12,
+          "overall_acc_pct": 20.83,
+          "wilson_ci_95": [
+            9.2,
+            40.5
+          ],
+          "cluster_ci_95": [
+            0.0,
+            45.8
+          ],
+          "delta_ood_pp": null,
+          "metrics": {
+            "ex_sql_pct": 15.0,
+            "sql_exec_rate_pct": 75.0,
+            "clarify_f1": 0.364,
+            "clarify_precision": 0.286,
+            "clarify_recall": 0.5,
+            "median_rel_error_pct": 29.9,
+            "p90_rel_error_pct": 123.4,
+            "mean_search_calls": 0.0,
+            "mean_dwh_calls": 0.71,
+            "mean_tool_calls": 0.71,
+            "mean_latency_sec": 11.7,
+            "by_axiom": {
+              "axiom_1": 15.0,
+              "axiom_2": 0.0,
+              "axiom_3": 50.0,
+              "axiom_4": 50.0,
+              "resolved_conflict": 0.0
+            },
+            "by_policy_cluster": {
+              "ood_c01_ma_divestiture_q2": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c02_treasury_fx_collar_sep": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c03_devrel_partner_promo": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c04_tokyo_gateway_replay": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c05_apac_vat_rebate_q1": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c06_loadtest_tenant_purge": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c07_q2_false_recency_rev": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              },
+              "ood_c08_q1_false_recency_churn": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c09_offledger_adj_q2_recency": {
+                "correct": 1,
+                "total": 2,
+                "accuracy_pct": 50.0
+              },
+              "ood_c10_resolved_codename_api": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c11_conflict_active_mrr": {
+                "correct": 0,
+                "total": 2,
+                "accuracy_pct": 0.0
+              },
+              "ood_c12_conflict_api_tokens": {
+                "correct": 2,
+                "total": 2,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 12
+        }
+      ]
+    },
+    "public_dev60": {
+      "title": "In-Distribution Dev-60",
+      "subtitle": "12 Dev policy clusters × 5 tasks/cluster (N = 60, measures Dev memorization vs. OOD collapse)",
+      "entries": [
+        {
+          "submission_id": "ref_v42_flash_adaptive_graph_dev60",
+          "track": "public_dev60",
+          "system_name": "Adaptive Context Graph (Gemini Flash)",
+          "architecture": "Adaptive Context Graph",
+          "architecture_key": "adaptive_graph",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 98.33,
+          "wilson_ci_95": [
+            91.1,
+            99.7
+          ],
+          "cluster_ci_95": [
+            95.0,
+            100.0
+          ],
+          "delta_ood_pp": 15.0,
+          "metrics": {
+            "ex_sql_pct": 98.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 1.0,
+            "clarify_precision": 1.0,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 42.8,
+            "p90_rel_error_pct": 42.8,
+            "mean_search_calls": 3.05,
+            "mean_dwh_calls": 3.92,
+            "mean_tool_calls": 6.97,
+            "mean_latency_sec": 61.6,
+            "by_axiom": {
+              "axiom_1": 98.0,
+              "axiom_2": 96.0,
+              "axiom_3": 100.0,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "dev_c01_q3_escrow_carveout": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c02_q3_territory_rebal": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c03_eu_channel_grossup": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c04_kafka_aug_replay": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "dev_c05_codename_compute_skus": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c06_offledger_adj_q3": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c07_q3_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c08_q3_real_churn_recency": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c09_resolved_mkt_attrib": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c10_gpu_sla_exclusions": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c11_conflict_pipeline_arr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c12_conflict_support_sla": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 1
+        },
+        {
+          "submission_id": "ref_v42_flash_static_dev_graph_dev60",
+          "track": "public_dev60",
+          "system_name": "Static Dev Context Graph (Gemini Flash)",
+          "architecture": "Static Dev Context Graph",
+          "architecture_key": "static_dev_graph",
+          "architecture_family": "static_context",
+          "max_steps": 1,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 93.33,
+          "wilson_ci_95": [
+            84.1,
+            97.4
+          ],
+          "cluster_ci_95": [
+            81.7,
+            100.0
+          ],
+          "delta_ood_pp": 68.3,
+          "metrics": {
+            "ex_sql_pct": 92.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 1.0,
+            "clarify_precision": 1.0,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 52.2,
+            "p90_rel_error_pct": 67.3,
+            "mean_search_calls": 0.0,
+            "mean_dwh_calls": 0.83,
+            "mean_tool_calls": 0.83,
+            "mean_latency_sec": 17.1,
+            "by_axiom": {
+              "axiom_1": 92.0,
+              "axiom_2": 100.0,
+              "axiom_3": 100.0,
+              "axiom_4": 100.0,
+              "resolved_conflict": 80.0
+            },
+            "by_policy_cluster": {
+              "dev_c01_q3_escrow_carveout": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c02_q3_territory_rebal": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c03_eu_channel_grossup": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c04_kafka_aug_replay": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c05_codename_compute_skus": {
+                "correct": 2,
+                "total": 5,
+                "accuracy_pct": 40.0
+              },
+              "dev_c06_offledger_adj_q3": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c07_q3_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c08_q3_real_churn_recency": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c09_resolved_mkt_attrib": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "dev_c10_gpu_sla_exclusions": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c11_conflict_pipeline_arr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c12_conflict_support_sla": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 2
+        },
+        {
+          "submission_id": "ref_v42_flash_react_agent_dev60",
+          "track": "public_dev60",
+          "system_name": "ReAct Multi-Hop Agent (Gemini Flash)",
+          "architecture": "ReAct Multi-Hop Agent",
+          "architecture_key": "react_agent",
+          "architecture_family": "multi_turn",
+          "max_steps": 8,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 80.0,
+          "wilson_ci_95": [
+            68.2,
+            88.2
+          ],
+          "cluster_ci_95": [
+            56.7,
+            98.3
+          ],
+          "delta_ood_pp": 3.3,
+          "metrics": {
+            "ex_sql_pct": 76.0,
+            "sql_exec_rate_pct": 96.0,
+            "clarify_f1": 0.909,
+            "clarify_precision": 0.833,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 8.2,
+            "p90_rel_error_pct": 11.6,
+            "mean_search_calls": 3.68,
+            "mean_dwh_calls": 3.32,
+            "mean_tool_calls": 7.0,
+            "mean_latency_sec": 66.4,
+            "by_axiom": {
+              "axiom_1": 76.0,
+              "axiom_2": 60.0,
+              "axiom_3": 93.3,
+              "axiom_4": 100.0,
+              "resolved_conflict": 100.0
+            },
+            "by_policy_cluster": {
+              "dev_c01_q3_escrow_carveout": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c02_q3_territory_rebal": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c03_eu_channel_grossup": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c04_kafka_aug_replay": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c05_codename_compute_skus": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "dev_c06_offledger_adj_q3": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c07_q3_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c08_q3_real_churn_recency": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "dev_c09_resolved_mkt_attrib": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c10_gpu_sla_exclusions": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c11_conflict_pipeline_arr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c12_conflict_support_sla": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 3
+        },
+        {
+          "submission_id": "ref_v42_flash_hybrid_rag_dev60",
+          "track": "public_dev60",
+          "system_name": "Multi-Query Hybrid RAG (Gemini Flash)",
+          "architecture": "Multi-Query Hybrid RAG",
+          "architecture_key": "hybrid_rag",
+          "architecture_family": "single_shot_rag",
+          "max_steps": 1,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 46.67,
+          "wilson_ci_95": [
+            34.6,
+            59.1
+          ],
+          "cluster_ci_95": [
+            21.7,
+            71.7
+          ],
+          "delta_ood_pp": 5.0,
+          "metrics": {
+            "ex_sql_pct": 36.0,
+            "sql_exec_rate_pct": 80.0,
+            "clarify_f1": 0.667,
+            "clarify_precision": 0.5,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 13.5,
+            "p90_rel_error_pct": 44.6,
+            "mean_search_calls": 3.0,
+            "mean_dwh_calls": 0.67,
+            "mean_tool_calls": 3.67,
+            "mean_latency_sec": 28.3,
+            "by_axiom": {
+              "axiom_1": 36.0,
+              "axiom_2": 8.0,
+              "axiom_3": 46.7,
+              "axiom_4": 100.0,
+              "resolved_conflict": 80.0
+            },
+            "by_policy_cluster": {
+              "dev_c01_q3_escrow_carveout": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c02_q3_territory_rebal": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c03_eu_channel_grossup": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c04_kafka_aug_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c05_codename_compute_skus": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c06_offledger_adj_q3": {
+                "correct": 2,
+                "total": 5,
+                "accuracy_pct": 40.0
+              },
+              "dev_c07_q3_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c08_q3_real_churn_recency": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c09_resolved_mkt_attrib": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "dev_c10_gpu_sla_exclusions": {
+                "correct": 2,
+                "total": 5,
+                "accuracy_pct": 40.0
+              },
+              "dev_c11_conflict_pipeline_arr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c12_conflict_support_sla": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 4
+        },
+        {
+          "submission_id": "ref_v42_flash_bm25_rag_dev60",
+          "track": "public_dev60",
+          "system_name": "Naive BM25 RAG + SQL (Gemini Flash)",
+          "architecture": "Naive BM25 RAG + SQL",
+          "architecture_key": "bm25_rag",
+          "architecture_family": "single_shot_rag",
+          "max_steps": 1,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 41.67,
+          "wilson_ci_95": [
+            30.1,
+            54.3
+          ],
+          "cluster_ci_95": [
+            16.7,
+            68.3
+          ],
+          "delta_ood_pp": 0.0,
+          "metrics": {
+            "ex_sql_pct": 30.0,
+            "sql_exec_rate_pct": 80.0,
+            "clarify_f1": 0.667,
+            "clarify_precision": 0.5,
+            "clarify_recall": 1.0,
+            "median_rel_error_pct": 13.5,
+            "p90_rel_error_pct": 38.0,
+            "mean_search_calls": 1.0,
+            "mean_dwh_calls": 0.67,
+            "mean_tool_calls": 1.67,
+            "mean_latency_sec": 22.0,
+            "by_axiom": {
+              "axiom_1": 30.0,
+              "axiom_2": 0.0,
+              "axiom_3": 40.0,
+              "axiom_4": 100.0,
+              "resolved_conflict": 80.0
+            },
+            "by_policy_cluster": {
+              "dev_c01_q3_escrow_carveout": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c02_q3_territory_rebal": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c03_eu_channel_grossup": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c04_kafka_aug_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c05_codename_compute_skus": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c06_offledger_adj_q3": {
+                "correct": 1,
+                "total": 5,
+                "accuracy_pct": 20.0
+              },
+              "dev_c07_q3_false_recency_rev": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c08_q3_real_churn_recency": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c09_resolved_mkt_attrib": {
+                "correct": 4,
+                "total": 5,
+                "accuracy_pct": 80.0
+              },
+              "dev_c10_gpu_sla_exclusions": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c11_conflict_pipeline_arr": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              },
+              "dev_c12_conflict_support_sla": {
+                "correct": 5,
+                "total": 5,
+                "accuracy_pct": 100.0
+              }
+            }
+          },
+          "rank": 5
+        },
+        {
+          "submission_id": "ref_v42_flash_pure_nl2sql_dev60",
+          "track": "public_dev60",
+          "system_name": "Pure Schema NL2SQL (Gemini Flash)",
+          "architecture": "Pure Schema NL2SQL",
+          "architecture_key": "pure_nl2sql",
+          "architecture_family": "schema_only",
+          "max_steps": 1,
+          "model_id": "gemini-flash (reference tier)",
+          "model_tier": "flash",
+          "model_tier_label": "Gemini Flash",
+          "organization": "Enterprise2SQL-Bench Reference",
+          "code_url": "https://github.com/miketako3/enterprise2sql-bench/blob/main/src/enterprise2sql/agents.py",
+          "submitted_at": "2026-12-07",
+          "spec_version": "v4.2",
+          "verification": "reference_v42",
+          "verification_sha256": null,
+          "n_tasks": 60,
+          "n_clusters": 12,
+          "overall_acc_pct": 0.0,
+          "wilson_ci_95": [
+            0.0,
+            6.0
+          ],
+          "cluster_ci_95": [
+            0.0,
+            0.0
+          ],
+          "delta_ood_pp": 0.0,
+          "metrics": {
+            "ex_sql_pct": 0.0,
+            "sql_exec_rate_pct": 100.0,
+            "clarify_f1": 0.0,
+            "clarify_precision": 0.0,
+            "clarify_recall": 0.0,
+            "median_rel_error_pct": 46.2,
+            "p90_rel_error_pct": 101.5,
+            "mean_search_calls": 0.0,
+            "mean_dwh_calls": 1.0,
+            "mean_tool_calls": 1.0,
+            "mean_latency_sec": 22.0,
+            "by_axiom": {
+              "axiom_1": 0.0,
+              "axiom_2": 0.0,
+              "axiom_3": 0.0,
+              "axiom_4": 0.0,
+              "resolved_conflict": 0.0
+            },
+            "by_policy_cluster": {
+              "dev_c01_q3_escrow_carveout": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c02_q3_territory_rebal": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c03_eu_channel_grossup": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c04_kafka_aug_replay": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c05_codename_compute_skus": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c06_offledger_adj_q3": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c07_q3_false_recency_rev": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c08_q3_real_churn_recency": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c09_resolved_mkt_attrib": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c10_gpu_sla_exclusions": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c11_conflict_pipeline_arr": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              },
+              "dev_c12_conflict_support_sla": {
+                "correct": 0,
+                "total": 5,
+                "accuracy_pct": 0.0
+              }
+            }
+          },
+          "rank": 6
+        }
+      ]
+    },
+    "heldout_ood": {
+      "title": "Held-Out Private Track",
+      "subtitle": "Physically isolated held-out warehouse seed, unseen chaos policies & private keys (miketako3/enterprise2sql-bench-private)",
+      "entries": []
+    }
+  }
+}

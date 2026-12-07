@@ -1000,7 +1000,7 @@ def render_markdown_report(
     lines: list[str] = [
         f"# {title}",
         "",
-        f"_95% Wilson CI & Cluster Block Bootstrap ($B={n_res:,}$, seed={seed}); Exact McNemar with Holm-Bonferroni correction._",
+        f"_95% Wilson CI & Cluster Block Bootstrap ($`B={n_res:,}`$, seed={seed}); Exact McNemar with Holm-Bonferroni correction._",
         "",
         "## 1. Main Accuracy, OOD Generalization & Error Severity",
         "",

@@ -1,0 +1,70 @@
+name: Leaderboard Submission
+description: Submit an evaluated agent/model to the Enterprise2SQL-Bench Public OOD or Held-Out Private Leaderboard.
+title: "[Leaderboard] <System / Model Name> (<Track>)"
+labels: ["leaderboard"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for submitting to the **Enterprise2SQL-Bench Leaderboard**!
+        Please ensure your agent obeys the zero-oracle `BenchmarkEnv` sandbox protocol (no ground-truth access, no OOD cluster hints).
+  - type: dropdown
+    id: track
+    attributes:
+      label: Evaluation Track
+      options:
+        - Public OOD-60 (test_ood_public, N=60)
+        - Matched OOD-24 (test_ood_public, N=24)
+        - Public Dev-60 (dev, N=60)
+        - Held-Out Private Track (Maintainer-executed isolated evaluation)
+    validations:
+      required: true
+  - type: input
+    id: system_name
+    attributes:
+      label: System / Architecture Name
+      placeholder: "e.g., Adaptive Context Graph (Claude 3.7 Sonnet)"
+    validations:
+      required: true
+  - type: input
+    id: model_id
+    attributes:
+      label: Exact Model Identifier
+      placeholder: "e.g., claude-3-7-sonnet-20250219 / gpt-4.1 / deepseek-r1"
+    validations:
+      required: true
+  - type: input
+    id: organization
+    attributes:
+      label: Organization / Author
+      placeholder: "e.g., Independent / Lab Name"
+    validations:
+      required: true
+  - type: input
+    id: code_url
+    attributes:
+      label: Code / Adapter Repository URL
+      placeholder: "https://github.com/..."
+    validations:
+      required: true
+  - type: textarea
+    id: metrics_summary
+    attributes:
+      label: Reported Metrics & Reproduction Details
+      description: Paste output from `e2s-bench eval` (or instructions to run your `BaseAgent` adapter for the Held-Out Private Track).
+      placeholder: |
+        - Overall Acc: XX.X% [CI_low, CI_high]
+        - Axiom 2 Acc: XX.X%
+        - Clarify F1: X.XXX
+        - Max Steps / Tool Budget: 8
+    validations:
+      required: true
+  - type: checkboxes
+    id: attestation
+    attributes:
+      label: Integrity Attestation
+      options:
+        - label: Zero oracle hints, zero OOD cluster keywords, and zero access to ground-truth SQL/answers during inference.
+          required: true
+        - label: Evaluated strictly under `ReadOnlyDWH` + Top-5 `RestrictedSearchTool` (`BenchmarkEnv`).
+          required: true

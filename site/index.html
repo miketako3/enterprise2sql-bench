@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Enterprise2SQL-Bench Leaderboard — Organizational Context Chaos</title>
+  <meta name="description" content="Official interactive leaderboard for Enterprise2SQL-Bench (Spec v4.2): evaluating data analysis AI agents under opaque schemas, lexically disjoint hidden policies, false recency, and epistemic conflict." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="page-grain" aria-hidden="true"></div>
+
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <div class="masthead-eyebrow">
+        <span class="dot-live" aria-hidden="true"></span>
+        <span>ENTERPRISE2SQL-BENCH</span>
+        <span class="sep">/</span>
+        <span id="meta-spec">SPEC v4.2</span>
+        <span class="sep">/</span>
+        <span id="meta-release">RELEASE v0.0.1</span>
+        <span class="sep">/</span>
+        <span>RED-TEAM AUDITED</span>
+      </div>
+      <nav class="masthead-links" aria-label="External links">
+        <a href="https://github.com/miketako3/enterprise2sql-bench" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/miketako3/enterprise2sql-bench/blob/main/docs/PAPER.md" target="_blank" rel="noopener">Paper (EN)</a>
+        <a href="https://github.com/miketako3/enterprise2sql-bench/blob/main/docs/PAPER.ja.md" target="_blank" rel="noopener">論文 (JA)</a>
+        <a href="https://github.com/miketako3/enterprise2sql-bench/blob/main/docs/REVIEW_REPORT.md" target="_blank" rel="noopener">Audit Log</a>
+        <a class="cta-pill" href="#submit">Submit Model</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero reveal" style="--delay: 0ms">
+      <div class="hero-copy">
+        <p class="kicker">OFFICIAL BENCHMARK OBSERVATORY &amp; LEADERBOARD</p>
+        <h1>Data Analysis Agents under <em>Organizational Context Chaos</em></h1>
+        <p class="hero-lead">
+          Conventional Text-to-SQL benchmarks assume truth lives inside clean database schemas.
+          <strong>Enterprise2SQL-Bench</strong> tests whether AI agents can survive opaque legacy warehouses,
+          <strong>0%-overlap hidden policies</strong>, <strong>newer unapproved junior notes</strong>, and
+          <strong>irreconcilable peer-VP disputes</strong> across policy-disjoint OOD clusters.
+        </p>
+        <div class="hero-badges" aria-label="Key guarantees">
+          <span class="meta-chip"><strong>15 Tables</strong> · 23,043 Rows (DuckDB)</span>
+          <span class="meta-chip"><strong>55 Chaos Docs</strong> · 5k / 50k Corpus</span>
+          <span class="meta-chip"><strong>24 Disjoint Clusters</strong> · 480 Public Tasks</span>
+          <span class="meta-chip"><strong>5 CI Red-Team</strong> Attackers Defeated</span>
+        </div>
+      </div>
+
+      <aside class="kpi-ledger" aria-label="Headline benchmark telemetry">
+        <div class="kpi-card">
+          <span class="kpi-label">OOD-60 SOTA (FLASH)</span>
+          <span class="kpi-value" id="kpi-ood60">83.3%</span>
+          <span class="kpi-sub" id="kpi-ood60-sub">Adaptive Context Graph · Ax.2 66.7%</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">OOD-24 SOTA (PRO)</span>
+          <span class="kpi-value" id="kpi-ood24">87.5%</span>
+          <span class="kpi-sub" id="kpi-ood24-sub">Adaptive Context Graph · Ax.2 75.0%</span>
+        </div>
+        <div class="kpi-card accent-alert">
+          <span class="kpi-label">STATIC GRAPH OOD COLLAPSE</span>
+          <span class="kpi-value" id="kpi-collapse">&minus;68.3 pp</span>
+          <span class="kpi-sub">93.3% Dev &rarr; 25.0% Unseen OOD</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">VERIFIED EVAL LEDGER</span>
+          <span class="kpi-value" id="kpi-evals">1,176</span>
+          <span class="kpi-sub">22 complete runs · 0 API errors</span>
+        </div>
+      </aside>
+    </section>
+
+    <section class="panel leaderboard-panel reveal" style="--delay: 80ms" aria-labelledby="lb-heading">
+      <div class="panel-header">
+        <div>
+          <p class="section-tag">01 · QUANTITATIVE RANKINGS</p>
+          <h2 id="lb-heading">Benchmark Leaderboard</h2>
+          <p class="section-sub" id="track-subtitle">Loading evaluation ledger…</p>
+        </div>
+        <div class="ci-legend">
+          <span>95% Wilson &amp; Policy-Cluster Block Bootstrap CI</span>
+          <span class="mono">(B = 10,000, seed = 42)</span>
+        </div>
+      </div>
+
+      <div class="track-tabs" role="tablist" aria-label="Evaluation tracks" id="track-tabs"></div>
+
+      <div class="controls-bar">
+        <div class="filter-group">
+          <span class="filter-label">Tier</span>
+          <div class="pill-row" id="tier-filters" role="group" aria-label="Filter by model tier"></div>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Paradigm</span>
+          <div class="pill-row" id="family-filters" role="group" aria-label="Filter by architecture family"></div>
+        </div>
+        <div class="search-wrap">
+          <input type="search" id="search-input" placeholder="Search system, model, org…" aria-label="Search leaderboard entries" />
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="ledger-table" id="leaderboard-table">
+          <thead>
+            <tr>
+              <th class="col-rank" data-sort="rank">#</th>
+              <th class="col-system" data-sort="system_name">System &amp; Paradigm</th>
+              <th class="col-tier" data-sort="model_tier">Tier</th>
+              <th class="col-num sortable is-sorted-desc" data-sort="overall_acc_pct">Overall Acc<span class="th-sub">95% Wilson CI</span></th>
+              <th class="col-num" data-sort="cluster_ci">Cluster CI<span class="th-sub">Block Boot</span></th>
+              <th class="col-num sortable" data-sort="axiom_2">Ax.2 Hidden<span class="th-sub">0% Overlap</span></th>
+              <th class="col-num sortable" data-sort="axiom_3">Ax.3 Recency<span class="th-sub">dim_emp Auth</span></th>
+              <th class="col-num sortable" data-sort="clarify_f1">Clarify F1<span class="th-sub">Ax.4 + Ctrl</span></th>
+              <th class="col-num sortable" data-sort="median_rel_error_pct">Med Err %<span class="th-sub">Lower Better</span></th>
+              <th class="col-num sortable" data-sort="mean_tool_calls">Calls<span class="th-sub">Mean / Task</span></th>
+              <th class="col-badge">Status</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-tbody">
+            <tr><td colspan="11" class="empty-cell">Loading leaderboard data…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-hint">Click any row to inspect the full 5-axiom breakdown (Ax.1–Ax.4 + Resolved Conflict), EX<sub>sql</sub>, P90 error, and tool-call split.</p>
+    </section>
+
+    <section class="panel heatmap-panel reveal" style="--delay: 140ms" aria-labelledby="hm-heading">
+      <div class="panel-header">
+        <div>
+          <p class="section-tag">02 · PER-CLUSTER DIAGNOSTIC MATRIX</p>
+          <h2 id="hm-heading">12 Unseen OOD Policy Clusters</h2>
+          <p class="section-sub" id="heatmap-subtitle">Exact per-cluster accuracy across all 12 unseen test clusters. Hover any cell for exact counts.</p>
+        </div>
+        <div class="heatmap-scale" aria-label="Color scale from 0% to 100%">
+          <span>0%</span>
+          <div class="scale-bar"></div>
+          <span>100%</span>
+        </div>
+      </div>
+      <div class="heatmap-scroll" id="heatmap-container"></div>
+    </section>
+
+    <section class="split-grid reveal" style="--delay: 200ms">
+      <div class="panel sig-panel" aria-labelledby="sig-heading">
+        <div class="panel-header compact">
+          <div>
+            <p class="section-tag">03 · STATISTICAL RIGOR</p>
+            <h2 id="sig-heading">Holm–Bonferroni &amp; Cluster Tests</h2>
+            <p class="section-sub">Paired exact McNemar (task level) + Policy-Cluster Paired Exact Sign Test.</p>
+          </div>
+        </div>
+        <div class="sig-list" id="sig-list"></div>
+      </div>
+
+      <div class="panel submit-panel" id="submit" aria-labelledby="submit-heading">
+        <div class="panel-header compact">
+          <div>
+            <p class="section-tag">04 · SUBMIT &amp; VERIFY</p>
+            <h2 id="submit-heading">Submit to the Leaderboard</h2>
+            <p class="section-sub">Open PR verification for Public OOD, or physically isolated scoring for the Held-Out Private Track.</p>
+          </div>
+        </div>
+
+        <div class="submit-block">
+          <div class="submit-block-head">
+            <span class="track-pill public">Public OOD Track</span>
+            <button type="button" class="copy-btn" data-copy-target="cmd-public">Copy CLI</button>
+          </div>
+          <pre id="cmd-public"><code>pip install -e ".[dev]"
+make reproduce-quick
+e2s-bench run-agent --arch adaptive_graph --split test_ood_public \
+  --provider openai --model your-model-id --limit 60 \
+  --predictions-out preds.jsonl --report-out report.json</code></pre>
+          <p class="submit-note">
+            Add your JSON entry under <code>leaderboard/submissions/</code> matching <code>leaderboard/schema.json</code> and open a Pull Request. CI automatically validates schema, CI bounds, and zero-leakage rules.
+          </p>
+        </div>
+
+        <div class="submit-block heldout">
+          <div class="submit-block-head">
+            <span class="track-pill heldout">Held-Out Private Track</span>
+            <a class="mini-link" href="https://github.com/miketako3/enterprise2sql-bench/issues/new?template=leaderboard_submission.yml" target="_blank" rel="noopener">Open Submission Issue &rarr;</a>
+          </div>
+          <p class="submit-note">
+            Evaluated inside the physically isolated private repository (<code>miketako3/enterprise2sql-bench-private</code>) featuring a distinct warehouse seed, unseen policy clusters, unseen chaos documents, and private ground-truth keys. Submit your open-source <code>BaseAgent</code> adapter to receive a signed <code>verified_heldout</code> entry.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Enterprise2SQL-Bench</strong> · MIT License · Author: Kaito Hiruta ·
+        <span class="mono" id="footer-doi">DOI: 10.5281/zenodo.PENDING</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/miketako3/enterprise2sql-bench/blob/main/LEADERBOARD.md" target="_blank" rel="noopener">Markdown Ledger</a>
+        <a href="./data/leaderboard.json" target="_blank" rel="noopener">Raw JSON</a>
+        <a href="https://github.com/miketako3/enterprise2sql-bench/blob/main/CITATION.cff" target="_blank" rel="noopener">CITATION.cff</a>
+        <a href="https://github.com/miketako3/enterprise2sql-bench/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

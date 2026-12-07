@@ -1,4 +1,4 @@
-.PHONY: help install test audit redteam checksums reproduce reproduce-quick report figures paper paper-anon paper-check docker-build docker-test clean
+.PHONY: help install test audit redteam checksums reproduce reproduce-quick report figures leaderboard paper paper-anon paper-check docker-build docker-test clean
 
 PYTHON ?= python3
 ABS_PYTHON := $(if $(findstring /,$(PYTHON)),$(abspath $(PYTHON)),$(PYTHON))
@@ -18,6 +18,7 @@ help:
 	@echo "  make reproduce-quick  Fast offline deterministic rebuild (5,000-doc haystack + DWH + audits)"
 	@echo "  make report           Re-score archived v4.2 predictions & emit Markdown + LaTeX tables"
 	@echo "  make figures          Regenerate publication PDF/PNG figures from v4.2 evaluation JSONs"
+	@echo "  make leaderboard      Build LEADERBOARD.md and GitHub Pages site/data/leaderboard.json"
 	@echo "  make paper            Build camera-ready PDF (paper/main.tex)"
 	@echo "  make paper-anon       Build double-blind anonymous PDF for TMLR/DMLR review"
 	@echo "  make paper-check      Run static LaTeX syntax, citation, cross-ref, and anonymity checks"
@@ -58,6 +59,9 @@ report:
 figures:
 	$(PYTHON) paper/generate_figures.py
 
+leaderboard:
+	$(PYTHON) scripts/build_leaderboard.py
+
 paper:
 	$(MAKE) -C paper PYTHON="$(ABS_PYTHON)" paper
 
@@ -74,4 +78,4 @@ docker-test: docker-build
 	docker run --rm $(DOCKER_IMAGE)
 
 clean:
-	rm -rf $(WORK_DIR)
+	rm -rf $(WORK_DIR) build

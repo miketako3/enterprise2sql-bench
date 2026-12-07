@@ -1,0 +1,37 @@
+{
+  "title": "Enterprise2SQL-Bench: Benchmarking Data Analysis AI Agents under Organizational Context Chaos",
+  "upload_type": "dataset",
+  "description": "Enterprise2SQL-Bench (Spec v4.2) is a deterministic, Red-Team-audited benchmark and Python SDK for evaluating data analysis AI agents under organizational context chaos. It comprises an opaque 15-table DuckDB data warehouse (23,043 rows), 55 synthetic anonymous corporate policy documents embedded in a 5,000-document offline haystack or pinned 50,000-document EnterpriseRAG-Bench overlay, 480 tasks across 24 policy-disjoint clusters (12 Dev + 12 unseen public OOD), 5 automated Red-Team axiom attackers in CI, and 1,176 archived reference evaluations across 6 open-source architectures and 3 Gemini model tiers.",
+  "creators": [
+    {
+      "name": "Hiruta, Kaito"
+    }
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "version": "0.0.1",
+  "language": "eng",
+  "keywords": [
+    "text-to-sql",
+    "data-analysis-agents",
+    "benchmark",
+    "enterprise-rag",
+    "knowledge-conflict",
+    "out-of-distribution",
+    "duckdb",
+    "llm-evaluation"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/miketako3/enterprise2sql-bench",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://miketako3.github.io/enterprise2sql-bench/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    }
+  ],
+  "notes": "MIT-licensed background corpus overlay in --full mode uses onyx-dot-app/EnterpriseRAG-Bench pinned at commit 69916e31c68aa5963c00248fd7f0bc12d04fd235."
+}

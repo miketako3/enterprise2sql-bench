@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miketako3.github.io/enterprise2sql-bench/schema/submission.json",
+  "title": "Enterprise2SQL-Bench Leaderboard Submission",
+  "type": "object",
+  "required": [
+    "submission_id",
+    "track",
+    "system_name",
+    "architecture",
+    "architecture_family",
+    "model_id",
+    "model_tier",
+    "organization",
+    "submitted_at",
+    "verification",
+    "n_tasks",
+    "n_clusters",
+    "overall_acc_pct",
+    "wilson_ci_95",
+    "metrics"
+  ],
+  "properties": {
+    "submission_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{2,63}$"
+    },
+    "track": {
+      "type": "string",
+      "enum": ["public_ood60", "public_ood24", "public_dev60", "heldout_ood"]
+    },
+    "system_name": { "type": "string", "minLength": 2, "maxLength": 100 },
+    "architecture": { "type": "string", "minLength": 2, "maxLength": 80 },
+    "architecture_family": {
+      "type": "string",
+      "enum": ["multi_turn", "single_shot_rag", "static_context", "schema_only", "custom"]
+    },
+    "model_id": { "type": "string", "minLength": 2, "maxLength": 100 },
+    "model_tier": {
+      "type": "string",
+      "enum": ["pro", "flash", "flashlite", "frontier", "mid", "small", "open_weights"]
+    },
+    "organization": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "code_url": { "type": ["string", "null"] },
+    "submitted_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "spec_version": { "type": "string", "default": "v4.2" },
+    "verification": {
+      "type": "string",
+      "enum": ["reference_v42", "verified_pr", "verified_heldout", "self_reported"]
+    },
+    "verification_sha256": { "type": ["string", "null"] },
+    "n_tasks": { "type": "integer", "minimum": 1 },
+    "n_clusters": { "type": "integer", "minimum": 1 },
+    "overall_acc_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+    "wilson_ci_95": {
+      "type": "array",
+      "items": { "type": "number", "minimum": 0, "maximum": 100 },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "cluster_ci_95": {
+      "type": ["array", "null"],
+      "items": { "type": "number", "minimum": 0, "maximum": 100 },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "delta_ood_pp": { "type": ["number", "null"] },
+    "metrics": {
+      "type": "object",
+      "required": ["ex_sql_pct", "clarify_f1", "by_axiom"],
+      "properties": {
+        "ex_sql_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "sql_exec_rate_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "clarify_f1": { "type": "number", "minimum": 0, "maximum": 1 },
+        "clarify_precision": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "clarify_recall": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "median_rel_error_pct": { "type": ["number", "null"], "minimum": 0 },
+        "p90_rel_error_pct": { "type": ["number", "null"], "minimum": 0 },
+        "mean_search_calls": { "type": ["number", "null"], "minimum": 0 },
+        "mean_dwh_calls": { "type": ["number", "null"], "minimum": 0 },
+        "mean_tool_calls": { "type": ["number", "null"], "minimum": 0 },
+        "mean_latency_sec": { "type": ["number", "null"], "minimum": 0 },
+        "by_axiom": {
+          "type": "object",
+          "properties": {
+            "axiom_1": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+            "axiom_2": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+            "axiom_3": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+            "axiom_4": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+            "resolved_conflict": { "type": ["number", "null"], "minimum": 0, "maximum": 100 }
+          }
+        },
+        "by_policy_cluster": { "type": ["object", "null"] }
+      }
+    }
+  }
+}

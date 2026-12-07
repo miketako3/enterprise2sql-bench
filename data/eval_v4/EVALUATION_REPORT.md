@@ -1,6 +1,6 @@
 # Enterprise2SQL-Bench v4.2 — Public OOD-60 (Gemini Flash)
 
-_95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar with Holm-Bonferroni correction._
+_95% Wilson CI & Cluster Block Bootstrap ($`B=10,000`$, seed=42); Exact McNemar with Holm-Bonferroni correction._
 
 ## 1. Main Accuracy, OOD Generalization & Error Severity
 
@@ -60,7 +60,7 @@ _95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar wi
 
 # Enterprise2SQL-Bench v4.2 — In-Distribution Dev-60 (Gemini Flash)
 
-_95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar with Holm-Bonferroni correction._
+_95% Wilson CI & Cluster Block Bootstrap ($`B=10,000`$, seed=42); Exact McNemar with Holm-Bonferroni correction._
 
 ## 1. Main Accuracy, OOD Generalization & Error Severity
 
@@ -120,7 +120,7 @@ _95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar wi
 
 # Enterprise2SQL-Bench v4.2 — Public OOD-60 (Gemini Flash-Lite)
 
-_95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar with Holm-Bonferroni correction._
+_95% Wilson CI & Cluster Block Bootstrap ($`B=10,000`$, seed=42); Exact McNemar with Holm-Bonferroni correction._
 
 ## 1. Main Accuracy, OOD Generalization & Error Severity
 
@@ -180,7 +180,7 @@ _95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar wi
 
 # Enterprise2SQL-Bench v4.2 — 3-Tier Scaling Matched OOD-24 (Flash-Lite vs Flash vs Pro)
 
-_95% Wilson CI & Cluster Block Bootstrap ($B=10,000$, seed=42); Exact McNemar with Holm-Bonferroni correction._
+_95% Wilson CI & Cluster Block Bootstrap ($`B=10,000`$, seed=42); Exact McNemar with Holm-Bonferroni correction._
 
 ## 1. Main Accuracy, OOD Generalization & Error Severity
 

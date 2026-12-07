@@ -25,6 +25,8 @@ jobs:
         run: e2s-bench audit
       - name: Run static LaTeX, BibTeX & anonymity checks
         run: python3 paper/check_latex.py
+      - name: Validate leaderboard schema & submissions
+        run: python3 scripts/build_leaderboard.py --validate-only
       - name: Run full pytest suite
         run: pytest -v
 
