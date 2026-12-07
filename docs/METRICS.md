@@ -1,4 +1,4 @@
-# Enterprise2SQL-Bench v4.1 Metrics & Statistical Evaluation Protocol (`docs/METRICS.md`)
+# Enterprise2SQL-Bench v4.2 Metrics & Statistical Evaluation Protocol (`docs/METRICS.md`)
 
 This document specifies the formal mathematical definitions, numerical tolerances, stratified diagnostic axes, efficiency measures, and cluster-aware statistical hypothesis tests implemented in [`src/enterprise2sql/metrics.py`](../src/enterprise2sql/metrics.py).
 
@@ -91,7 +91,7 @@ Recorded per task from `Prediction.tool_calls`, `Prediction.token_usage`, and `P
 
 ## 5. Statistical Rigor (Boundary-Safe & Cluster-Aware)
 
-Because multiple tasks share an underlying policy cluster (violating strict i.i.d. task independence), **Enterprise2SQL-Bench v4.1** reports **both** task-level and cluster-level uncertainty estimates and significance tests:
+Because multiple tasks share an underlying policy cluster (violating strict i.i.d. task independence), **Enterprise2SQL-Bench v4.2** reports **both** task-level and cluster-level uncertainty estimates and significance tests:
 
 1. **Wilson Score 95% CI (`ci_95_wilson`, canonical `ci_95`)** (Wilson, 1927): Non-degenerate even at $0\%$ and $100\%$ boundaries (avoiding the `[0.0, 0.0]` / `[100.0, 100.0]` collapse of naive percentile bootstrap at boundary proportions).
 2. **Clopper-Pearson Exact Binomial 95% CI (`ci_95_clopper_pearson`)** (Clopper & Pearson, 1934): Conservative exact binomial interval computed via the Beta distribution.

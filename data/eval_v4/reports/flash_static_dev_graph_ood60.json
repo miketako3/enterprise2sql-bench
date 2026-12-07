@@ -85,8 +85,8 @@
     "mean_total_tokens": null,
     "mean_prompt_tokens": null,
     "mean_completion_tokens": null,
-    "mean_latency_sec": 16.916,
-    "p90_latency_sec": 23.4333
+    "mean_latency_sec": 23.4514,
+    "p90_latency_sec": 29.6926
   },
   "metrics": {
     "n_tasks": 60,
@@ -614,8 +614,8 @@
       "mean_total_tokens": null,
       "mean_prompt_tokens": null,
       "mean_completion_tokens": null,
-      "mean_latency_sec": 16.916,
-      "p90_latency_sec": 23.4333
+      "mean_latency_sec": 23.4514,
+      "p90_latency_sec": 29.6926
     }
   },
   "per_task": [
@@ -640,7 +640,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 13.3418
+      "latency_sec": 19.5034
     },
     {
       "task_id": "ood_0002",
@@ -663,7 +663,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 15.7923
+      "latency_sec": 15.2573
     },
     {
       "task_id": "ood_0003",
@@ -686,7 +686,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 14.3088
+      "latency_sec": 19.7778
     },
     {
       "task_id": "ood_0004",
@@ -708,7 +708,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 34.6998
+      "latency_sec": 29.3917
     },
     {
       "task_id": "ood_0005",
@@ -731,7 +731,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 13.7755
+      "latency_sec": 17.0168
     },
     {
       "task_id": "ood_0006",
@@ -754,7 +754,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 12.8715
+      "latency_sec": 16.37
     },
     {
       "task_id": "ood_0007",
@@ -777,7 +777,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 11.1557
+      "latency_sec": 23.2868
     },
     {
       "task_id": "ood_0008",
@@ -800,7 +800,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 21.9534
+      "latency_sec": 22.9375
     },
     {
       "task_id": "ood_0009",
@@ -823,7 +823,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 18.5589
+      "latency_sec": 27.7939
     },
     {
       "task_id": "ood_0010",
@@ -846,7 +846,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 13.0587
+      "latency_sec": 18.267
     },
     {
       "task_id": "ood_0011",
@@ -869,7 +869,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 12.8799
+      "latency_sec": 20.3934
     },
     {
       "task_id": "ood_0012",
@@ -892,7 +892,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 15.4191
+      "latency_sec": 27.7446
     },
     {
       "task_id": "ood_0013",
@@ -915,7 +915,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 12.3787
+      "latency_sec": 20.5632
     },
     {
       "task_id": "ood_0014",
@@ -938,7 +938,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 16.7009
+      "latency_sec": 23.9269
     },
     {
       "task_id": "ood_0015",
@@ -961,7 +961,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 16.1207
+      "latency_sec": 18.7235
     },
     {
       "task_id": "ood_0016",
@@ -984,7 +984,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 15.0329
+      "latency_sec": 20.7848
     },
     {
       "task_id": "ood_0017",
@@ -1007,7 +1007,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 29.7709
+      "latency_sec": 29.608
     },
     {
       "task_id": "ood_0018",
@@ -1030,7 +1030,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 15.6624
+      "latency_sec": 16.8285
     },
     {
       "task_id": "ood_0019",
@@ -1052,7 +1052,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 17.3167
+      "latency_sec": 30.4542
     },
     {
       "task_id": "ood_0020",
@@ -1075,7 +1075,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 18.8291
+      "latency_sec": 22.5143
     },
     {
       "task_id": "ood_0021",
@@ -1098,7 +1098,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 16.9424
+      "latency_sec": 25.5182
     },
     {
       "task_id": "ood_0022",
@@ -1121,7 +1121,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 14.2104
+      "latency_sec": 15.0709
     },
     {
       "task_id": "ood_0023",
@@ -1144,7 +1144,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 15.1465
+      "latency_sec": 23.8753
     },
     {
       "task_id": "ood_0024",
@@ -1166,7 +1166,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 18.6349
+      "latency_sec": 24.6609
     },
     {
       "task_id": "ood_0025",
@@ -1189,7 +1189,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 17.1783
+      "latency_sec": 18.1349
     },
     {
       "task_id": "ood_0026",
@@ -1212,7 +1212,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 14.6948
+      "latency_sec": 23.2383
     },
     {
       "task_id": "ood_0027",
@@ -1235,7 +1235,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 18.8083
+      "latency_sec": 20.9351
     },
     {
       "task_id": "ood_0028",
@@ -1258,7 +1258,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 15.0203
+      "latency_sec": 25.3831
     },
     {
       "task_id": "ood_0029",
@@ -1281,7 +1281,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 10.9348
+      "latency_sec": 23.3953
     },
     {
       "task_id": "ood_0031",
@@ -1304,7 +1304,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 15.7883
+      "latency_sec": 24.202
     },
     {
       "task_id": "ood_0032",
@@ -1327,7 +1327,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 18.6964
+      "latency_sec": 32.1386
     },
     {
       "task_id": "ood_0033",
@@ -1350,7 +1350,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 16.7333
+      "latency_sec": 18.0184
     },
     {
       "task_id": "ood_0035",
@@ -1373,7 +1373,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 16.7041
+      "latency_sec": 20.1066
     },
     {
       "task_id": "ood_0036",
@@ -1396,7 +1396,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 20.8892
+      "latency_sec": 23.6296
     },
     {
       "task_id": "ood_0037",
@@ -1419,7 +1419,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 13.5611
+      "latency_sec": 20.0423
     },
     {
       "task_id": "ood_0038",
@@ -1442,7 +1442,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 13.0612
+      "latency_sec": 23.8206
     },
     {
       "task_id": "ood_0039",
@@ -1465,7 +1465,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 12.3738
+      "latency_sec": 18.5508
     },
     {
       "task_id": "ood_0040",
@@ -1480,15 +1480,15 @@
       "correct": false,
       "reason": "value_mismatch",
       "gold_value": 5403.96,
-      "predicted_value": 7035.134276,
-      "relative_error_pct": 30.1848,
+      "predicted_value": 4574.239504,
+      "relative_error_pct": 15.3539,
       "tool_calls": 1,
       "search_calls": 0,
       "dwh_calls": 1,
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 23.9575
+      "latency_sec": 28.0432
     },
     {
       "task_id": "ood_0041",
@@ -1510,7 +1510,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 15.6599
+      "latency_sec": 29.3013
     },
     {
       "task_id": "ood_0042",
@@ -1533,7 +1533,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 14.8969
+      "latency_sec": 20.1842
     },
     {
       "task_id": "ood_0043",
@@ -1556,7 +1556,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 11.3583
+      "latency_sec": 24.4719
     },
     {
       "task_id": "ood_0044",
@@ -1579,7 +1579,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 12.4321
+      "latency_sec": 18.6113
     },
     {
       "task_id": "ood_0045",
@@ -1602,7 +1602,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 13.8846
+      "latency_sec": 27.2242
     },
     {
       "task_id": "ood_0049",
@@ -1625,7 +1625,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 14.5776
+      "latency_sec": 15.3312
     },
     {
       "task_id": "ood_0050",
@@ -1648,7 +1648,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 17.1543
+      "latency_sec": 25.8745
     },
     {
       "task_id": "ood_0052",
@@ -1671,7 +1671,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 16.5945
+      "latency_sec": 27.4622
     },
     {
       "task_id": "ood_0054",
@@ -1693,7 +1693,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 45.7541
+      "latency_sec": 46.2037
     },
     {
       "task_id": "ood_0055",
@@ -1716,7 +1716,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 15.1381
+      "latency_sec": 21.0697
     },
     {
       "task_id": "ood_0059",
@@ -1739,7 +1739,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 11.5667
+      "latency_sec": 15.0345
     },
     {
       "task_id": "ood_0061",
@@ -1762,7 +1762,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 12.4851
+      "latency_sec": 21.8208
     },
     {
       "task_id": "ood_0062",
@@ -1785,7 +1785,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 12.44
+      "latency_sec": 15.5577
     },
     {
       "task_id": "ood_0063",
@@ -1807,7 +1807,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 23.3751
+      "latency_sec": 33.2312
     },
     {
       "task_id": "ood_0065",
@@ -1830,7 +1830,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 11.2802
+      "latency_sec": 16.3524
     },
     {
       "task_id": "ood_0069",
@@ -1853,7 +1853,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 9.7902
+      "latency_sec": 14.0823
     },
     {
       "task_id": "ood_0070",
@@ -1875,7 +1875,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 12.2292
+      "latency_sec": 30.9412
     },
     {
       "task_id": "ood_0073",
@@ -1898,7 +1898,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 19.2688
+      "latency_sec": 27.361
     },
     {
       "task_id": "ood_0074",
@@ -1920,7 +1920,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 15.9933
+      "latency_sec": 22.1005
     },
     {
       "task_id": "ood_0075",
@@ -1942,7 +1942,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 30.1531
+      "latency_sec": 28.088
     },
     {
       "task_id": "ood_0078",
@@ -1965,7 +1965,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 10.8209
+      "latency_sec": 15.2529
     },
     {
       "task_id": "ood_0095",
@@ -1987,7 +1987,7 @@
       "total_tokens": null,
       "prompt_tokens": null,
       "completion_tokens": null,
-      "latency_sec": 35.1464
+      "latency_sec": 61.6177
     }
   ]
 }

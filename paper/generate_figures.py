@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate deterministic, publication-quality vector PDF & PNG figures from frozen v4.1 evaluation JSONs.
+"""Generate deterministic, publication-quality vector PDF & PNG figures from frozen v4.2 evaluation JSONs.
 
 Zero hardcoded numbers: every point estimate, Wilson 95% CI, Delta_OOD badge, and cluster
 accuracy cell is loaded directly from `data/eval_v4/summary_*.json`.
@@ -295,7 +295,7 @@ def plot_ood_cluster_heatmap(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate Enterprise2SQL-Bench v4.1 publication figures.")
+    parser = argparse.ArgumentParser(description="Generate Enterprise2SQL-Bench v4.2 publication figures.")
     parser.add_argument("--output-dir", default=str(DEFAULT_FIG_DIR), help="Directory for generated PDF/PNG figures")
     parser.add_argument("--mirror-assets", action="store_true", help="Copy PNG figures into repository assets/")
     args = parser.parse_args(argv)
@@ -317,7 +317,7 @@ def main(argv: list[str] | None = None) -> int:
         shutil.copy2(p1, ASSETS_DIR / p1.name)
         shutil.copy2(p2, ASSETS_DIR / p2.name)
 
-    print(f"Generated v4.1 publication figures -> {out_dir}")
+    print(f"Generated v4.2 publication figures -> {out_dir}")
     return 0
 
 

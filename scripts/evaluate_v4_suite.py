@@ -87,7 +87,7 @@ def render_dev_vs_ood_latex(
         dev = m["dev_acc"]
         ood = m["ood_acc"]
         gap = m["ood_generalization_gap"]
-        cb = ood.get("ci_95_cluster_bootstrap", ood["ci_95"])
+        cb = comp_ood["systems"][sys_key]["overall_acc"].get("ci_95_cluster_bootstrap", ood["ci_95"])
         sev = comp_ood["systems"][sys_key]["error_severity"]
         med_str = f"{sev['median_rel_error_pct']:.1f}\\%" if sev["median_rel_error_pct"] is not None else "--"
         gap_ci = gap["ci_95_bootstrap"]
@@ -304,13 +304,13 @@ def main() -> int:
 
     # 7. Emit consolidated Markdown report
     md_parts = [
-        render_markdown_report(comp_flash_ood, title="Enterprise2SQL-Bench v4.1 — Public OOD-60 (Gemini Flash)"),
+        render_markdown_report(comp_flash_ood, title="Enterprise2SQL-Bench v4.2 — Public OOD-60 (Gemini Flash)"),
         "\n---\n",
-        render_markdown_report(comp_flash_dev, title="Enterprise2SQL-Bench v4.1 — In-Distribution Dev-60 (Gemini Flash)"),
+        render_markdown_report(comp_flash_dev, title="Enterprise2SQL-Bench v4.2 — In-Distribution Dev-60 (Gemini Flash)"),
         "\n---\n",
-        render_markdown_report(comp_lite_ood, title="Enterprise2SQL-Bench v4.1 — Public OOD-60 (Gemini Flash-Lite)"),
+        render_markdown_report(comp_lite_ood, title="Enterprise2SQL-Bench v4.2 — Public OOD-60 (Gemini Flash-Lite)"),
         "\n---\n",
-        render_markdown_report(comp_tier24, title="Enterprise2SQL-Bench v4.1 — 3-Tier Scaling Matched OOD-24 (Flash-Lite vs Flash vs Pro)"),
+        render_markdown_report(comp_tier24, title="Enterprise2SQL-Bench v4.2 — 3-Tier Scaling Matched OOD-24 (Flash-Lite vs Flash vs Pro)"),
     ]
     (REPO_ROOT / "data/eval_v4/EVALUATION_REPORT.md").write_text("\n".join(md_parts), encoding="utf-8")
 
